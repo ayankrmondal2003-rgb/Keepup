@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Only the window theme lives in XML (what shows before Compose draws).
+        Everything else is styled in Compose. Background matches the app's #F3EEE4.
+    -->
+    <style name="Theme.Keepup" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>

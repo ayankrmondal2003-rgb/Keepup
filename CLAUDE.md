@@ -1,0 +1,201 @@
+# Keepup — project context for Claude
+
+"Strava for productivity": the user props their phone on a desk, starts a study
+session, and the camera records it. The screen dims while recording to save
+battery. Afterwards they get **credited study time** (only time actually captured
+on camera counts), a playable recording, and (later) a shareable time-lapse.
+
+- App name shown to users: **Keepup**. Package / applicationId / namespace: `com.ayan.keepup`.
+  (Design-system code keeps the `Focus*` prefix: `FocusTheme`, `FocusColors`, `FocusType`.)
+- The owner is learning Android: prefer clear, well-named code over clever code,
+  and add short comments where Android lifecycle or CameraX behaviour is non-obvious.
+- **Ask before adding any dependency not listed in "Tech stack" below.**
+- After every step: `./gradlew assembleDebug` and `./gradlew testDebugUnitTest`
+  must pass; then tell the owner what to test manually on their real phone.
+
+## Tech stack
+- Kotlin, Jetpack Compose (Material 3), single activity, Navigation Compose
+- MVVM + layered packages (ui / domain / data), Hilt for DI (KSP, not kapt)
+- CameraX: Preview + VideoCapture with `Recorder`
+- Media3 ExoPlayer for playback (segments played as a playlist)
+- Room (sessions, segments, events); DataStore for settings
+- Coroutines + Flow
+- Gradle version catalog (`gradle/libs.versions.toml`)
+- minSdk 26; compile/target the latest stable SDK
+- Latest stable, mutually compatible versions of everything
+
+## Architecture
+One `app` module for now, organised by package (may split into Gradle modules later):
+
+```
+com.ayan.keepup
+├── core/
+│   ├── designsystem/   theme, colours, type, shapes, shared components (cards, pill buttons)
+│   └── util/           clock abstraction, storage checks, logging helpers
+├── data/
+│   ├── db/             Room database, entities, DAOs
+│   └── repository/     SessionRepository, RecordingRepository (CameraX lives behind this)
+├── domain/
+│   ├── model/          plain Kotlin models (Session, Segment, SessionEvent, statuses)
+│   └── usecase/        CreditCalculator, RecoverUnfinishedSessions, …
+└── feature/
+    ├── home/           today's credited time, start button, today's sessions
+    ├── setup/          camera permission, preview, front/rear, timer mode, subject, Begin
+    ├── recording/      dark dimmed screen, big timer, pause/resume/stop
+    └── session/        summary: credited time, warnings, playback, note, save/discard
+```
+
+Rules:
+- The UI only **observes state** (StateFlow) and sends intents; all recording logic
+  lives in `SessionManager` / `RecordingRepository`, not in composables.
+- `domain` is pure Kotlin (no Android imports) so it is unit-testable on the JVM.
+
+## Recording engine (the most important part)
+- Record in **segments** to app-specific storage: a new file every 5 minutes, and a
+  new segment on every pause/resume. 720p by default. **No audio** (never request
+  the microphone permission in this phase).
+- Room entities:
+  - `ProductivitySession(id, subject, startTime, endTime, status, interruptionReason, creditedSeconds, note)`
+  - `RecordingSegment(id, sessionId, startElapsed, endElapsed, filePath, finalized, validDurationMs)`
+  - `SessionEvent(sessionId, timestamp, type, reason)`
+- Durations use `SystemClock.elapsedRealtime()`; wall-clock time only for display/history.
+- App goes to background → pause capture, close the current segment, offer Resume
+  on return. **No foreground service in this phase.**
+- **Credited time** = sum of durations of finalized, valid segments, counted once
+  (overlaps merged). Pauses never count. Exported clip length never matters.
+- **Recovery on launch**: find unfinished sessions, check which segment files are
+  playable, finalize with the recovered time, mark as interrupted, show on Home with
+  a warning. No user confirmation needed for partial credit.
+- Handle, log and show a friendly message for: permission revoked, camera
+  unavailable / in use, CameraX recording errors, low storage (check before start;
+  stop safely if it runs low during recording).
+- Recording screen: after 5 s dim via `WindowManager.LayoutParams.screenBrightness`
+  (~0.01f) **and** a dark UI; tap reveals controls temporarily; keep screen on
+  (`FLAG_KEEP_SCREEN_ON`) while recording; restore previous brightness on leaving.
+- Camera permission is requested on the Setup screen, **not** at app launch.
+
+## UI designs — the UI must match these EXACTLY
+All designs live in **`ui design/`** (repo root, note the space):
+
+| Screen                    | PNG (the look)           | HTML (source of truth) | Phase |
+|---------------------------|--------------------------|------------------------|-------|
+| Home                      | `Home.png`               | `01_Home.html`         | 1     |
+| Set the mood (Setup)      | `Set the mood.png`       | `02_SetTheMood.html`   | 1     |
+| Recording (dimmed)        | `Recording (dimmed).png` | `03_Recording.html`    | 1     |
+| Recap and share (Summary) | `Recap and share.png`    | `04_Recap.html`        | 1     |
+| Journal                   | `Journal.png`            | `05_Journal.html`      | later |
+| Study circle              | `Study circle.png`       | `06_StudyCircle.html`  | later |
+
+- Look at the PNG **and** read the HTML before building or changing any screen.
+  The **HTML is the source of truth** for colours, font sizes, weights, spacing,
+  corner radii, borders and rotations; the PNG shows the intended result.
+- Mockups are 390×844 CSS px. Translate **1 CSS px = 1 dp** (font px = sp).
+- `{{accent}}` in the HTML defaults to `#5E7A5F` (sage).
+- CSS box model gotcha: the mockups use the default `content-box` sizing (except the
+  root frame), so `width`/`max-width` exclude padding and border. Add padding and
+  border *outside* those sizes in Compose (e.g. `StickyNote(maxContentWidth = 280.dp)`).
+- Unspecified Caveat weight renders as 500 (only 500/600 are loaded). The Fraunces font
+  file defaults to weight 900, so always pass the weight explicitly (`Type.kt` does this).
+- Verify visually on the owner's phone (Samsung Galaxy F62, Android 13, 384 dp wide,
+  adb serial `RZ8R903LKWR`): install, open the screen, run `adb exec-out screencap -p`,
+  and compare with the PNG.
+- Every colour must come from the HTML and live in the design-system tokens,
+  never hard-coded in a screen.
+- Fraunces in the browser uses automatic optical sizing (`opsz` axis 9..144 follows
+  font size). In Compose, set the `opsz` font variation to match the text size so big
+  numbers look like the mockup.
+
+### Additional colours found in the HTML (beyond the core tokens below)
+Light: sage dark / links `#4F6B52`, sage ink on sage chips `#3A523D`, ink on sage
+card `#4A5A47` / `#3F4F3C`, sage border `#B9C9B2`, sage pale (calendar) `#E7EDE2`,
+photo placeholder `#E9E2D6`, polaroid paper `#FFFFFF`, secondary body text `#4A453F`,
+strong chip border `#D9CFBE`, dashed chip border `#CFC5B4`, lilac ink `#4D4570`,
+lilac avatar ink `#5D5480`, lilac selected border `#8A80B0`, blush ink `#6E3A32`,
+blush icon `#8A4A40`, butter ink `#6F5A2A` (checkbox) / `#5E4A1E`; washi tape = the
+pastel tokens at 80% alpha (`…CC`). Circle accent (later phase) `#8A6A9E`.
+Dark (recording): body text `#D8D1C4`, secondary text `#B8B0A2`, raised surface
+`#2A2824`, outline `#3A3832`, inactive dot outline `#5A5850`, recording dot
+`#C98577`, recording label `#D9A79C`, accent at 40% alpha `#A8B59F66`.
+
+### Recurring components (from the HTML)
+- **Polaroid**: white paper, 1 dp `#E5DDCF` border, padding 10/10/0 (small: 6/6/0),
+  `#E9E2D6` photo, Caveat caption, slight rotation (−3°…+2°), washi-tape strip on top
+  (60×18 or 42×14, pastel at 80% alpha, rotated ±3–5°).
+- **Pill buttons**: primary 58 dp tall, sage fill, white Inter 16/500. Chips 38–40 dp
+  with a 1 dp border. The bottom nav is a floating pill: 64 dp tall, inset 12 dp from the sides and 14 dp from the bottom.
+- **Cards**: radius 20–26 dp (the hero card is 26). Content cards are `#FBF8F2` with a 1 dp `#E5DDCF` border and a 24 dp radius.
+- **Sticky notes**: butter `#F4E6BF` or dark `#2A2824`, corner radius 4/4/14–16/4, rotated −1…−1.5°.
+- Touch targets must be at least 48 dp even where the mockup draws 44 dp: enlarge the hit area and keep the drawn size.
+
+## Design tokens ("study aesthetic")
+Light theme:
+
+| Token        | Hex       |
+|--------------|-----------|
+| background   | `#F3EEE4` |
+| card         | `#FBF8F2` |
+| border       | `#E5DDCF` |
+| ink (text)   | `#2D2A26` |
+| muted text   | `#6F685F` |
+| sage accent  | `#5E7A5F` |
+| sage light   | `#DCE5D6` |
+| blush        | `#F0D9D2` |
+| lilac        | `#E3DEEE` |
+| butter       | `#F4E6BF` |
+
+Recording screen (dark):
+
+| Token      | Hex       |
+|------------|-----------|
+| background | `#1C1B18` |
+| text       | `#E6DFD2` |
+| muted      | `#8F887C` |
+| accent     | `#A8B59F` |
+
+Typography (Google Fonts, bundled in `res/font`):
+- **Fraunces** — headings and big numbers (timers, credited time). Weights 300/400/500,
+  plus italic 400/500. Italic accent words are coloured (e.g. "Set the *mood*").
+- **Inter** — body text, weights 400/500/600
+- **Caveat** — small handwritten notes, weights 500/600
+
+Key sizes from the HTML: H1 30 (Home/Journal), 26 (Setup), 28 (Recap); section
+titles Fraunces italic 17–19; hero number 34; recording timer Fraunces 300, 84 sp,
+letter-spacing −2; Caveat notes 17–24; Inter labels 11–13; button text 14–16.
+
+Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targets.
+
+## Phase 1 scope
+1. Project setup, version catalog, Hilt, Room, Navigation, theme
+2. Design system per the tokens above
+3. Screens: Home, Setup, Recording, Session summary (simple versions)
+4. Segmented recording engine + Room persistence + recovery + error handling
+5. Playback of segments in order with Media3 ExoPlayer (playlist)
+6. Unit tests: credit calculation (pauses, overlaps, corrupt last segment, no valid
+   segments = zero) and recovery logic
+
+## Decisions log
+- Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.
+- Room 2.8.x rather than Room 3 (Room 3 is a multiplatform rewrite; migrate later).
+- compileSdk 37.2 (Android minor SDK release); targetSdk 37.
+- Segment length: 5 minutes.
+- Mockups show later-phase features (Pomodoro/Countdown, sounds, hush/lock toggles,
+  to-do, friends, streak/goal, time-lapse styles/frames, share, Journal/Circle nav).
+  Phase 1 decision (owner approved):
+  - Home: keep the header (date, title, tagline, avatar), the sage hero card (the ring
+    shows progress toward a daily goal, default 6h, stored in DataStore, plus a "goal"
+    chip), "today's pages" polaroids (one per session, with a frame from the video and
+    an interrupted warning) and the start button. Hide the streak chip, to-do card,
+    friends card and bottom nav.
+  - Setup: polaroid camera preview, camera switch, Stopwatch chip only, a **subject**
+    chip row (not in the mockup; same style as the timer chips, label "subject"),
+    the "Dim screen" toggle, and "Begin quietly". Hide Countdown/Pomodoro, sounds, hush and lock.
+  - Recording: timer, "recording softly", status pill (screen resting · battery %),
+    Pause/Resume and Stop. The Caveat line above the timer shows the subject. Hide the
+    sounds pill, round dots and break button.
+  - Recap: video inside the polaroid, note as the Caveat caption, blush interruption
+    banner, trash = Discard, primary "Save session". Hide style/frame pickers and share.
+
+## Out of scope (do NOT build yet)
+Time-lapse capture, exports/overlays, merging segments into one file, accounts /
+backend, stats screens, journal, social "study circle", Pomodoro, ambient sounds,
+widgets, foreground service, audio recording.

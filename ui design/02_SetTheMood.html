@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set up a session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3EEE4}
+a{color:#4F6B52}a:hover{color:#3A523D}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 24px 20px 24px; background: #F3EEE4; color: #2D2A26; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 14px">
+
+<div style="display: flex; align-items: center; gap: 4px">
+<a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin-left: -12px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2D2A26" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+</a>
+<h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 400">Set the <span style="font-style: italic; color: #5E7A5F">mood</span></h1>
+</div>
+
+<div style="position: relative; align-self: center; width: 300px; padding: 10px 10px 0; background: #FFFFFF; border: 1px solid #E5DDCF; transform: rotate(-1deg)">
+<span style="position: absolute; top: -9px; left: 120px; width: 60px; height: 18px; background: #DCE5D6CC; transform: rotate(-3deg)"></span>
+<div style="position: relative; height: 230px">
+<div data-picture-slot style="position: absolute; inset: 0; background: #E9E2D6; color: #6F685F; display: flex; align-items: center; justify-content: center; font-size: 13px">camera preview</div>
+<button type="button" aria-label="Switch camera" style="position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border-radius: 50%; border: none; background: #FBF8F2E6; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2D2A26" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg>
+</button>
+</div>
+<p style="margin: 0; padding: 6px 0 8px; text-align: center; font-family: Caveat, cursive; font-size: 20px">frame your desk, then breathe</p>
+</div>
+
+<div>
+<p style="margin: 0 0 8px; font-size: 12px; color: #6F685F">timer</p>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button>
+</sc-for>
+</div>
+<p style="margin: 8px 0 0; font-family: Fraunces, Georgia, serif; font-size: 16px; font-style: italic; color: #4A5A47">{{detail}}</p>
+</div>
+
+<div>
+<p style="margin: 0 0 8px; font-size: 12px; color: #6F685F">background sound</p>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{sounds}}" as="s" hint-placeholder-count="4">
+<button type="button" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="{{s.style}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"/></svg>
+{{s.label}}
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{toggles}}" as="t" hint-placeholder-count="3">
+<button type="button" onClick="{{t.flip}}" aria-pressed="{{t.on}}" style="{{t.style}}">{{t.mark}} {{t.label}}</button>
+</sc-for>
+</div>
+
+<a href="Recording.dc.html" style="margin-top: auto; display: flex; align-items: center; justify-content: center; height: 58px; border-radius: 999px; background: #5E7A5F; color: #FFFFFF; font-size: 16px; font-weight: 500; text-decoration: none">Begin quietly</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'Pomodoro', sound: 'Rain', dnd: true, lock: false, dim: true };
+  }
+  renderVals() {
+    const chip = (on) => 'height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; ' +
+      (on ? 'background: #5E7A5F; color: #FFFFFF; border: 1px solid #5E7A5F' : 'background: #FBF8F2; color: #2D2A26; border: 1px solid #E5DDCF');
+    const details = { Stopwatch: 'open-ended, stop when you feel done', Countdown: '3 hours, gently', Pomodoro: '25 min focus, 5 min rest, 4 rounds' };
+    const modes = ['Stopwatch', 'Countdown', 'Pomodoro'].map((label) => ({
+      label, style: chip(label === this.state.mode), pick: () => this.setState({ mode: label })
+    }));
+    const sdefs = [
+      ['Silence', 'M5 9v6h4l5 4V5L9 9zM17 9l4 6M21 9l-4 6'],
+      ['Rain', 'M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 15M8 18l-1 2M12 18l-1 2M16 18l-1 2'],
+      ['Lo-fi', 'M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v5H3zM18 14h3v5h-3z'],
+      ['Café', 'M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2']
+    ];
+    const sounds = sdefs.map(([label, d]) => {
+      const on = label === this.state.sound;
+      return {
+        label, d, on: on ? 'true' : 'false', pick: () => this.setState({ sound: label }),
+        style: 'height: 64px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 12px; cursor: pointer; ' +
+          (on ? 'background: #E3DEEE; color: #4D4570; border: 1.5px solid #8A80B0' : 'background: #FBF8F2; color: #4A453F; border: 1px solid #E5DDCF')
+      };
+    });
+    const tdefs = [['dnd', 'Hush notifications'], ['lock', 'Lock phone'], ['dim', 'Dim screen']];
+    const toggles = tdefs.map(([k, label]) => {
+      const on = !!this.state[k];
+      return {
+        label, on: on ? 'true' : 'false', mark: on ? '✓' : '+', flip: () => this.setState({ [k]: !on }),
+        style: 'height: 38px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; ' +
+          (on ? 'background: #DCE5D6; color: #3A523D; border: 1px solid #B9C9B2' : 'background: transparent; color: #6F685F; border: 1px dashed #CFC5B4')
+      };
+    });
+    return { modes, detail: details[this.state.mode], sounds, toggles };
+  }
+}
+</script>
+</body>
+</html>
