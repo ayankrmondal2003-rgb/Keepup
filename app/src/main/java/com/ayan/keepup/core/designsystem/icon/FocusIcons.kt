@@ -61,9 +61,46 @@ object FocusIcons {
         fillIcon("Play", "M8 5.6v12.8a1.2 1.2 0 0 0 1.8 1l10-6.4a1.2 1.2 0 0 0 0-2l-10-6.4a1.2 1.2 0 0 0-1.8 1z")
     }
 
+    // ---- Bottom nav (stroke 1.8) ---------------------------------------------
+    val Home: ImageVector by lazy { strokeIcon("Home", 1.8f, "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z") }
+    val Journal: ImageVector by lazy {
+        strokeIcon("Journal", 1.8f, "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z", "M4 19V5")
+    }
+    val Circle: ImageVector by lazy {
+        strokeIcon(
+            "Circle", 1.8f,
+            "M9 4.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 0 1 0-7z", "M2.5 20a6.5 6.5 0 0 1 13 0",
+            "M17 6.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5z", "M16 14.5a5 5 0 0 1 5.5 5",
+        )
+    }
+
+    /** Journal settings button (stroke 1.7). */
+    val Settings: ImageVector by lazy {
+        strokeIcon(
+            "Settings", 1.7f,
+            "M12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6z",
+            "M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1",
+        )
+    }
+
+    // ---- Background sounds (Setup tiles, stroke 1.7) ------------------------
+    val Silence: ImageVector by lazy { strokeIcon("Silence", 1.7f, "M5 9v6h4l5 4V5L9 9zM17 9l4 6M21 9l-4 6") }
+    val Rain: ImageVector by lazy {
+        strokeIcon("Rain", 1.7f, "M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 15M8 18l-1 2M12 18l-1 2M16 18l-1 2")
+    }
+    val LoFi: ImageVector by lazy { strokeIcon("LoFi", 1.7f, "M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v5H3zM18 14h3v5h-3z") }
+    val Cafe: ImageVector by lazy {
+        strokeIcon("Cafe", 1.7f, "M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2")
+    }
+
+    /** Recording "take a break" cup (stroke 1.7). */
+    val Cup: ImageVector by lazy {
+        strokeIcon("Cup", 1.7f, "M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2")
+    }
+
     /** Info / warning glyph for error messages (not in mockups; same stroke style). */
     val Info: ImageVector by lazy {
-        strokeIcon("Info", 1.7f, "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 11v5", "M12 8h.01")
+        strokeIcon("Info", 1.7f, "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z", "M12 11v5", "M12 8h.01")
     }
 
     // ---- builders ------------------------------------------------------------

@@ -123,6 +123,24 @@ object FocusType {
     val TimerDetail = fraunces(16f, italic = true)
     /** Avatar initial ("u") in the Home header. */
     val AvatarInitial = fraunces(18f)
+    /** Journal stat tiles "18h 20m" (21). */
+    val StatValue = fraunces(21f)
+    /** Card titles inside cream cards: Journal "this week", "december" (italic 18). */
+    val CardTitle = fraunces(18f, italic = true)
+    /** Circle "in the library now" (italic 17). */
+    val CardTitleSmall = fraunces(17f, italic = true)
+    /** Circle goal "96h" (36). */
+    val GoalNumber = fraunces(36f)
+    /** Circle "of 120h together" (italic 18). */
+    val GoalSuffix = fraunces(18f, italic = true)
+    /** Circle feed post title "rotational mechanics, done and dusted" (16 / 1.3). */
+    val PostTitle = fraunces(16f, lineHeightEm = 1.3f)
+    /** Home "3 friends studying now" (15 / 1.2); nudge avatar initial. */
+    val CardText = fraunces(15f, lineHeightEm = 1.2f)
+    /** Recap "Minimal" overlay "2h 00m" (26, white). */
+    val OverlayNumber = fraunces(26f)
+    /** Recap "Clock" overlay "3:52 pm" (15). */
+    val OverlayClock = fraunces(15f)
     /** Recording screen timer: Fraunces Light 84, letter-spacing −2, line-height 1. */
     val RecordingTimer = fraunces(84f, weight = FontWeight.Light, lineHeightEm = 1f, letterSpacingSp = -2f)
 
@@ -146,8 +164,16 @@ object FocusType {
     val Banner = inter(12f, lineHeightEm = 1.4f)
     /** Dark status pill on the recording screen. */
     val StatusPill = inter(12f)
-    /** Selected bottom-nav tab (later phase). */
+    /** Selected bottom-nav tab label. */
     val NavLabel = inter(13f, FontWeight.SemiBold)
+    /** Chart axis labels, calendar weekday letters (10). */
+    val Micro = inter(10f)
+    /** Calendar day numbers (11). */
+    val CalendarDay = inter(11f)
+    /** Circle nudge text "meera hasn't opened her books…" (13 / 1.35). */
+    val BodyRelaxed = inter(13f, lineHeightEm = 1.35f)
+    /** Bold name in the Circle feed ("riya"). */
+    val LabelStrong = inter(12f, FontWeight.SemiBold)
 
     // ---- Caveat: handwriting -------------------------------------------------
     /** Home tagline "one page at a time". */
@@ -162,6 +188,12 @@ object FocusType {
     val HandNote = caveat(22f, lineHeightEm = 1.2f)
     /** Recording screen line above the timer ("round 2 of 4" → subject). */
     val HandRecording = caveat(24f)
+    /** Tiny polaroid caption in the Circle feed ("3h 15m", 15). */
+    val HandCaptionTiny = caveat(15f)
+    /** Journal "3h more than last week" (18). */
+    val HandAside = caveat(18f)
+    /** Circle goal note "24 more hours and everyone unlocks…" (19). */
+    val HandNoteLight = caveat(19f)
     /** Butter sticky-note heading ("to-do today"), weight 600. */
     val HandHeading = caveat(22f, FontWeight.SemiBold)
 }

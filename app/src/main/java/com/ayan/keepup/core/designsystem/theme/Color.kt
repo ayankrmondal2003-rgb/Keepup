@@ -63,8 +63,21 @@ object FocusColors {
     /** Washi tape = the pastel at 80% opacity (CSS `…CC`). */
     fun tape(pastel: Color): Color = pastel.copy(alpha = 0xCC / 255f)
 
-    // ---- Later phases (kept here so tokens stay in one place) ---------------
+    // ---- Journal ----------------------------------------------------------------
+    /** Ink of a calendar day with no study (Journal). */
+    val MutedLight = Color(0xFF8F887C)
+    /** Future calendar days (Journal). */
+    val Faint = Color(0xFFA39B8E)
+    /** Empty bar in the weekly chart (a day with 0 h). */
+    val Track = Color(0xFFEDE6DA)
+
+    // ---- Study circle --------------------------------------------------------
+    /** "Study *circle*" title accent. */
     val CircleAccent = Color(0xFF8A6A9E)
+    /** Friend colours in the group goal bar; Terracotta is also the "Cheered" fill. */
+    val Terracotta = Color(0xFFB06A5C)
+    val Mustard = Color(0xFFC9A54E)
+    val LilacMid = Color(0xFFB9B1D3)
 }
 
 /** Palette for the dark, dimmed recording screen (`03_Recording.html`). */

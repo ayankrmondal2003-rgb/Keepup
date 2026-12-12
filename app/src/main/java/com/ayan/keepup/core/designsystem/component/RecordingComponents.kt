@@ -5,7 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,8 +23,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ayan.keepup.core.designsystem.icon.FocusIcons
 import com.ayan.keepup.core.designsystem.theme.FocusShapes
 import com.ayan.keepup.core.designsystem.theme.FocusType
 import com.ayan.keepup.core.designsystem.theme.RecordingColors
@@ -36,15 +40,25 @@ fun RecordingIndicator(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Dark status pill: "screen resting · battery 64%" (8/14 padding, Inter 12). */
+/**
+ * Dark status chip on the recording screen, Inter 12 in #B8B0A2 on #2A2824:
+ * - without icon: "screen resting · battery 64%" (8/14 padding);
+ * - with icon: "rain sounds" (6/12 padding, 14 dp icon, 6 dp gap).
+ */
 @Composable
-fun RecordingStatusPill(text: String, modifier: Modifier = Modifier) {
-    Box(
+fun StatusChip(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    Row(
         modifier
             .clip(FocusShapes.Pill)
             .background(RecordingColors.Surface)
-            .padding(vertical = 8.dp, horizontal = 14.dp),
+            .then(
+                if (icon != null) Modifier.padding(vertical = 6.dp, horizontal = 12.dp)
+                else Modifier.padding(vertical = 8.dp, horizontal = 14.dp),
+            ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = RecordingColors.Secondary, modifier = Modifier.size(14.dp))
         Text(text, style = FocusType.StatusPill, color = RecordingColors.Secondary)
     }
 }
@@ -81,7 +95,13 @@ fun RecordingRoundButton(
             .size(size)
             .clip(CircleShape)
             .border(1.dp, RecordingColors.Outline, CircleShape)
-            .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
+            .clickable(
+                interactionSource = null,
+                indication = SoftPressIndication.OnDark, // a dark shade would be invisible here
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = contentDescription, tint = RecordingColors.Body, modifier = Modifier.size(iconSize))
@@ -100,5 +120,23 @@ fun RecordingStopButton(onClick: () -> Unit, modifier: Modifier = Modifier, cont
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)).background(RecordingColors.Background))
+    }
+}
+
+@Preview(widthDp = 390)
+@Composable
+private fun RecordingComponentsPreview() = PreviewSurface(dark = true) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            RecordingIndicator("recording softly")
+            StatusChip("rain sounds", icon = FocusIcons.Rain)
+        }
+        RecordingTimerText("1:42", ":07")
+        StatusChip("screen resting · battery 64%")
+        Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
+            RecordingRoundButton(FocusIcons.Pause, "Pause", {})
+            RecordingStopButton({})
+            RecordingRoundButton(FocusIcons.Cup, "Take a break", {}, iconSize = 20.dp)
+        }
     }
 }

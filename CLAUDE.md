@@ -10,6 +10,10 @@ on camera counts), a playable recording, and (later) a shareable time-lapse.
 - The owner is learning Android: prefer clear, well-named code over clever code,
   and add short comments where Android lifecycle or CameraX behaviour is non-obvious.
 - **Ask before adding any dependency not listed in "Tech stack" below.**
+- **Do not commit; the user commits manually.** Never run `git commit`, `git push` or
+  any other git command that changes history (enforced in `.claude/settings.json`).
+- Work one plan step at a time. After each step, stop: say what changed, confirm the
+  build passes, list exactly what to check on the phone, and wait for the user's "next".
 - After every step: `./gradlew assembleDebug` and `./gradlew testDebugUnitTest`
   must pass; then tell the owner what to test manually on their real phone.
 
@@ -164,38 +168,42 @@ letter-spacing −2; Caveat notes 17–24; Inter labels 11–13; button text 14�
 
 Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targets.
 
-## Phase 1 scope
-1. Project setup, version catalog, Hilt, Room, Navigation, theme
-2. Design system per the tokens above
-3. Screens: Home, Setup, Recording, Session summary (simple versions)
-4. Segmented recording engine + Room persistence + recovery + error handling
-5. Playback of segments in order with Media3 ExoPlayer (playlist)
-6. Unit tests: credit calculation (pauses, overlaps, corrupt last segment, no valid
-   segments = zero) and recovery logic
+## Plan (owner approved; one step at a time, wait for "next")
+1. Project setup, version catalog, Hilt, Room, Navigation, theme (done)
+2. Design system: every component with `@Preview`s, no default Material styling (done)
+3. Domain/data: `intention` on sessions, `TodoItem` entity; credit, recovery and DAO tests
+4. Navigation + Home + Set the mood
+5. Segmented recording engine (+ persistence, recovery, error handling)
+6. Recording screen (portrait-locked)
+7. Recap screen (ExoPlayer playlist in the polaroid)
+8. Journal and Study circle with fake data, plus bottom-bar navigation
+9. Crash recovery and polish
 
 ## Decisions log
 - Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.
 - Room 2.8.x rather than Room 3 (Room 3 is a multiplatform rewrite; migrate later).
 - compileSdk 37.2 (Android minor SDK release); targetSdk 37.
 - Segment length: 5 minutes.
-- Mockups show later-phase features (Pomodoro/Countdown, sounds, hush/lock toggles,
-  to-do, friends, streak/goal, time-lapse styles/frames, share, Journal/Circle nav).
-  Phase 1 decision (owner approved):
-  - Home: keep the header (date, title, tagline, avatar), the sage hero card (the ring
-    shows progress toward a daily goal, default 6h, stored in DataStore, plus a "goal"
-    chip), "today's pages" polaroids (one per session, with a frame from the video and
-    an interrupted warning) and the start button. Hide the streak chip, to-do card,
-    friends card and bottom nav.
-  - Setup: polaroid camera preview, camera switch, Stopwatch chip only, a **subject**
-    chip row (not in the mockup; same style as the timer chips, label "subject"),
-    the "Dim screen" toggle, and "Begin quietly". Hide Countdown/Pomodoro, sounds, hush and lock.
-  - Recording: timer, "recording softly", status pill (screen resting · battery %),
-    Pause/Resume and Stop. The Caveat line above the timer shows the subject. Hide the
-    sounds pill, round dots and break button.
-  - Recap: video inside the polaroid, note as the Caveat caption, blush interruption
-    banner, trash = Discard, primary "Save session". Hide style/frame pickers and share.
+- How the mockups map to what works (owner approved; screens look exactly like the mockups):
+  - Home: greeting with italic accent, goal ring card (daily goal default 6h in
+    DataStore) with a real streak, today's sessions as polaroids, a tickable to-do sticky
+    note stored in Room (add/delete), "in the library" card with fake data, start button,
+    floating nav bar.
+  - Set the mood: polaroid-framed live preview, camera switch. Timer chips are shown but only
+    Stopwatch works. A **subject** chip row under "timer" (not in the mockup, same style).
+    The intention is the editable polaroid caption, with the placeholder "frame your desk, then
+    breathe". Sound tiles are UI only. Of the toggle chips only Dim screen works. "Begin quietly".
+  - Recording (portrait-locked): the Caveat line shows the subject; the dark sticky note shows
+    the intention. The round dots show quarters of today's goal (filled = reached, faded =
+    current). Status chips only state true things ("screen resting · battery 64%"), so there
+    is no "notifications hushed" text and no rain pill. The cup button pauses like Pause but
+    shows "on a break".
+  - Recap: video playback in the polaroid, warning card, style/frame pickers that are UI
+    only but visibly applied, Save video / Share to story disabled. Leaving auto-saves the
+    session; the trash icon discards it after confirmation.
+  - Journal and Study circle: exactly as designed, with fake data.
 
 ## Out of scope (do NOT build yet)
 Time-lapse capture, exports/overlays, merging segments into one file, accounts /
-backend, stats screens, journal, social "study circle", Pomodoro, ambient sounds,
-widgets, foreground service, audio recording.
+backend, real journal stats / social data (those screens use fake data), Pomodoro,
+ambient sounds, widgets, foreground service, audio recording.

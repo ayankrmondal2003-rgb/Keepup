@@ -73,3 +73,14 @@ fun SectionHeader(
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp = 390)
+@Composable
+private fun TextBitsPreview() = PreviewSurface {
+    androidx.compose.foundation.layout.Column {
+        AccentTitle("Good afternoon, you", "you", FocusType.TitleHome)
+        AccentTitle("Study circle", "circle", FocusType.TitleHome, accentColor = FocusColors.CircleAccent)
+        FieldLabel("timer")
+        SectionHeader("today's pages", actionText = "see journal")
+    }
+}

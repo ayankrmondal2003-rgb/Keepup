@@ -1,6 +1,10 @@
 package com.ayan.keepup.core.designsystem.theme
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import com.ayan.keepup.core.designsystem.component.SoftPressIndication
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -48,12 +52,21 @@ private val FocusMaterialTypography = Typography(
     labelSmall = FocusType.Caption,
 )
 
-/** The app has one light theme; the recording screen paints its own dark palette (RecordingColors). */
+/**
+ * The app has one light theme; the recording screen paints its own dark palette
+ * (RecordingColors). We replace Material's ripple with [SoftPressIndication] so no
+ * default Material styling leaks into the study aesthetic.
+ */
 @Composable
 fun FocusTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = FocusColorScheme,
         typography = FocusMaterialTypography,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalIndication provides SoftPressIndication.OnLight,
+            LocalTextStyle provides FocusType.Body.copy(color = FocusColors.Ink),
+            content = content,
+        )
+    }
 }

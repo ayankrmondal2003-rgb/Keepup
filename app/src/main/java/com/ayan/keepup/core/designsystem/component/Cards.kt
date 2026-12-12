@@ -2,6 +2,7 @@ package com.ayan.keepup.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,21 +11,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ayan.keepup.core.designsystem.icon.FocusIcons
 import com.ayan.keepup.core.designsystem.theme.FocusColors
 import com.ayan.keepup.core.designsystem.theme.FocusShapes
 import com.ayan.keepup.core.designsystem.theme.FocusType
@@ -47,7 +45,7 @@ fun FocusCard(
     )
 }
 
-/** Borderless pastel card, e.g. the sage hero card on Home (26 dp radius). */
+/** Borderless pastel card, e.g. Home's sage hero card or Circle's lilac goal card (26 dp radius). */
 @Composable
 fun TintedCard(
     color: Color,
@@ -65,40 +63,37 @@ fun TintedCard(
 }
 
 /**
- * Sticky note: butter (Home to-do) or dark (recording). Slightly rotated, with a
- * rounder bottom-right corner. Rotation, like CSS `transform`, does not affect layout.
+ * Journal stat tile: pastel background, 20 dp radius, 12 dp padding,
+ * Inter 11 label over a Fraunces 21 value ("this week / 18h 20m").
  */
 @Composable
-fun StickyNote(
+fun PastelStatCard(
+    label: String,
+    value: String,
+    background: Color,
+    labelColor: Color,
     modifier: Modifier = Modifier,
-    color: Color = FocusColors.Butter,
-    shape: Shape = FocusShapes.StickyNote,
-    rotationDegrees: Float = -1f,
-    contentPadding: PaddingValues = PaddingValues(vertical = 12.dp, horizontal = 14.dp),
-    maxContentWidth: Dp = Dp.Unspecified,
-    content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
-            .rotate(rotationDegrees)
-            .clip(shape)
-            .background(color)
-            .padding(contentPadding)
-            // CSS max-width limits the *content* box; padding is added outside it.
-            .widthIn(max = maxContentWidth),
-        content = content,
-    )
+            .clip(FocusShapes.CardSmall)
+            .background(background)
+            .padding(12.dp),
+    ) {
+        Text(label, style = FocusType.Caption, color = labelColor, maxLines = 1)
+        Text(value, style = FocusType.StatValue, color = FocusColors.Ink, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+    }
 }
 
 /**
- * Soft blush banner for interruptions ("Your phone got warm, so we paused…").
+ * Soft blush warning card ("Your phone got warm, so we paused…").
  * 16 dp radius, 10/14 padding, 18 dp icon, Inter 12/1.4.
  */
 @Composable
-fun WarningBanner(
+fun WarningCard(
     text: String,
-    icon: ImageVector,
     modifier: Modifier = Modifier,
+    icon: ImageVector = FocusIcons.Info,
 ) {
     Row(
         modifier = modifier
@@ -114,27 +109,17 @@ fun WarningBanner(
     }
 }
 
-/**
- * Round initial avatar ("u" in the Home header): 46 dp lilac circle, 2 dp cream
- * border, plus a 1 dp outer ring (CSS `box-shadow: 0 0 0 1px`).
- */
+@Preview(widthDp = 390)
 @Composable
-fun InitialAvatar(
-    initial: String,
-    modifier: Modifier = Modifier,
-    background: Color = FocusColors.Lilac,
-    textColor: Color = FocusColors.LilacAvatarInk,
-) {
-    Box(
-        modifier = modifier
-            .size(48.dp) // 46 + 1 dp outer ring on each side
-            .border(1.dp, FocusColors.Border, CircleShape)
-            .padding(1.dp)
-            .clip(CircleShape)
-            .background(background)
-            .border(2.dp, FocusColors.Card, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(initial, style = FocusType.AvatarInitial, color = textColor)
+private fun CardsPreview() = PreviewSurface {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PastelStatCard("this week", "18h 20m", FocusColors.SageLight, FocusColors.SageCardInkStrong, Modifier.weight(1f))
+            PastelStatCard("daily avg", "3h 03m", FocusColors.Blush, FocusColors.BlushInk, Modifier.weight(1f))
+            PastelStatCard("longest", "5h 40m", FocusColors.Lilac, FocusColors.LilacInk, Modifier.weight(1f))
+        }
+        WarningCard("Your phone got warm, so we paused at 2:00. Every saved minute still counts.", icon = FocusIcons.Thermometer)
+        FocusCard { Text("this week", style = FocusType.CardTitle) }
+        TintedCard(FocusColors.Lilac, Modifier.fillMaxWidth()) { Text("our goal this week", style = FocusType.Label, color = FocusColors.LilacInk) }
     }
 }
