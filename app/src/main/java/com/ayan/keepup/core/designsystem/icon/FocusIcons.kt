@@ -99,6 +99,9 @@ object FocusIcons {
     }
 
     /** Info / warning glyph for error messages (not in mockups; same stroke style). */
+    /** Remove a to-do (not in the mockups; drawn to match the 1.7 strokes). */
+    val Close: ImageVector by lazy { strokeIcon("Close", 1.7f, "M6 6l12 12", "M18 6 6 18") }
+
     val Info: ImageVector by lazy {
         strokeIcon("Info", 1.7f, "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z", "M12 11v5", "M12 8h.01")
     }

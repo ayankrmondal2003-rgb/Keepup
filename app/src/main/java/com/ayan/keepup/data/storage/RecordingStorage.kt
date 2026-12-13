@@ -2,6 +2,7 @@ package com.ayan.keepup.data.storage
 
 import android.content.Context
 import android.os.StatFs
+import com.ayan.keepup.domain.repository.RecordingFiles
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
@@ -15,8 +16,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class RecordingStorage @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
+    @param:ApplicationContext private val context: Context,
+) : RecordingFiles {
     val rootDir: File get() = File(context.filesDir, "recordings").apply { mkdirs() }
 
     fun sessionDir(sessionId: Long): File = File(rootDir, "session_$sessionId").apply { mkdirs() }
@@ -25,9 +26,13 @@ class RecordingStorage @Inject constructor(
     fun newSegmentFile(sessionId: Long, index: Int): File =
         File(sessionDir(sessionId), "segment_%03d.mp4".format(index))
 
+    override fun segmentPath(sessionId: Long, index: Int): String = newSegmentFile(sessionId, index).absolutePath
+
     /** Deletes every file of a session (used by Discard). */
-    fun deleteSessionFiles(sessionId: Long): Boolean = File(rootDir, "session_$sessionId").deleteRecursively()
+    override fun deleteSessionFiles(sessionId: Long) {
+        File(rootDir, "session_$sessionId").deleteRecursively()
+    }
 
     /** Free bytes on the partition that holds the recordings. */
-    fun freeBytes(): Long = StatFs(rootDir.path).availableBytes
+    override fun freeBytes(): Long = StatFs(rootDir.path).availableBytes
 }

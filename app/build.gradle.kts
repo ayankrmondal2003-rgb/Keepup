@@ -91,11 +91,17 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     // CameraX: camera2 is the engine, lifecycle opens/closes the camera with the screen,
-    // view provides PreviewView. (camera-video joins in step 5 for recording.)
+    // view provides PreviewView, video provides VideoCapture + Recorder (the segments).
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.video)
+
+    // Media3: ExoPlayer plays a session's segments back to back (a playlist) on the recap;
+    // ui-compose draws the video inside Compose.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui.compose)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

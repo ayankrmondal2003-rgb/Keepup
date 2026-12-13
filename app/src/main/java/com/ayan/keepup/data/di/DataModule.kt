@@ -6,6 +6,10 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.ayan.keepup.core.util.AppLogger
+import com.ayan.keepup.core.util.ApplicationScope
+import com.ayan.keepup.core.util.IoDispatcher
+import com.ayan.keepup.core.util.LogcatLogger
 import com.ayan.keepup.core.util.SystemTimeSource
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.data.db.FocusDatabase
@@ -16,7 +20,11 @@ import com.ayan.keepup.data.db.TodoDao
 import com.ayan.keepup.data.repository.DataStoreSettingsRepository
 import com.ayan.keepup.data.repository.RoomSessionRepository
 import com.ayan.keepup.data.repository.RoomTodoRepository
+import com.ayan.keepup.data.camera.CameraSegmentRecorder
 import com.ayan.keepup.data.storage.AndroidSegmentFileStore
+import com.ayan.keepup.data.storage.RecordingStorage
+import com.ayan.keepup.domain.recording.SegmentRecorder
+import com.ayan.keepup.domain.repository.RecordingFiles
 import com.ayan.keepup.domain.repository.SegmentFileStore
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
@@ -27,6 +35,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 /** Tells Hilt how to build the database and which class implements each interface. */
@@ -51,6 +63,24 @@ object DatabaseModule {
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
 }
 
+/** App-wide coroutine plumbing for the recording engine. */
+@Module
+@InstallIn(SingletonComponent::class)
+object CoroutinesModule {
+    /**
+     * Lives as long as the process. SupervisorJob: one failed job doesn't cancel the
+     * others. Main.immediate: CameraX must be called from the main thread.
+     */
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Provides
+    @IoDispatcher
+    fun provideIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class BindingsModule {
@@ -68,4 +98,13 @@ abstract class BindingsModule {
 
     @Binds @Singleton
     abstract fun bindTimeSource(impl: SystemTimeSource): TimeSource
+
+    @Binds @Singleton
+    abstract fun bindSegmentRecorder(impl: CameraSegmentRecorder): SegmentRecorder
+
+    @Binds @Singleton
+    abstract fun bindRecordingFiles(impl: RecordingStorage): RecordingFiles
+
+    @Binds @Singleton
+    abstract fun bindLogger(impl: LogcatLogger): AppLogger
 }

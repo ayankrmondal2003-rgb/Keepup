@@ -2,6 +2,7 @@ package com.ayan.keepup.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -77,12 +81,31 @@ fun TodoRow(
     done: Boolean,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Optional long-press action (Home uses it to show the remove buttons). */
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    /** Optional content at the end of the row, e.g. a remove button. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
+    val interaction = if (onLongClick == null) {
+        Modifier.toggleable(value = done, role = Role.Checkbox, onValueChange = onToggle)
+    } else {
+        // toggleable() has no long-press, so use combinedClickable and describe the
+        // checkbox state for TalkBack ourselves.
+        Modifier
+            .combinedClickable(
+                role = Role.Checkbox,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
+                onClick = { onToggle(!done) },
+            )
+            .semantics { toggleableState = ToggleableState(done) }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 28.dp)
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = onToggle),
+            .then(interaction),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -100,7 +123,9 @@ fun TodoRow(
             text = label,
             style = FocusType.Body.copy(textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None),
             color = FocusColors.Ink,
+            modifier = if (trailing != null) Modifier.weight(1f) else Modifier,
         )
+        trailing?.invoke()
     }
 }
 

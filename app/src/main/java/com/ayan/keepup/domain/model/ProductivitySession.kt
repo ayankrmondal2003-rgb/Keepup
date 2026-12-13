@@ -41,6 +41,10 @@ enum class SessionStatus {
     INTERRUPTED,
 }
 
+/** Sessions whose credited time counts towards today, streaks and goals (ACTIVE ones are still running). */
+val CountedSessionStatuses: Set<SessionStatus> =
+    setOf(SessionStatus.SAVED, SessionStatus.INTERRUPTED, SessionStatus.PENDING_REVIEW)
+
 enum class InterruptionReason {
     /** The app process died mid-session (swiped away, killed by the system, crash, reboot). */
     PROCESS_DIED,

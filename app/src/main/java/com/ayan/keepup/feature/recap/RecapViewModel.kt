@@ -1,0 +1,141 @@
+package com.ayan.keepup.feature.recap
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ayan.keepup.core.util.ApplicationScope
+import com.ayan.keepup.core.util.IoDispatcher
+import com.ayan.keepup.domain.model.RecordingSegment
+import com.ayan.keepup.domain.repository.SessionRepository
+import com.ayan.keepup.domain.repository.TodoRepository
+import com.ayan.keepup.domain.usecase.ReviewSession
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** The "style" chips: what is drawn over the video. UI only for now (no export yet). */
+enum class RecapStyle(val label: String) { Minimal("Minimal"), Journal("Journal"), Clock("Clock"), None("None") }
+
+/** The "frame" swatches: the polaroid's paper colour. UI only for now. */
+enum class RecapFrame(val label: String) { White("white"), Blush("blush"), Sage("sage"), Lilac("lilac") }
+
+sealed interface RecapUiState {
+    data object Loading : RecapUiState
+
+    /** The session is gone (e.g. it was discarded). */
+    data object Missing : RecapUiState
+
+    data class Ready(
+        val dateLine: String,
+        val title: AccentText,
+        /** Polaroid caption: the intention, or the subject if there was none. */
+        val caption: String,
+        val warning: String?,
+        val minimalText: String,
+        val journalText: String,
+        val creditedSeconds: Long,
+        val sessionStartMillis: Long,
+        /** The playlist, in order. Empty if no video survived. */
+        val segments: List<RecordingSegment>,
+        val style: RecapStyle,
+        val frame: RecapFrame,
+    ) : RecapUiState
+}
+
+/**
+ * Recap of one finished session (04_Recap.html). The session already counts; leaving
+ * this screen saves it, the trash icon discards it.
+ */
+@HiltViewModel
+class RecapViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
+    sessions: SessionRepository,
+    todos: TodoRepository,
+    private val review: ReviewSession,
+    @param:ApplicationScope private val appScope: CoroutineScope,
+    @IoDispatcher io: CoroutineDispatcher,
+) : ViewModel() {
+
+    /** From the route `RecapRoute(sessionId)`; navigation stores route fields by name. */
+    private val sessionId: Long = checkNotNull(savedState.get<Long>("sessionId")) { "RecapRoute needs a sessionId" }
+
+    private val zone: ZoneId = ZoneId.systemDefault()
+
+    // Only segments whose file is still on disk can be played (checked off the main thread).
+    private val playable = sessions.observeSegments(sessionId)
+        .map { all -> all to playableSegments(all).filter { File(it.filePath).exists() } }
+        .flowOn(io)
+
+    // The two pickers survive rotation and process death through SavedStateHandle.
+    private val style = savedState.getStateFlow(KEY_STYLE, RecapStyle.Journal.name)
+    private val frame = savedState.getStateFlow(KEY_FRAME, RecapFrame.White.name)
+
+    val state: StateFlow<RecapUiState> = combine(
+        sessions.observeSession(sessionId),
+        playable,
+        todos.observeTodos(),
+        style,
+        frame,
+    ) { session, (allSegments, segments), todoList, styleName, frameName ->
+        if (session == null) return@combine RecapUiState.Missing
+        val end = session.endTimeMillis ?: (session.startTimeMillis + session.creditedSeconds * 1000)
+        RecapUiState.Ready(
+            dateLine = recapDateLine(session.startTimeMillis, end, zone),
+            title = recapTitle(session.creditedSeconds),
+            caption = session.intention ?: session.subject,
+            warning = recapWarning(session.interruptionReason, session.creditedSeconds, allSegments),
+            minimalText = overlayDuration(session.creditedSeconds),
+            journalText = journalSticker(todoList, startOfDay(session.startTimeMillis), end, session.subject),
+            creditedSeconds = session.creditedSeconds,
+            sessionStartMillis = session.startTimeMillis,
+            segments = segments,
+            style = RecapStyle.valueOf(styleName),
+            frame = RecapFrame.valueOf(frameName),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecapUiState.Loading)
+
+    private fun startOfDay(millis: Long): Long =
+        Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+
+    fun pickStyle(style: RecapStyle) {
+        savedState[KEY_STYLE] = style.name
+    }
+
+    fun pickFrame(frame: RecapFrame) {
+        savedState[KEY_FRAME] = frame.name
+    }
+
+    /** "%s" in the clock overlay, e.g. "3:52 pm". */
+    fun clockText(wallMillis: Long): String = clock(wallMillis, zone)
+
+    /**
+     * Leaving keeps the session. The save runs in the app's scope, so it still
+     * finishes after this screen (and its ViewModel) is gone.
+     */
+    fun leave(then: () -> Unit) {
+        appScope.launch { review.save(sessionId) }
+        then()
+    }
+
+    /** Throws the session away (after the user confirmed) and leaves. */
+    fun discard(then: () -> Unit) {
+        then() // leave first, so the screen never shows a half-deleted session
+        appScope.launch { review.discard(sessionId) }
+    }
+
+    private companion object {
+        const val KEY_STYLE = "style"
+        const val KEY_FRAME = "frame"
+    }
+}

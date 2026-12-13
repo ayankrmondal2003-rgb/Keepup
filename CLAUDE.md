@@ -184,6 +184,25 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 - Room 2.8.x rather than Room 3 (Room 3 is a multiplatform rewrite; migrate later).
 - compileSdk 37.2 (Android minor SDK release); targetSdk 37.
 - Segment length: 5 minutes.
+- Recording engine (step 5): `domain/recording/SessionManager` (pure Kotlin, JVM-tested with a fake
+  recorder) drives everything; CameraX sits behind the `SegmentRecorder` interface
+  (`data/camera/CameraSegmentRecorder`). Segments end via CameraX's duration limit.
+- Video: 720p, no audio, target bitrate 2 Mbit/s. Measured on the F62: 93 MB per 5-min segment (~1.1 GB/hour; the encoder overshoots its target by ~24%). At 3 Mbit/s it was 135 MB.
+- Storage: refuse to start below 500 MB free; stop safely (interruption LOW_STORAGE) below 200 MB,
+  checked every 30 s. 3 failed segments in a row → pause with a message instead of retrying.
+- Back on the recording screen = Stop (the session is kept, never discarded). Leaving the app = pause.
+- Recording screen (step 6): dims 5 s after the last touch (window brightness 0.01, only when
+  "Dim screen" is on). The layout stays exactly like the mockup while dimmed; the first tap only
+  wakes the screen (it never presses a button). Chip shows "screen resting" only while dimmed.
+- Recap (step 7): Stop → the engine hands the session to `RecapRoute(sessionId)` (it stays
+  PENDING_REVIEW, its time already counts). Back saves it (`ReviewSession.save`); the trash discards
+  it after a confirm dialog (session, segments, events and files deleted). A recap that never got
+  saved (app closed) is auto-saved by launch recovery. The polaroid plays the valid segments as a
+  muted, looping ExoPlayer playlist (TextureView so it tilts with the polaroid; tap = pause/play).
+  Styles are visibly applied: Minimal = credited time, Journal = last to-do ticked that day before the
+  session ended (else the subject) + ✓, Clock = time of day of the frame on screen. Warning card only
+  when something cut the session short or video was lost.
+- Recovery runs at app launch (`KeepupApplication`); `SessionManager.start` waits for it first.
 - How the mockups map to what works (owner approved; screens look exactly like the mockups):
   - Home: greeting with italic accent, goal ring card (daily goal default 6h in
     DataStore) with a real streak, today's sessions as polaroids, a tickable to-do sticky
@@ -207,3 +226,8 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 Time-lapse capture, exports/overlays, merging segments into one file, accounts /
 backend, real journal stats / social data (those screens use fake data), Pomodoro,
 ambient sounds, widgets, foreground service, audio recording.
+
+## TODO (later, owner asked)
+- **Storage setting**: keep the original segment videos for X days after the recap is made, then
+  delete them automatically; show how much storage Keepup's recordings use. (Nothing cleans up
+  old recordings yet.)

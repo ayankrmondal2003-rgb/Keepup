@@ -95,3 +95,57 @@ class FakeSessionRepository : SessionRepository {
 
     override suspend fun getEvents(sessionId: Long) = events.filter { it.sessionId == sessionId }
 }
+
+/** Plays the camera: records "segments" only when the test says so. */
+class FakeSegmentRecorder : com.ayan.keepup.domain.recording.SegmentRecorder {
+    /** Returned by the next [startSegment] call instead of starting. */
+    var nextProblem: com.ayan.keepup.domain.recording.RecorderProblem? = null
+
+    /** Send Started straight away, like a camera that is already open. */
+    var startImmediately = true
+    val startedPaths = mutableListOf<String>()
+    var stopRequests = 0
+    private var onEvent: ((com.ayan.keepup.domain.recording.SegmentEvent) -> Unit)? = null
+
+    val isRecording: Boolean get() = onEvent != null
+
+    override fun startSegment(
+        filePath: String,
+        maxDurationMs: Long,
+        onEvent: (com.ayan.keepup.domain.recording.SegmentEvent) -> Unit,
+    ): com.ayan.keepup.domain.recording.RecorderProblem? {
+        nextProblem?.let { nextProblem = null; return it }
+        startedPaths += filePath
+        this.onEvent = onEvent
+        if (startImmediately) onEvent(com.ayan.keepup.domain.recording.SegmentEvent.Started)
+        return null
+    }
+
+    override fun stopSegment() {
+        stopRequests++
+    }
+
+    /** The current segment's file is closed, as CameraX would report it. */
+    fun finish(
+        recordedMs: Long,
+        outcome: com.ayan.keepup.domain.recording.SegmentOutcome = com.ayan.keepup.domain.recording.SegmentOutcome.OK,
+    ) {
+        val callback = checkNotNull(onEvent) { "no segment is recording" }
+        onEvent = null
+        callback(com.ayan.keepup.domain.recording.SegmentEvent.Finished(recordedMs, outcome))
+    }
+}
+
+class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.ayan.keepup.domain.repository.RecordingFiles {
+    val deletedSessions = mutableListOf<Long>()
+    override fun segmentPath(sessionId: Long, index: Int) = "/rec/session_$sessionId/segment_$index.mp4"
+    override fun freeBytes() = freeBytes
+    override fun deleteSessionFiles(sessionId: Long) {
+        deletedSessions += sessionId
+    }
+}
+
+object SilentLogger : com.ayan.keepup.core.util.AppLogger {
+    override fun info(tag: String, message: String) = Unit
+    override fun warn(tag: String, message: String, error: Throwable?) = Unit
+}
