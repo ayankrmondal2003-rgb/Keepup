@@ -77,6 +77,10 @@ import com.ayan.keepup.core.designsystem.theme.FocusColors
 import com.ayan.keepup.core.designsystem.theme.FocusShapes
 import com.ayan.keepup.core.designsystem.theme.FocusSpacing
 import com.ayan.keepup.core.designsystem.theme.FocusType
+import com.ayan.keepup.core.designsystem.theme.paperColor
+import com.ayan.keepup.core.designsystem.theme.tapeColor
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import com.ayan.keepup.domain.model.TimelapseLength
 import com.ayan.keepup.domain.model.TimelapseStatus
 import com.ayan.keepup.domain.usecase.MakeTimelapse
@@ -114,6 +118,7 @@ fun RecapScreen(onLeave: () -> Unit, viewModel: RecapViewModel = hiltViewModel()
             onPickFrame = viewModel::pickFrame,
             onPickLength = viewModel::pickLength,
             onRetryTimelapse = viewModel::retryTimelapse,
+            onShowFullVideo = viewModel::showFullVideo,
             clockText = viewModel::clockText,
         )
     }
@@ -142,6 +147,7 @@ private fun RecapContent(
     onPickFrame: (RecapFrame) -> Unit,
     onPickLength: (TimelapseLength) -> Unit,
     onRetryTimelapse: () -> Unit,
+    onShowFullVideo: (Boolean) -> Unit,
     clockText: (Long) -> String,
 ) {
     Column(
@@ -173,8 +179,8 @@ private fun RecapContent(
                 PolaroidCard(
                     contentWidth = (maxWidth - 22.dp).coerceAtMost(268.dp),
                     rotationDegrees = 1.5f,
-                    tape = TapeSpec.large(FocusColors.Blush, 104.dp, 4f),
-                    paperColor = state.frame.color(),
+                    tape = TapeSpec.large(state.frame.tapeColor(), 104.dp, 4f),
+                    paperColor = state.frame.paperColor(),
                     captionPadding = PaddingValues(top = 6.dp, bottom = 10.dp),
                     captionContent = {
                         Text(
@@ -185,7 +191,7 @@ private fun RecapContent(
                     },
                 ) {
                     Box(Modifier.fillMaxWidth().height(270.dp).clipToBounds()) {
-                        val timelapsePath = state.timelapse.path
+                        val timelapsePath = state.timelapse.path.takeUnless { state.showFullVideo }
                         when {
                             // Once made, the polaroid shows the time-lapse (what gets saved and shared).
                             timelapsePath != null -> VideoLoop(
@@ -200,6 +206,14 @@ private fun RecapContent(
                         }
                         StyleOverlay(state)
                     }
+                }
+            }
+
+            // Which video the polaroid plays: only offered while both exist.
+            if (state.canSwitchVideo) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                    ChipToggle("time-lapse", !state.showFullVideo, { onShowFullVideo(false) }, style = ChipToggleStyle.Ink)
+                    ChipToggle("full video", state.showFullVideo, { onShowFullVideo(true) }, style = ChipToggleStyle.Ink)
                 }
             }
 
@@ -221,7 +235,7 @@ private fun RecapContent(
                 FieldLabel("frame")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RecapFrame.entries.forEach { frame ->
-                        FrameSwatch(frame.color(), state.frame == frame, "${frame.label} frame", { onPickFrame(frame) })
+                        FrameSwatch(frame.paperColor(), state.frame == frame, "${frame.label} frame", { onPickFrame(frame) })
                     }
                 }
             }
@@ -243,7 +257,10 @@ private fun RecapContent(
 private fun androidx.compose.foundation.layout.BoxScope.StyleOverlay(state: RecapUiState.Ready) {
     when (state.style) {
         RecapStyle.Minimal -> Text(
-            state.minimalText, style = FocusType.OverlayNumber, color = FocusColors.White, textAlign = TextAlign.Center,
+            state.minimalText,
+            // A soft shadow keeps the white time readable on bright photos (same as the export).
+            style = FocusType.OverlayNumber.copy(shadow = Shadow(FocusColors.Ink.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 12f)),
+            color = FocusColors.White, textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
         )
         RecapStyle.Journal -> Text(
@@ -302,7 +319,7 @@ private fun TimelapseSection(timelapse: TimelapseUi, onPickLength: (TimelapseLen
                 if (timelapse.canMake) PillButton("Try again", onRetry, variant = PillButtonVariant.Secondary, size = PillButtonSize.Small)
             }
             TimelapseStatus.DONE -> Text(
-                "your ${timelapse.length.seconds}s time-lapse is playing above · your full video is kept",
+                "your ${timelapse.length.seconds}s time-lapse is ready · your full video is kept",
                 style = FocusType.Label, color = FocusColors.Muted, modifier = Modifier.padding(top = 2.dp),
             )
             TimelapseStatus.NONE -> Unit
@@ -396,11 +413,4 @@ private fun androidx.compose.foundation.layout.BoxScope.VideoLoop(
                 .padding(vertical = 4.dp, horizontal = 10.dp),
         )
     }
-}
-
-private fun RecapFrame.color(): Color = when (this) {
-    RecapFrame.White -> FocusColors.PolaroidPaper
-    RecapFrame.Blush -> FocusColors.Blush
-    RecapFrame.Sage -> FocusColors.SageLight
-    RecapFrame.Lilac -> FocusColors.Lilac
 }

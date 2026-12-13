@@ -53,8 +53,14 @@ sealed interface RecapUiState {
         val style: RecapStyle,
         val frame: RecapFrame,
         val timelapse: TimelapseUi,
+        /** The "time-lapse / full video" switch: shown only while both exist. */
+        val canSwitchVideo: Boolean,
+        /** True when the polaroid plays the full recording although a time-lapse exists. */
+        val showFullVideo: Boolean,
     ) : RecapUiState
 }
+
+private data class Looks(val style: RecapStyle, val frame: RecapFrame, val showFull: Boolean)
 
 /** The "time-lapse" part of the recap. */
 data class TimelapseUi(
@@ -110,7 +116,8 @@ class RecapViewModel @Inject constructor(
     // The two pickers survive rotation and process death through SavedStateHandle.
     private val style = savedState.getStateFlow(KEY_STYLE, RecapStyle.DEFAULT.name)
     private val frame = savedState.getStateFlow(KEY_FRAME, RecapFrame.DEFAULT.name)
-    private val looks = combine(style, frame) { s, f -> RecapStyle.valueOf(s) to RecapFrame.valueOf(f) }
+    private val showFull = savedState.getStateFlow(KEY_SHOW_FULL, false) // default: the time-lapse
+    private val looks = combine(style, frame, showFull) { s, f, full -> Looks(RecapStyle.valueOf(s), RecapFrame.valueOf(f), full) }
     private val progress = timelapses.progress.map { it[sessionId] }
 
     val state: StateFlow<RecapUiState> = combine(
@@ -119,8 +126,20 @@ class RecapViewModel @Inject constructor(
         todos.observeTodos(),
         looks,
         progress,
-    ) { session, (allSegments, segments), todoList, (pickedStyle, pickedFrame), making ->
+    ) { session, (allSegments, segments), todoList, (pickedStyle, pickedFrame, wantsFull), making ->
         if (session == null) return@combine RecapUiState.Missing
+        val timelapseUi = session.media.let { m ->
+            TimelapseUi(
+                length = m.timelapseLength,
+                status = m.timelapseStatus,
+                progress = making,
+                error = m.timelapseError,
+                path = m.timelapsePath.takeIf { m.timelapseStatus == TimelapseStatus.DONE },
+                canMake = m.hasFullVideo && segments.isNotEmpty(),
+            )
+        }
+        // Once storage cleanup deletes the full video, only the time-lapse is left.
+        val canSwitch = timelapseUi.path != null && timelapseUi.canMake
         val end = session.endTimeMillis ?: (session.startTimeMillis + session.creditedSeconds * 1000)
         RecapUiState.Ready(
             dateLine = recapDateLine(session.startTimeMillis, end, zone),
@@ -135,16 +154,9 @@ class RecapViewModel @Inject constructor(
             thumbnailPath = session.media.thumbnailPath,
             style = pickedStyle,
             frame = pickedFrame,
-            timelapse = session.media.let { m ->
-                TimelapseUi(
-                    length = m.timelapseLength,
-                    status = m.timelapseStatus,
-                    progress = making,
-                    error = m.timelapseError,
-                    path = m.timelapsePath.takeIf { m.timelapseStatus == TimelapseStatus.DONE },
-                    canMake = m.hasFullVideo && segments.isNotEmpty(),
-                )
-            },
+            timelapse = timelapseUi,
+            canSwitchVideo = canSwitch,
+            showFullVideo = canSwitch && wantsFull,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecapUiState.Loading)
 
@@ -157,6 +169,11 @@ class RecapViewModel @Inject constructor(
 
     fun pickFrame(frame: RecapFrame) {
         savedState[KEY_FRAME] = frame.name
+    }
+
+    /** The "time-lapse / full video" switch. */
+    fun showFullVideo(full: Boolean) {
+        savedState[KEY_SHOW_FULL] = full
     }
 
     /** A length chip: makes a time-lapse of that length (unless it already exists). */
@@ -192,5 +209,6 @@ class RecapViewModel @Inject constructor(
     private companion object {
         const val KEY_STYLE = "style"
         const val KEY_FRAME = "frame"
+        const val KEY_SHOW_FULL = "show_full_video"
     }
 }

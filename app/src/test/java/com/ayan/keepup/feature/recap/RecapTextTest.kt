@@ -74,6 +74,16 @@ class RecapTextTest {
     }
 
     @Test
+    fun `story stats line shows time, subject and a streak of two days or more`() {
+        assertEquals("2h 00m · exam prep · day 7 in a row", storyStatsLine(7_200, "exam prep", 7))
+        assertEquals("2h 00m · exam prep", storyStatsLine(7_200, "exam prep", 1))
+        assertEquals("39s · physics", storyStatsLine(39, "physics", 0))
+        assertEquals("45m · day 2 in a row", storyStatsLine(2_700, " ", 2))
+        // Minimal shows the time big on the video, so the line leaves it out.
+        assertEquals("exam prep · day 7 in a row", storyStatsLine(7_200, "exam prep", 7, showTime = false))
+    }
+
+    @Test
     fun `clock in the time-lapse maps its position onto the recording, skipping the pause`() {
         // 10 min, a 5-min pause, then 5 min: 15 min of video in a 30 s time-lapse.
         val segments = listOf(

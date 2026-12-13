@@ -182,7 +182,7 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 9. Crash recovery and polish (done; Phase 1 complete, 13 Dec 2026)
 
 ## Phase 2 plan: time-lapse and sharing (owner approved 13 Dec 2026; one step at a time)
-**Status (13 Dec 2026): steps 1–4 done; next is step 5 (waiting for the owner's "next").** Stop after each step for the
+**Status (13 Dec 2026): steps 1–5 done (step 5's new stills await the owner's check); next is step 6.** Stop after each step for the
 owner to check on the phone; never commit.
 
 1. Room v3 + settings groundwork (done): `domain/model/SessionMedia` on `ProductivitySession.media`
@@ -228,9 +228,35 @@ owner to check on the phone; never commit.
    time-lapse instead of the recording; the Clock style maps its position back onto the recording
    (`timelapseWallClock`). Checked on the F62: 80 s session → 30 s in ~6 s; 24-min session → 60 s
    (KEYFRAMES) in ~30 s, exactly 1,440 frames at 24 fps; leaving at 34% and `am crash` mid-export
-   both resumed and finished. Known limit: REENCODE_ALL (sessions under 12/18/24 min) can only keep
-   whole frames, so odd speeds come out at ~21.4 fps (length still exact).
+   both resumed and finished. Known limit then: REENCODE_ALL gave ~21.4 fps at odd speeds;
+   since step 5 (`setSpeed`) it gives ~24.5 fps (length exact).
 5. Recap styles + polaroid frame drawn into the exported video (still frame approved first)
+   Owner (13 Dec): add a "time-lapse" / "full video" switch (Ink chips, centred under the Recap
+   polaroid), default time-lapse, shown only while both exist (hidden once cleanup deletes the
+   full video) (done: `RecapUiState.Ready.canSwitchVideo/showFullVideo`, SavedStateHandle).
+   Export look (approved 13 Dec with the owner's change): `data/timelapse/StoryCardPainter`, 720×1280,
+   paper background, everything centred in Instagram's safe band y 170..1060 (top ~170 / bottom ~220 px
+   are covered by Instagram's UI). Top to bottom: Recap date line (Inter 12 muted), title Fraunces 28 with
+   the italic sage accent word, the 04_Recap.html polaroid (square photo, tape, Caveat caption, rotated
+   1.5°, Minimal/Journal overlays, Clock pill per frame via `drawClock`), stats line (Inter 13,
+   `storyStatsLine`: "2h 00m · exam prep · day 7 in a row", streak only if ≥2 days, as of the session's
+   day) and "made with Keepup" (Caveat 18 muted). Scale 1.9 px per CSS px (2.2 no longer fits with the
+   texts); a long two-line caption shrinks the whole card to stay in the band. `drawCard` = overlay with a
+   see-through anti-aliased photo hole (video drawn 1 px larger under it); `drawStill` = preview from one
+   frame (same code). Frame colours: `core/designsystem/theme/FramePaper.kt` (`RecapFrame.paperColor()`).
+   `data/timelapse/StoryExporter` makes the story from a finished time-lapse: Presentation (crop to the
+   photo) → `PlaceInCard` (MatrixTransformation, output 720×1280, tilt) → OverlayEffect (the card; Clock
+   swaps between two bitmaps when the time text changes). 30 s story in 4–6 s on the F62, 15 MB, card
+   pixel-identical to the still. Not wired to the UI yet: Save (step 6) and Share (step 7) call it.
+   `TimelapseRenderer` now uses `EditedMediaItem.setSpeed` (the deprecated `SpeedChangeEffect` is gone);
+   speed is applied before the effects, so the frame drop targets 24 fps directly (4-min → 30/60 s:
+   735/1469 frames, lengths exact).
+   Owner's changes (13 Dec, stills re-rendered, awaiting check): tape colour per frame, on screen and in
+   the export (`RecapFrame.tapeColor()`: white→blush, blush→butter, sage→blush, lilac→sage border `#B9C9B2`, as sage light was too faint);
+   Minimal time has a soft ink shadow (45%, blur 6 CSS px, 1 down), on screen too, and the Minimal story
+   leaves the time out of the stats line (`storyStatsLine(showTime = false)`); scale 1.8 (polaroid 522 px)
+   and the group is centred on the whole frame (y 227..1052), clamped into the safe band. Debug: spike screen `--es still spike/clip.mp4` (stills) and
+   `--es story spike/clip.mp4 --es style Clock --es frame Sage --es out x.mp4` (export).
 6. Save video → Movies/Keepup
 7. Share to story → Instagram if installed, else the share sheet
 8. Settings screen (Journal gear): keep full recordings 1/3/7 days/forever, storage used; cleanup
@@ -328,6 +354,14 @@ Working notes for the phone tests (so work can resume after a context reset):
   Tapping a polaroid on Home opens that session's recap (warning card, video, discard).
 - Times under a minute are shown in seconds everywhere ("39s"); 0 is "0m"; from a minute on,
   leftover seconds are dropped ("57m", "2h 05m"). Journal subject tags show any subject with time.
+- Upright recordings however the phone is held (owner, 13 Dec, during Phase 2 step 5): the UI stays
+  portrait-locked, so `data/camera/PhoneTilt` (OrientationEventListener, on only while the camera is
+  bound) reads the tilt when recording starts and `CameraSegmentRecorder.bind` sets
+  `VideoCapture.setTargetRotation` (mapping in `domain/recording/VideoRotation`, JVM-tested). Fixed for the
+  whole session so all segments match; lying flat or no reading within 500 ms = upright. The time-lapse
+  keeps the recording's shape (720×1280 or 1280×720); thumbnails, Recap and story centre-crop.
+  F62 check: upright → rotation 0, portrait file; sideways (clockwise) → rotation 3, a 1280×720 upright
+  recording, time-lapse and story.
 - The whole app is portrait-only (`android:screenOrientation="portrait"` on MainActivity), owner's
   decision. (Android 16+ may ignore this on tablets/foldables ≥ 600 dp; phones are unaffected.)
 - Recovery runs at app launch (`KeepupApplication`); `SessionManager.start` waits for it first.

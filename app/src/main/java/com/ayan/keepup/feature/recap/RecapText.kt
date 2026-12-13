@@ -99,6 +99,18 @@ fun wallClockAt(sessionStartMillis: Long, segments: List<RecordingSegment>, inde
 }
 
 /**
+ * The story's stats line under the polaroid: "2h 00m · exam prep · day 7 in a row".
+ * The streak is left out unless it is at least 2 days. [showTime] is false for the
+ * Minimal style, which already shows the time big on the video.
+ */
+fun storyStatsLine(creditedSeconds: Long, subject: String, streakDays: Int, showTime: Boolean = true): String =
+    listOfNotNull(
+        com.ayan.keepup.core.util.formatStudyTime(creditedSeconds).takeIf { showTime },
+        subject.trim().takeIf { it.isNotEmpty() },
+        if (streakDays >= 2) "day $streakDays in a row" else null,
+    ).joinToString(" · ")
+
+/**
  * Wall-clock time for a frame of the time-lapse: the time-lapse squeezes all segments
  * evenly, so [positionMs] of [timelapseMs] is the same fraction of the recorded video.
  */

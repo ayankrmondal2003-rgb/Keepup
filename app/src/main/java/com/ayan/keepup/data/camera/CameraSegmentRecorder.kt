@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import android.util.Range
+import android.view.Surface
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -28,6 +29,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,6 +49,7 @@ import javax.inject.Singleton
 @Singleton
 class CameraSegmentRecorder @Inject constructor(
     @param:ApplicationContext private val context: Context,
+    private val tilt: PhoneTilt,
 ) : SegmentRecorder {
 
     private var provider: ProcessCameraProvider? = null
@@ -72,6 +77,13 @@ class CameraSegmentRecorder @Inject constructor(
         }
         if (!hasFront && !hasBack) return CameraProblem.UNAVAILABLE.also { _cameraProblem.value = it }
 
+        // Which way up to record: the screen is locked to portrait, so read the phone's
+        // tilt ourselves (the first reading takes a moment). It's fixed for the whole
+        // session, so every segment has the same orientation; flat or unknown = upright.
+        tilt.start()
+        val rotation = withTimeoutOrNull(TILT_WAIT_MS) { tilt.quarterTurns.filterNotNull().first() } ?: Surface.ROTATION_0
+        Log.i(TAG, "Recording rotation: $rotation (Surface.ROTATION_*; ${if (tilt.quarterTurns.value == null) "no tilt reading" else "from tilt"})")
+
         val recorder = Recorder.Builder()
             // 720p, or the closest the camera offers.
             .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.higherQualityOrLowerThan(Quality.HD)))
@@ -81,6 +93,8 @@ class CameraSegmentRecorder @Inject constructor(
             .build()
         val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val capture = VideoCapture.Builder(recorder).apply {
+            // CameraX writes this into each file as a "rotate by" tag, so players show it upright.
+            setTargetRotation(rotation)
             // 24 fps (or 15) when the camera supports it: fewer, sharper frames.
             // The encoder follows this frame rate too.
             chooseFrameRate(p, selector)?.let { setTargetFrameRate(it) }
@@ -120,6 +134,7 @@ class CameraSegmentRecorder @Inject constructor(
 
     /** Releases the camera (when leaving the recording screen). A running segment finishes. */
     fun unbind() {
+        tilt.stop()
         videoCapture?.let { provider?.unbind(it) }
         videoCapture = null
     }
@@ -195,6 +210,8 @@ class CameraSegmentRecorder @Inject constructor(
     }
 
     private companion object {
+        /** How long to wait for the first tilt reading (it usually takes well under 100 ms). */
+        const val TILT_WAIT_MS = 500L
         const val TAG = "KeepupRecorder"
         const val TARGET_BITRATE = 2_000_000 // 2 Mbit/s (1.7 looked too soft)
     }
