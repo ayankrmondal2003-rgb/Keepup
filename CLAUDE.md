@@ -177,6 +177,7 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 6. Recording screen (portrait-locked)
 7. Recap screen (ExoPlayer playlist in the polaroid)
 8. Journal and Study circle with fake data, plus bottom-bar navigation
+8b. Journal on real data from Room (Study circle stays fake)
 9. Crash recovery and polish
 
 ## Decisions log
@@ -202,10 +203,25 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
   Styles are visibly applied: Minimal = credited time, Journal = last to-do ticked that day before the
   session ended (else the subject) + ✓, Clock = time of day of the frame on screen. Warning card only
   when something cut the session short or video was lost.
-- Journal and Study circle (step 8): exact copies of the mockups fed by fake data (`FakeJournal`,
-  `FakeCircle` in the feature packages; plain data classes so real data can replace them later).
+- Journal and Study circle (step 8): exact copies of the mockups fed by fake data (`FakeCircle`
+  in the feature package; the Journal moved to real data in 8b; plain data classes so real data can replace them later).
   Only Cheer reacts (toggles 14 ↔ 15); Settings, Invite, notes and Send a nudge do nothing yet.
-  The calendar is the mockup's December with the 12th as "today".
+  (Since 8b the Journal calendar shows the real month and today.)
+- Journal on real data (step 8b): `domain/usecase/JournalCalculator` (JVM-tested) over all counted
+  sessions. Weeks run Monday–Sunday. A session crossing midnight has its credited time split between
+  the days in proportion to its wall-clock span on each (`DailyCredit`); Home's "today", the streak and
+  the recording goal dots use the same split. Home's "today's pages" also shows a session that
+  started the day before and ran past midnight, captioned "from last night".
+  Daily avg = this week / days so far; longest = longest single session ever; "X more/less than last
+  week" compares the same Mon..today span and is hidden when nothing exists before this Monday.
+  Calendar: <1 min none, <1 h light, <3 h medium, ≥3 h strong; "N of M days" counts days ≥1 min.
+  Subject tags = this week's time per subject (≥1 min). No sessions → a gentle empty state with a
+  "Start a study session" button.
+- Crash recovery (step 9), checked on the F62 with CameraX 1.7: a segment cut off by a crash
+  (`am crash`) or a hard kill (`am force-stop`, SIGKILL) is still a readable MP4 (CameraX keeps an
+  index at the start of the file), so recovery credited 6m 05s of a 6m 05s session and 39 s of
+  a ~40 s one. Files with no readable index are still deleted and not counted (JVM-tested).
+  Tapping a polaroid on Home opens that session's recap (warning card, video, discard).
 - The whole app is portrait-only (`android:screenOrientation="portrait"` on MainActivity), owner's
   decision. (Android 16+ may ignore this on tablets/foldables ≥ 600 dp; phones are unaffected.)
 - Recovery runs at app launch (`KeepupApplication`); `SessionManager.start` waits for it first.

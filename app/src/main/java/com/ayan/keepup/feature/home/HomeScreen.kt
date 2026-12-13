@@ -91,6 +91,7 @@ fun HomeScreen(
     onStartSession: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenCircle: () -> Unit,
+    onOpenSession: (Long) -> Unit,
     contentPadding: PaddingValues,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -102,6 +103,7 @@ fun HomeScreen(
             onStartSession = onStartSession,
             onOpenJournal = onOpenJournal,
             onOpenCircle = onOpenCircle,
+            onOpenSession = onOpenSession,
             onTodoDone = viewModel::setTodoDone,
             onAddTodo = viewModel::addTodo,
             onDeleteTodo = viewModel::deleteTodo,
@@ -113,6 +115,8 @@ data class HomeActions(
     val onStartSession: () -> Unit = {},
     val onOpenJournal: () -> Unit = {},
     val onOpenCircle: () -> Unit = {},
+    /** A polaroid was tapped: open that session's recap. */
+    val onOpenSession: (Long) -> Unit = {},
     val onTodoDone: (Long, Boolean) -> Unit = { _, _ -> },
     val onAddTodo: (String) -> Unit = {},
     val onDeleteTodo: (Long) -> Unit = {},
@@ -146,7 +150,7 @@ private fun HomeContent(state: HomeUiState, contentPadding: PaddingValues, actio
                 onAction = actions.onOpenJournal,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
-            TodayPages(state.pages)
+            TodayPages(state.pages, actions.onOpenSession)
         }
         // align-items: stretch → the library card is as tall as the sticky note.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -213,14 +217,14 @@ private val PageLooks = listOf(
  * sideways. With none yet, a faded empty polaroid invites the first one.
  */
 @Composable
-private fun TodayPages(pages: List<TodayPage>) {
+private fun TodayPages(pages: List<TodayPage>, onOpen: (Long) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp)) {
         // 102 dp content + 2×6 padding + 2×1 border = 116 dp each; shrink a little on narrow phones.
         val contentWidth: Dp = ((maxWidth / 3) - 14.dp).coerceAtMost(102.dp)
         when {
             pages.isEmpty() -> EmptyPages(contentWidth)
             pages.size == 3 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                pages.forEachIndexed { i, page -> PagePolaroid(page, PageLooks[i], contentWidth) }
+                pages.forEachIndexed { i, page -> PagePolaroid(page, PageLooks[i], contentWidth, onOpen) }
             }
             else -> {
                 // A scrolling row clips at its own edges, so stretch it out to the screen
@@ -234,7 +238,7 @@ private fun TodayPages(pages: List<TodayPage>) {
                         .padding(horizontal = edge),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    pages.forEachIndexed { i, page -> PagePolaroid(page, PageLooks[i % PageLooks.size], contentWidth) }
+                    pages.forEachIndexed { i, page -> PagePolaroid(page, PageLooks[i % PageLooks.size], contentWidth, onOpen) }
                 }
             }
         }
@@ -242,16 +246,23 @@ private fun TodayPages(pages: List<TodayPage>) {
 }
 
 @Composable
-private fun PagePolaroid(page: TodayPage, look: PageLook, contentWidth: Dp) {
+private fun PagePolaroid(page: TodayPage, look: PageLook, contentWidth: Dp, onOpen: (Long) -> Unit) {
     PolaroidCard(
         contentWidth = contentWidth,
-        caption = "${page.subject} · ${formatStudyTime(page.creditedSeconds)}",
+        // The small polaroid only fits a short caption, so last night's session just says so.
+        caption = if (page.fromLastNight) {
+            "from last night"
+        } else {
+            "${page.subject} · ${formatStudyTime(page.creditedSeconds)}"
+        },
         framePadding = 6.dp,
         rotationDegrees = look.rotation,
         tape = look.tape,
         captionStyle = FocusType.HandCaptionSmall,
         captionPadding = PaddingValues(top = 3.dp, bottom = 4.dp),
-        modifier = Modifier.padding(top = look.dropDp.dp),
+        modifier = Modifier
+            .padding(top = look.dropDp.dp)
+            .clickable(role = Role.Button, onClickLabel = "Open this session's recap") { onOpen(page.sessionId) },
     ) {
         // The video frame arrives with the recording engine; until then the mockup's placeholder.
         Box(Modifier.size(width = 90.dp.coerceAtMost(contentWidth), height = 86.dp)) {

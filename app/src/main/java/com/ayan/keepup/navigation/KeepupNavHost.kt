@@ -36,13 +36,14 @@ fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
                     onStartSession = { navController.navigate(SetupRoute) },
                     onOpenJournal = { navController.navigateToTab(KeepupTab.Journal) },
                     onOpenCircle = { navController.navigateToTab(KeepupTab.Circle) },
+                    onOpenSession = { id -> navController.navigate(RecapRoute(id)) },
                     contentPadding = padding,
                 )
             }
         }
         composable<JournalRoute> {
             TabScaffold(KeepupTab.Journal, navController::navigateToTab) { padding ->
-                JournalScreen(contentPadding = padding)
+                JournalScreen(contentPadding = padding, onStartSession = { navController.navigate(SetupRoute) })
             }
         }
         composable<CircleRoute> {

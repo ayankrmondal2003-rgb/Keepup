@@ -19,6 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +35,8 @@ import com.ayan.keepup.core.designsystem.component.IconCircleButton
 import com.ayan.keepup.core.designsystem.component.PastelStatCard
 import com.ayan.keepup.core.designsystem.component.PastelTag
 import com.ayan.keepup.core.designsystem.component.PastelTagSize
+import com.ayan.keepup.core.designsystem.component.PillButton
+import com.ayan.keepup.core.designsystem.component.PillButtonSize
 import com.ayan.keepup.core.designsystem.component.WeekBar
 import com.ayan.keepup.core.designsystem.component.WeekBarChart
 import com.ayan.keepup.core.designsystem.icon.FocusIcons
@@ -43,14 +48,28 @@ import com.ayan.keepup.core.designsystem.theme.FocusType
 private val WEEKDAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
 
 /**
- * My journal (05_Journal.html), showing [data] (fake for now, see [FakeJournal]).
- * The settings button has nothing to open yet.
+ * My journal (05_Journal.html), from the user's real sessions. With no sessions yet it
+ * shows a gentle empty state instead. The settings button has nothing to open yet.
  *
  * @param contentPadding keeps the content clear of the floating nav bar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun JournalScreen(contentPadding: PaddingValues, data: JournalData = FakeJournal.data) {
+fun JournalScreen(
+    contentPadding: PaddingValues,
+    onStartSession: () -> Unit,
+    viewModel: JournalViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    when (val s = state) {
+        JournalUiState.Loading -> Unit // the tab background shows for a moment
+        JournalUiState.Empty -> JournalEmpty(contentPadding, onStartSession)
+        is JournalUiState.Ready -> JournalContent(s.data, contentPadding)
+    }
+}
+
+/** The scrolling column every Journal state uses, with the title row on top. */
+@Composable
+private fun JournalColumn(tagline: String, contentPadding: PaddingValues, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -63,23 +82,53 @@ fun JournalScreen(contentPadding: PaddingValues, data: JournalData = FakeJournal
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 AccentTitle("My journal", "journal", FocusType.TitleHome.copy(lineHeight = FocusType.TitleRecap.lineHeight))
-                Text(data.tagline, style = FocusType.HandCaption, color = FocusColors.Muted, modifier = Modifier.padding(top = 2.dp))
+                Text(tagline, style = FocusType.HandCaption, color = FocusColors.Muted, modifier = Modifier.padding(top = 2.dp))
             }
             IconCircleButton(
                 FocusIcons.Settings, "Settings", onClick = {},
                 iconSize = 19.dp, iconTint = FocusColors.InkSoft, background = FocusColors.Card, borderColor = FocusColors.Border,
             )
         }
+        content()
+    }
+}
+
+/** No sessions yet. Not in the mockups: a content card in the same style, and a way to begin. */
+@Composable
+private fun JournalEmpty(contentPadding: PaddingValues, onStartSession: () -> Unit) {
+    JournalColumn("your first page is waiting", contentPadding) {
+        FocusCard(contentPadding = PaddingValues(vertical = 20.dp, horizontal = 18.dp)) {
+            Text("nothing here yet", style = FocusType.CardTitle, color = FocusColors.Ink)
+            Text(
+                "Study for a while with Keepup and your week, your month and your subjects will fill in here, one page at a time.",
+                style = FocusType.BodyRelaxed, color = FocusColors.Muted, modifier = Modifier.padding(top = 8.dp),
+            )
+            PillButton(
+                "Start a study session", onStartSession, Modifier.padding(top = 16.dp).fillMaxWidth(),
+                size = PillButtonSize.Medium, leadingIcon = FocusIcons.Sparkle,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun JournalContent(data: JournalData, contentPadding: PaddingValues) {
+    JournalColumn(data.tagline, contentPadding) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             data.stats.forEach { PastelStatCard(it.label, it.value, it.background, it.labelColor, Modifier.weight(1f)) }
         }
 
         FocusCard {
-            CardHeader("this week") {
-                Text(data.weekComparison, style = FocusType.HandAside, color = FocusColors.SageDark, modifier = it)
+            CardHeader("this week") { modifier ->
+                data.weekComparison?.let { Text(it, style = FocusType.HandAside, color = FocusColors.SageDark, modifier = modifier) }
             }
-            WeekBarChart(data.week.map { WeekBar(it.letter, it.hours, it.color) }, Modifier.padding(top = 10.dp))
+            WeekBarChart(
+                data.week.map { WeekBar(it.letter, it.hours, it.color) },
+                Modifier.padding(top = 10.dp),
+                maxHours = data.weekScaleHours,
+            )
         }
 
         FocusCard {
@@ -139,4 +188,32 @@ private fun MonthGrid(month: JournalMonth, modifier: Modifier = Modifier) {
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun JournalScreenPreview() = FocusTheme { JournalScreen(PaddingValues(bottom = 94.dp)) }
+private fun JournalContentPreview() = FocusTheme {
+    // The mockup's numbers, for the preview only.
+    val levels = listOf(2, 3, 1, 0, 2, 3, 3, 1, 2, 3, 3, 3).map { DayLevel.entries[it] }
+    JournalContent(
+        JournalData(
+            tagline = "128 hours of showing up",
+            stats = listOf(
+                JournalStat("this week", "18h 20m", FocusColors.SageLight, FocusColors.SageCardInkStrong),
+                JournalStat("daily avg", "3h 03m", FocusColors.Blush, FocusColors.BlushInk),
+                JournalStat("longest", "5h 40m", FocusColors.Lilac, FocusColors.LilacInk),
+            ),
+            weekComparison = "3h more than last week",
+            week = listOf(2.5f, 1.2f, 3.8f, 2.6f, 3.7f, 4.53f, 0f).mapIndexed { i, h ->
+                JournalDay(
+                    WEEKDAY_LETTERS[i], h,
+                    listOf(FocusColors.SageLight, FocusColors.Lilac, FocusColors.Blush, FocusColors.Butter, FocusColors.SageLight, FocusColors.Sage, FocusColors.Track)[i],
+                )
+            },
+            weekScaleHours = 5f,
+            month = JournalMonth("december", firstWeekday = 1, daysInMonth = 31, today = 12, levels = levels, summary = "11 of 12 days"),
+            subjects = listOf(JournalSubject("chemistry · 8h 10m", FocusColors.SageLight, FocusColors.SageInk)),
+        ),
+        PaddingValues(bottom = 94.dp),
+    )
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun JournalEmptyPreview() = FocusTheme { JournalEmpty(PaddingValues(bottom = 94.dp), onStartSession = {}) }

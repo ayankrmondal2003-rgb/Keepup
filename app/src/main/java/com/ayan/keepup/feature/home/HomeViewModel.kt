@@ -10,6 +10,7 @@ import com.ayan.keepup.domain.model.UserSettings
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.repository.TodoRepository
+import com.ayan.keepup.domain.usecase.DailyCredit
 import com.ayan.keepup.domain.usecase.StreakCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +39,8 @@ data class TodayPage(
     val subject: String,
     val creditedSeconds: Long,
     val interrupted: Boolean,
+    /** Started on an earlier day and ran past midnight into today ("from last night"). */
+    val fromLastNight: Boolean = false,
 )
 
 data class HomeUiState(
@@ -95,11 +98,9 @@ class HomeViewModel @Inject constructor(
     ) { now, sessions, todos, settings ->
         val today = now.toLocalDate()
         val zone = now.zone
-        fun ProductivitySession.day(): LocalDate = Instant.ofEpochMilli(startTimeMillis).atZone(zone).toLocalDate()
-
-        val todaySessions = sessions.filter { it.day() == today }.sortedBy { it.startTimeMillis }
-        val creditedToday = todaySessions.sumOf { it.creditedSeconds }
-        val creditedByDay = sessions.groupBy { it.day() }.mapValues { (_, list) -> list.sumOf { it.creditedSeconds } }
+        // A session's time is split across midnight if it ran past it (same rule as the Journal).
+        val creditedByDay = DailyCredit.byDay(sessions, zone)
+        val creditedToday = creditedByDay[today] ?: 0L
 
         HomeUiState(
             greeting = greetingFor(now.hour),
@@ -108,7 +109,7 @@ class HomeViewModel @Inject constructor(
             dailyGoalMinutes = settings.dailyGoalMinutes,
             goalProgress = creditedToday / (settings.dailyGoalMinutes * 60f),
             streakDays = streakCalculator.currentStreak(creditedByDay, today),
-            pages = todaySessions.map { TodayPage(it.id, it.subject, it.creditedSeconds, it.wasInterrupted) },
+            pages = todayPages(sessions, today, zone),
             todos = todosForToday(todos, startOfTodayMillis = today.atStartOfDay(zone).toInstant().toEpochMilli()),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -144,6 +145,20 @@ class HomeViewModel @Inject constructor(
          * The sticky note shows what's still open, plus what was ticked off today.
          * Items finished on earlier days quietly drop off (they stay in the database).
          */
+        /**
+         * The polaroids under "today's pages": sessions that started today, plus one that
+         * started earlier and ran past midnight into today (marked [TodayPage.fromLastNight]).
+         * Oldest first. A polaroid shows the whole session, even the part before midnight.
+         */
+        fun todayPages(sessions: List<ProductivitySession>, today: LocalDate, zone: ZoneId): List<TodayPage> =
+            sessions
+                .filter { DailyCredit.split(it, zone).containsKey(today) || it.startDay(zone) == today }
+                .sortedBy { it.startTimeMillis }
+                .map { TodayPage(it.id, it.subject, it.creditedSeconds, it.wasInterrupted, fromLastNight = it.startDay(zone) < today) }
+
+        private fun ProductivitySession.startDay(zone: ZoneId): LocalDate =
+            Instant.ofEpochMilli(startTimeMillis).atZone(zone).toLocalDate()
+
         fun todosForToday(all: List<TodoItem>, startOfTodayMillis: Long): List<TodoItem> =
             all.filter { it.completedAtMillis == null || it.completedAtMillis >= startOfTodayMillis }
     }

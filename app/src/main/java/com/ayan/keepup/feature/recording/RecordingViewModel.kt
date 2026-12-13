@@ -9,6 +9,7 @@ import com.ayan.keepup.data.camera.CameraProblem
 import com.ayan.keepup.data.camera.CameraSegmentRecorder
 import com.ayan.keepup.domain.model.CountedSessionStatuses
 import com.ayan.keepup.domain.recording.PauseReason
+import com.ayan.keepup.domain.usecase.DailyCredit
 import com.ayan.keepup.domain.recording.RecordingProblem
 import com.ayan.keepup.domain.recording.RecordingState
 import com.ayan.keepup.domain.recording.SessionManager
@@ -73,15 +74,16 @@ class RecordingViewModel @Inject constructor(
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate()
         combine(
+            // From yesterday: a session that crossed midnight gives part of its time to today.
             sessions.observeSessionsStartedBetween(
-                fromMillis = today.atStartOfDay(zone).toInstant().toEpochMilli(),
+                fromMillis = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
                 toMillis = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
                 statuses = CountedSessionStatuses,
             ),
             settings.settings,
-        ) { todaySessions, userSettings ->
+        ) { recentSessions, userSettings ->
             GoalProgress(
-                earlierTodayMs = todaySessions.sumOf { it.creditedSeconds } * 1000,
+                earlierTodayMs = (DailyCredit.byDay(recentSessions, zone)[today] ?: 0L) * 1000,
                 goalMs = userSettings.dailyGoalMinutes * 60_000L,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalProgress())

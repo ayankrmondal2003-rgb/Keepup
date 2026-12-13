@@ -31,6 +31,7 @@ data class WeekBar(val label: String, val hours: Float, val color: Color)
  * Journal "this week" chart, as in the HTML: a 92 dp row of columns (10 dp gap);
  * each bar is a pill up to 30 dp wide whose height is `hours / maxHours × 76 dp`
  * (a day with 0 h shows a 10 dp stub), with an Inter 10 day letter below (5 dp gap).
+ * A day with any time is at least 14 dp tall, so it never looks smaller than an empty day.
  */
 @Composable
 fun WeekBarChart(
@@ -44,7 +45,7 @@ fun WeekBarChart(
         verticalAlignment = Alignment.Bottom,
     ) {
         bars.forEach { bar ->
-            val barHeight = if (bar.hours <= 0f) 10 else ((bar.hours / maxHours) * 76).roundToInt().coerceIn(1, 76)
+            val barHeight = if (bar.hours <= 0f) 10 else ((bar.hours / maxHours) * 76).roundToInt().coerceIn(14, 76)
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
