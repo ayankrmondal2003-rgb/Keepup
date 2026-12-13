@@ -8,7 +8,10 @@ import com.ayan.keepup.data.db.toEntity
 import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEvent
+import com.ayan.keepup.domain.model.CountedSessionStatuses
+import com.ayan.keepup.domain.model.SessionMedia
 import com.ayan.keepup.domain.model.SessionStatus
+import com.ayan.keepup.domain.model.TimelapseStatus
 import com.ayan.keepup.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -29,7 +32,30 @@ class RoomSessionRepository @Inject constructor(
     override fun observeSession(id: Long): Flow<ProductivitySession?> =
         sessionDao.observe(id).map { it?.toDomain() }
 
-    override suspend fun updateSession(session: ProductivitySession) = sessionDao.update(session.toEntity())
+    override suspend fun updateSession(session: ProductivitySession) = with(session) {
+        sessionDao.updateCore(
+            id, subject, startTimeMillis, endTimeMillis, status.name, interruptionReason?.name,
+            creditedSeconds, intention, note,
+        )
+    }
+
+    override suspend fun updateMedia(sessionId: Long, media: SessionMedia) = with(media) {
+        sessionDao.updateMedia(
+            sessionId, thumbnailPath, timelapseStatus.name, timelapsePath, timelapseError,
+            timelapseLength.seconds, style.name, frame.name, fullVideoDeletedAtMillis,
+        )
+    }
+
+    override suspend fun getSessionsWithTimelapseStatus(statuses: Set<TimelapseStatus>): List<ProductivitySession> =
+        sessionDao.getWithTimelapseStatus(counted, statuses.map { it.name }).map { it.toDomain() }
+
+    override suspend fun getSessionsMissingThumbnail(): List<ProductivitySession> =
+        sessionDao.getMissingThumbnail(counted).map { it.toDomain() }
+
+    override suspend fun getSessionsWithFullVideoEndedBefore(cutoffMillis: Long): List<ProductivitySession> =
+        sessionDao.getWithFullVideoEndedBefore(counted, cutoffMillis).map { it.toDomain() }
+
+    private val counted = CountedSessionStatuses.map { it.name }
 
     override suspend fun deleteSession(id: Long) = sessionDao.delete(id)
 

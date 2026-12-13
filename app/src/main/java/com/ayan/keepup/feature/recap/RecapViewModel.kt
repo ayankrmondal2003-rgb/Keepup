@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ayan.keepup.core.util.ApplicationScope
 import com.ayan.keepup.core.util.IoDispatcher
+import com.ayan.keepup.domain.model.RecapFrame
+import com.ayan.keepup.domain.model.RecapStyle
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.TodoRepository
@@ -23,12 +25,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** The "style" chips: what is drawn over the video. UI only for now (no export yet). */
-enum class RecapStyle(val label: String) { Minimal("Minimal"), Journal("Journal"), Clock("Clock"), None("None") }
-
-/** The "frame" swatches: the polaroid's paper colour. UI only for now. */
-enum class RecapFrame(val label: String) { White("white"), Blush("blush"), Sage("sage"), Lilac("lilac") }
 
 sealed interface RecapUiState {
     data object Loading : RecapUiState
@@ -78,8 +74,8 @@ class RecapViewModel @Inject constructor(
         .flowOn(io)
 
     // The two pickers survive rotation and process death through SavedStateHandle.
-    private val style = savedState.getStateFlow(KEY_STYLE, RecapStyle.Journal.name)
-    private val frame = savedState.getStateFlow(KEY_FRAME, RecapFrame.White.name)
+    private val style = savedState.getStateFlow(KEY_STYLE, RecapStyle.DEFAULT.name)
+    private val frame = savedState.getStateFlow(KEY_FRAME, RecapFrame.DEFAULT.name)
 
     val state: StateFlow<RecapUiState> = combine(
         sessions.observeSession(sessionId),

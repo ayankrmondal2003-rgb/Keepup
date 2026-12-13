@@ -12,6 +12,7 @@ package com.ayan.keepup.domain.model
  * @property intention what the user means to get done, typed on "Set the mood" (the
  *   polaroid caption). Shown on the dark sticky note while recording; null if left empty.
  * @property note written afterwards on the recap screen.
+ * @property media thumbnail, time-lapse and recap look (Phase 2); see [SessionMedia].
  */
 data class ProductivitySession(
     val id: Long = 0,
@@ -23,6 +24,7 @@ data class ProductivitySession(
     val creditedSeconds: Long = 0,
     val intention: String? = null,
     val note: String? = null,
+    val media: SessionMedia = SessionMedia(),
 ) {
     val wasInterrupted: Boolean get() = interruptionReason != null
 }

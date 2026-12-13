@@ -50,9 +50,28 @@ class FakeSessionRepository : SessionRepository {
 
     override suspend fun getSession(id: Long) = sessions.value[id]
     override fun observeSession(id: Long): Flow<ProductivitySession?> = sessions.map { it[id] }
+    // Like Room: updating the session keeps its stored media, and updating the media keeps the rest.
     override suspend fun updateSession(session: ProductivitySession) {
-        sessions.value += session.id to session
+        val stored = sessions.value[session.id] ?: return
+        sessions.value += session.id to session.copy(media = stored.media)
     }
+
+    override suspend fun updateMedia(sessionId: Long, media: com.ayan.keepup.domain.model.SessionMedia) {
+        val stored = sessions.value[sessionId] ?: return
+        sessions.value += sessionId to stored.copy(media = media)
+    }
+
+    private val counted get() = sessions.value.values.filter { it.status in com.ayan.keepup.domain.model.CountedSessionStatuses }
+
+    override suspend fun getSessionsWithTimelapseStatus(statuses: Set<com.ayan.keepup.domain.model.TimelapseStatus>) =
+        counted.filter { it.media.timelapseStatus in statuses }.sortedBy { it.startTimeMillis }
+
+    override suspend fun getSessionsMissingThumbnail() =
+        counted.filter { it.media.thumbnailPath == null && it.media.hasFullVideo }.sortedBy { it.startTimeMillis }
+
+    override suspend fun getSessionsWithFullVideoEndedBefore(cutoffMillis: Long) =
+        counted.filter { s -> s.media.hasFullVideo && s.endTimeMillis.let { it != null && it < cutoffMillis } }
+            .sortedBy { it.startTimeMillis }
 
     override suspend fun deleteSession(id: Long) {
         sessions.value -= id

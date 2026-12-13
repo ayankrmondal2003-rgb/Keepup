@@ -16,8 +16,38 @@ interface SessionDao {
     @Insert
     suspend fun insert(session: SessionEntity): Long
 
-    @Update
-    suspend fun update(session: SessionEntity)
+    /**
+     * Updates the session itself (status, times, credit, texts) but not its media
+     * columns, so it can't undo a time-lapse or thumbnail written in the meantime.
+     */
+    @Query(
+        """
+        UPDATE sessions SET subject = :subject, startTimeMillis = :startTimeMillis,
+            endTimeMillis = :endTimeMillis, status = :status, interruptionReason = :interruptionReason,
+            creditedSeconds = :creditedSeconds, intention = :intention, note = :note
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateCore(
+        id: Long, subject: String, startTimeMillis: Long, endTimeMillis: Long?, status: String,
+        interruptionReason: String?, creditedSeconds: Long, intention: String?, note: String?,
+    )
+
+    /** Updates only the media columns (thumbnail, time-lapse, recap look, full-video deletion). */
+    @Query(
+        """
+        UPDATE sessions SET thumbnailPath = :thumbnailPath, timelapseStatus = :timelapseStatus,
+            timelapsePath = :timelapsePath, timelapseError = :timelapseError,
+            timelapseLengthSeconds = :timelapseLengthSeconds, recapStyle = :recapStyle,
+            recapFrame = :recapFrame, fullVideoDeletedAtMillis = :fullVideoDeletedAtMillis
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateMedia(
+        id: Long, thumbnailPath: String?, timelapseStatus: String, timelapsePath: String?,
+        timelapseError: String?, timelapseLengthSeconds: Int, recapStyle: String, recapFrame: String,
+        fullVideoDeletedAtMillis: Long?,
+    )
 
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun delete(id: Long)
@@ -40,6 +70,30 @@ interface SessionDao {
         """,
     )
     fun observeStartedBetween(fromMillis: Long, toMillis: Long, statuses: List<String>): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM sessions WHERE status IN (:statuses) AND timelapseStatus IN (:timelapseStatuses) ORDER BY startTimeMillis")
+    suspend fun getWithTimelapseStatus(statuses: List<String>, timelapseStatuses: List<String>): List<SessionEntity>
+
+    /** Sessions that still have their full video but no thumbnail yet. */
+    @Query(
+        """
+        SELECT * FROM sessions
+        WHERE status IN (:statuses) AND thumbnailPath IS NULL AND fullVideoDeletedAtMillis IS NULL
+        ORDER BY startTimeMillis
+        """,
+    )
+    suspend fun getMissingThumbnail(statuses: List<String>): List<SessionEntity>
+
+    /** Sessions that ended before [cutoffMillis] and still have their full video. */
+    @Query(
+        """
+        SELECT * FROM sessions
+        WHERE status IN (:statuses) AND fullVideoDeletedAtMillis IS NULL
+          AND endTimeMillis IS NOT NULL AND endTimeMillis < :cutoffMillis
+        ORDER BY startTimeMillis
+        """,
+    )
+    suspend fun getWithFullVideoEndedBefore(statuses: List<String>, cutoffMillis: Long): List<SessionEntity>
 
     /** Each subject once, most recently used first. */
     @Query("SELECT subject FROM sessions GROUP BY subject ORDER BY MAX(startTimeMillis) DESC LIMIT :limit")

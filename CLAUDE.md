@@ -22,6 +22,7 @@ on camera counts), a playable recording, and (later) a shareable time-lapse.
 - MVVM + layered packages (ui / domain / data), Hilt for DI (KSP, not kapt)
 - CameraX: Preview + VideoCapture with `Recorder`
 - Media3 ExoPlayer for playback (segments played as a playlist)
+- Media3 Transformer + Effect (1.11.1, approved for Phase 2) for the time-lapse and its overlays
 - Room (sessions, segments, events); DataStore for settings
 - Coroutines + Flow
 - Gradle version catalog (`gradle/libs.versions.toml`)
@@ -171,14 +172,42 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 ## Plan (owner approved; one step at a time, wait for "next")
 1. Project setup, version catalog, Hilt, Room, Navigation, theme (done)
 2. Design system: every component with `@Preview`s, no default Material styling (done)
-3. Domain/data: `intention` on sessions, `TodoItem` entity; credit, recovery and DAO tests
-4. Navigation + Home + Set the mood
-5. Segmented recording engine (+ persistence, recovery, error handling)
-6. Recording screen (portrait-locked)
-7. Recap screen (ExoPlayer playlist in the polaroid)
-8. Journal and Study circle with fake data, plus bottom-bar navigation
-8b. Journal on real data from Room (Study circle stays fake)
-9. Crash recovery and polish
+3. Domain/data: `intention` on sessions, `TodoItem` entity; credit, recovery and DAO tests (done)
+4. Navigation + Home + Set the mood (done)
+5. Segmented recording engine (+ persistence, recovery, error handling) (done)
+6. Recording screen (portrait-locked) (done)
+7. Recap screen (ExoPlayer playlist in the polaroid) (done)
+8. Journal and Study circle with fake data, plus bottom-bar navigation (done)
+8b. Journal on real data from Room (Study circle stays fake) (done)
+9. Crash recovery and polish (done; Phase 1 complete, 13 Dec 2026)
+
+## Phase 2 plan: time-lapse and sharing (owner approved 13 Dec 2026; one step at a time)
+1. Room v3 + settings groundwork: `SessionMedia` (thumbnail, time-lapse status/path/error/length,
+   recap style + frame, full-video deletion), "keep full recordings" setting (done)
+2. Real thumbnails on Home polaroids and the Recap (Journal later)
+3. Time-lapse engine spike on the F62 (join + speed up vs. sampled frames; measure, then choose)
+4. Time-lapse on the Recap: 30/45/60 s chips, progress, Retry; originals never touched
+5. Recap styles + polaroid frame drawn into the exported video (still frame approved first)
+6. Save video → Movies/Keepup
+7. Share to story → Instagram if installed, else the share sheet
+8. Settings screen (Journal gear): keep full recordings 1/3/7 days/forever, storage used; cleanup
+9. Full phone test, polish, CLAUDE.md
+
+Phase 2 decisions (owner):
+- Thumbnails on Home and Recap only for now; Journal later.
+- Time-lapses are made only while Keepup is open and resume on return (no foreground service,
+  no WorkManager). During export show "keep Keepup open while your time-lapse is being made".
+- Exported look: the polaroid (frame colour, caption, tape) on the paper background, 9:16,
+  720×1280 portrait. Show the owner a still frame before building the full export.
+- Share: Instagram via its share intent if installed, else the Android share sheet. No Meta app ID.
+- Settings screen in the existing card/chip style (no mockup), opened from the Journal gear.
+- Gallery saving: `WRITE_EXTERNAL_STORAGE` only on Android 8–9 (`maxSdkVersion="28"`), asked only
+  when tapping Save. minSdk stays 26. No other new permissions.
+- The full video is deleted only when the session is older than the setting AND its time-lapse
+  is done and playable. Time-lapse, thumbnail and credited time always stay.
+- Media columns are written only through `SessionRepository.updateMedia`; `updateSession` writes
+  only the core columns, so an export and a recap save can't overwrite each other.
+- Default time-lapse length 30 s; default recap style Journal, frame white.
 
 ## Decisions log
 - Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.
@@ -188,7 +217,11 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 - Recording engine (step 5): `domain/recording/SessionManager` (pure Kotlin, JVM-tested with a fake
   recorder) drives everything; CameraX sits behind the `SegmentRecorder` interface
   (`data/camera/CameraSegmentRecorder`). Segments end via CameraX's duration limit.
-- Video: 720p, no audio, target bitrate 2 Mbit/s. Measured on the F62 (twice, last on 13 Dec 2026): 93 MB per 5-min segment (~1.1 GB/hour; the encoder overshoots its target by ~24%). At 3 Mbit/s it was 135 MB.
+- Video: 720p, no audio, target bitrate 2 Mbit/s, fixed 24 fps (15 fps if 24 isn't offered, else the
+  camera default; `FrameRateChoice`). The F62 encoder overshoots its target: 2 Mbit/s at 30 fps gave
+  93 MB per 5-min segment (2.48 Mbit/s actual); 1.7 Mbit/s at 24 fps still averaged 2.47 Mbit/s
+  (75.5 MB for 245 s) and looked too soft, so it was dropped. The size at 2 Mbit/s + 24 fps has not
+  been measured yet. At 3 Mbit/s / 30 fps it was 135 MB.
 - Storage: refuse to start below 500 MB free; stop safely (interruption LOW_STORAGE) below 200 MB,
   checked every 30 s. 3 failed segments in a row → pause with a message instead of retrying.
 - Back on the recording screen = Stop (the session is kept, never discarded). Leaving the app = pause.
@@ -247,11 +280,9 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
   - Journal and Study circle: exactly as designed, with fake data.
 
 ## Out of scope (do NOT build yet)
-Time-lapse capture, exports/overlays, merging segments into one file, accounts /
-backend, real journal stats / social data (those screens use fake data), Pomodoro,
-ambient sounds, widgets, foreground service, audio recording.
+Accounts / backend, real social data (Study circle stays fake), Pomodoro, ambient sounds,
+widgets, foreground service / background export, audio recording, Journal thumbnails.
+(Time-lapse, exported overlays, saving and sharing moved into Phase 2.)
 
 ## TODO (later, owner asked)
-- **Storage setting**: keep the original segment videos for X days after the recap is made, then
-  delete them automatically; show how much storage Keepup's recordings use. (Nothing cleans up
-  old recordings yet.)
+- **Storage setting**: now Phase 2 step 8. Until then nothing cleans up old recordings.

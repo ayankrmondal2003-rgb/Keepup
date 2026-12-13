@@ -14,8 +14,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Proves that a phone with the version-1 database (from an earlier build) upgrades
- * to version 2 without losing data. The helper builds old databases from the JSON
+ * Proves that a phone with an older database (from an earlier build) upgrades
+ * to the current version without losing data. The helper builds old databases from the JSON
  * schemas exported to app/schemas, then checks the result matches the new schema.
  *
  * Uses the helper's driver mode (it opens the file directly with [AndroidSQLiteDriver]);
@@ -60,6 +60,45 @@ class MigrationTest {
 
             db.execSQL("INSERT INTO todo_items (text, createdAtMillis, completedAtMillis) VALUES ('new table works', 1, NULL)")
             assertEquals(1L, db.count("todo_items"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `version 2 to 3 keeps sessions and gives them empty media`() {
+        helper.createDatabase(2).apply {
+            execSQL(
+                """
+                INSERT INTO sessions (id, subject, startTimeMillis, endTimeMillis, status, interruptionReason, creditedSeconds, intention, note)
+                VALUES (7, 'physics', 1000, 2000, 'INTERRUPTED', 'PROCESS_DIED', 365, 'ch. 7', NULL)
+                """,
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(3)
+        try {
+            db.prepare(
+                """
+                SELECT subject, creditedSeconds, interruptionReason, intention, thumbnailPath, timelapseStatus,
+                       timelapsePath, timelapseLengthSeconds, recapStyle, recapFrame, fullVideoDeletedAtMillis
+                FROM sessions WHERE id = 7
+                """,
+            ).use {
+                assertTrue(it.step())
+                assertEquals("physics", it.getText(0))
+                assertEquals(365L, it.getLong(1))
+                assertEquals("PROCESS_DIED", it.getText(2))
+                assertEquals("ch. 7", it.getText(3))
+                assertTrue(it.isNull(4))
+                assertEquals("NONE", it.getText(5))
+                assertTrue(it.isNull(6))
+                assertEquals(30L, it.getLong(7))
+                assertEquals("Journal", it.getText(8))
+                assertEquals("White", it.getText(9))
+                assertTrue("full video still there", it.isNull(10))
+            }
         } finally {
             db.close()
         }

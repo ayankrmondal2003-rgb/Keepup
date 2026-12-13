@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.model.UserSettings
 import com.ayan.keepup.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val DimScreen = booleanPreferencesKey("dim_screen_while_recording")
         val FrontCamera = booleanPreferencesKey("use_front_camera")
         val LastSubject = stringPreferencesKey("last_subject")
+        val KeepFullRecordings = stringPreferencesKey("keep_full_recordings")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -30,6 +32,9 @@ class DataStoreSettingsRepository @Inject constructor(
             dimScreenWhileRecording = prefs[Keys.DimScreen] ?: true,
             useFrontCamera = prefs[Keys.FrontCamera] ?: false,
             lastSubject = prefs[Keys.LastSubject],
+            keepFullRecordings = prefs[Keys.KeepFullRecordings]
+                ?.let { name -> KeepFullRecordings.entries.firstOrNull { it.name == name } }
+                ?: KeepFullRecordings.DEFAULT,
         )
     }
 
@@ -47,5 +52,9 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setLastSubject(subject: String) {
         dataStore.edit { it[Keys.LastSubject] = subject }
+    }
+
+    override suspend fun setKeepFullRecordings(keep: KeepFullRecordings) {
+        dataStore.edit { it[Keys.KeepFullRecordings] = keep.name }
     }
 }

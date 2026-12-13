@@ -3,6 +3,11 @@ package com.ayan.keepup.data.db
 import android.util.Log
 import com.ayan.keepup.domain.model.InterruptionReason
 import com.ayan.keepup.domain.model.ProductivitySession
+import com.ayan.keepup.domain.model.RecapFrame
+import com.ayan.keepup.domain.model.RecapStyle
+import com.ayan.keepup.domain.model.SessionMedia
+import com.ayan.keepup.domain.model.TimelapseLength
+import com.ayan.keepup.domain.model.TimelapseStatus
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEvent
 import com.ayan.keepup.domain.model.SessionEventType
@@ -24,6 +29,16 @@ fun SessionEntity.toDomain() = ProductivitySession(
     creditedSeconds = creditedSeconds,
     intention = intention,
     note = note,
+    media = SessionMedia(
+        thumbnailPath = thumbnailPath,
+        timelapseStatus = enumOrNull<TimelapseStatus>(timelapseStatus) ?: TimelapseStatus.NONE,
+        timelapsePath = timelapsePath,
+        timelapseError = timelapseError,
+        timelapseLength = TimelapseLength.fromSeconds(timelapseLengthSeconds),
+        style = enumOrNull<RecapStyle>(recapStyle) ?: RecapStyle.DEFAULT,
+        frame = enumOrNull<RecapFrame>(recapFrame) ?: RecapFrame.DEFAULT,
+        fullVideoDeletedAtMillis = fullVideoDeletedAtMillis,
+    ),
 )
 
 fun ProductivitySession.toEntity() = SessionEntity(
@@ -36,6 +51,14 @@ fun ProductivitySession.toEntity() = SessionEntity(
     creditedSeconds = creditedSeconds,
     intention = intention,
     note = note,
+    thumbnailPath = media.thumbnailPath,
+    timelapseStatus = media.timelapseStatus.name,
+    timelapsePath = media.timelapsePath,
+    timelapseError = media.timelapseError,
+    timelapseLengthSeconds = media.timelapseLength.seconds,
+    recapStyle = media.style.name,
+    recapFrame = media.frame.name,
+    fullVideoDeletedAtMillis = media.fullVideoDeletedAtMillis,
 )
 
 fun SegmentEntity.toDomain() = RecordingSegment(

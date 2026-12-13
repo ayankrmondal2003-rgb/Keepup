@@ -1,5 +1,7 @@
 package com.ayan.keepup.feature.recap
 
+import com.ayan.keepup.domain.model.RecapFrame
+import com.ayan.keepup.domain.model.RecapStyle
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn

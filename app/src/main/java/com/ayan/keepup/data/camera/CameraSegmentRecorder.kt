@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import android.util.Range
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -75,15 +76,19 @@ class CameraSegmentRecorder @Inject constructor(
             // 720p, or the closest the camera offers.
             .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.higherQualityOrLowerThan(Quality.HD)))
             // A desk barely moves, so a modest bitrate looks fine and keeps files small
-            // (aiming for ~0.8–0.9 GB per hour; see the decision log for the measured size).
+            // (see the decision log for the measured size per 5 minutes).
             .setTargetVideoEncodingBitRate(TARGET_BITRATE)
             .build()
-        val capture = VideoCapture.withOutput(recorder)
+        val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+        val capture = VideoCapture.Builder(recorder).apply {
+            // 24 fps (or 15) when the camera supports it: fewer, sharper frames.
+            // The encoder follows this frame rate too.
+            chooseFrameRate(p, selector)?.let { setTargetFrameRate(it) }
+        }.build()
 
         return try {
             unbind()
             observedState?.removeObservers(lifecycleOwner)
-            val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             val camera = p.bindToLifecycle(lifecycleOwner, selector, capture)
             videoCapture = capture
             _cameraProblem.value = null
@@ -101,6 +106,16 @@ class CameraSegmentRecorder @Inject constructor(
             Log.e(TAG, "Could not bind video capture", e)
             CameraProblem.UNAVAILABLE.also { _cameraProblem.value = it }
         }
+    }
+
+    /** The fixed frame rate to record at, from what this camera supports; null = CameraX's default. */
+    private fun chooseFrameRate(p: ProcessCameraProvider, selector: CameraSelector): Range<Int>? = try {
+        val supported = p.getCameraInfo(selector).supportedFrameRateRanges.map { it.lower to it.upper }
+        FrameRateChoice.pick(supported)?.let { (low, high) -> Range(low, high) }
+            .also { Log.i(TAG, "Frame rate $it (camera offers $supported)") }
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "Could not read frame rates", e)
+        null
     }
 
     /** Releases the camera (when leaving the recording screen). A running segment finishes. */
@@ -181,6 +196,6 @@ class CameraSegmentRecorder @Inject constructor(
 
     private companion object {
         const val TAG = "KeepupRecorder"
-        const val TARGET_BITRATE = 2_000_000 // 2 Mbit/s
+        const val TARGET_BITRATE = 2_000_000 // 2 Mbit/s (1.7 looked too soft)
     }
 }

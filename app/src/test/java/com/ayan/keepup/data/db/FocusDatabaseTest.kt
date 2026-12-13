@@ -9,7 +9,12 @@ import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEvent
 import com.ayan.keepup.domain.model.SessionEventType
+import com.ayan.keepup.domain.model.RecapFrame
+import com.ayan.keepup.domain.model.RecapStyle
+import com.ayan.keepup.domain.model.SessionMedia
 import com.ayan.keepup.domain.model.SessionStatus
+import com.ayan.keepup.domain.model.TimelapseLength
+import com.ayan.keepup.domain.model.TimelapseStatus
 import com.ayan.keepup.testing.FakeTimeSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -207,5 +212,58 @@ class FocusDatabaseTest {
         todos.addTodo("b")
         todos.deleteTodo(a)
         assertEquals(listOf("b"), todos.observeTodos().first().map { it.text })
+    }
+
+    // ---- media (Phase 2) ----
+
+    @Test
+    fun `media round-trips and new sessions start without any`() = runTest {
+        val id = sessions.createSession(session(start = 100))
+        assertEquals(SessionMedia(), sessions.getSession(id)!!.media)
+
+        val media = SessionMedia(
+            thumbnailPath = "/thumbs/1.jpg", timelapseStatus = TimelapseStatus.DONE, timelapsePath = "/tl/1.mp4",
+            timelapseLength = TimelapseLength.S60, style = RecapStyle.Clock, frame = RecapFrame.Lilac,
+            fullVideoDeletedAtMillis = 9_000,
+        )
+        sessions.updateMedia(id, media)
+        assertEquals(media, sessions.getSession(id)!!.media)
+    }
+
+    @Test
+    fun `updating the session and updating its media never undo each other`() = runTest {
+        val id = sessions.createSession(session(start = 100, status = SessionStatus.PENDING_REVIEW))
+        val loadedBeforeExport = sessions.getSession(id)!! // e.g. the recap read it earlier
+
+        // The time-lapse finishes in the meantime...
+        sessions.updateMedia(id, SessionMedia(timelapseStatus = TimelapseStatus.DONE, timelapsePath = "/tl.mp4"))
+        // ...then the recap saves the copy it loaded before.
+        sessions.updateSession(loadedBeforeExport.copy(status = SessionStatus.SAVED))
+
+        val after = sessions.getSession(id)!!
+        assertEquals(SessionStatus.SAVED, after.status)
+        assertEquals(TimelapseStatus.DONE, after.media.timelapseStatus)
+        assertEquals("/tl.mp4", after.media.timelapsePath)
+
+        // And a media write with an old session copy doesn't undo the status.
+        sessions.updateMedia(id, after.media.copy(thumbnailPath = "/t.jpg"))
+        assertEquals(SessionStatus.SAVED, sessions.getSession(id)!!.status)
+    }
+
+    @Test
+    fun `finds sessions by time-lapse status, missing thumbnails and old full videos`() = runTest {
+        val making = sessions.createSession(session(start = 100).copy(endTimeMillis = 1_000))
+        sessions.updateMedia(making, SessionMedia(timelapseStatus = TimelapseStatus.MAKING))
+        val done = sessions.createSession(session(start = 200).copy(endTimeMillis = 5_000))
+        sessions.updateMedia(done, SessionMedia(thumbnailPath = "/t.jpg", timelapseStatus = TimelapseStatus.DONE))
+        val cleaned = sessions.createSession(session(start = 300).copy(endTimeMillis = 1_000))
+        sessions.updateMedia(cleaned, SessionMedia(fullVideoDeletedAtMillis = 2_000))
+        sessions.createSession(session(start = 400, status = SessionStatus.ACTIVE)) // still recording: never listed
+
+        assertEquals(listOf(making), sessions.getSessionsWithTimelapseStatus(setOf(TimelapseStatus.MAKING)).map { it.id })
+        // "cleaned" has no thumbnail but no full video either, so there is nothing to take one from.
+        assertEquals(listOf(making), sessions.getSessionsMissingThumbnail().map { it.id })
+        assertEquals(listOf(making), sessions.getSessionsWithFullVideoEndedBefore(cutoffMillis = 2_000).map { it.id })
+        assertEquals(listOf(making, done), sessions.getSessionsWithFullVideoEndedBefore(cutoffMillis = 6_000).map { it.id })
     }
 }
