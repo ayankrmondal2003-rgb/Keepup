@@ -202,6 +202,12 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
   Styles are visibly applied: Minimal = credited time, Journal = last to-do ticked that day before the
   session ended (else the subject) + ✓, Clock = time of day of the frame on screen. Warning card only
   when something cut the session short or video was lost.
+- Journal and Study circle (step 8): exact copies of the mockups fed by fake data (`FakeJournal`,
+  `FakeCircle` in the feature packages; plain data classes so real data can replace them later).
+  Only Cheer reacts (toggles 14 ↔ 15); Settings, Invite, notes and Send a nudge do nothing yet.
+  The calendar is the mockup's December with the 12th as "today".
+- The whole app is portrait-only (`android:screenOrientation="portrait"` on MainActivity), owner's
+  decision. (Android 16+ may ignore this on tablets/foldables ≥ 600 dp; phones are unaffected.)
 - Recovery runs at app launch (`KeepupApplication`); `SessionManager.start` waits for it first.
 - How the mockups map to what works (owner approved; screens look exactly like the mockups):
   - Home: greeting with italic accent, goal ring card (daily goal default 6h in

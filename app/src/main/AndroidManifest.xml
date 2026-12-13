@@ -15,7 +15,10 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <!-- Portrait only, every screen (the designs are portrait). This also means turning
+                 the phone never re-creates the Activity mid-recording. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -3,7 +3,6 @@ package com.ayan.keepup.feature.recording
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import android.os.BatteryManager
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -67,7 +66,7 @@ import com.ayan.keepup.domain.recording.RecordingState
 import kotlinx.coroutines.delay
 
 /**
- * Recording (03_Recording.html): dark, quiet, portrait-only.
+ * Recording (03_Recording.html): dark and quiet.
  *
  * - The screen dims 5 s after the last touch (window brightness ~1 %) when "Dim screen"
  *   is on. While dimmed, the first tap only wakes it, so a stray touch can't stop the session.
@@ -93,7 +92,7 @@ fun RecordingScreen(
     // Start once the screen is shown. The camera is tied to this screen's lifecycle.
     LaunchedEffect(Unit) { viewModel.begin(lifecycleOwner, subject, intention) }
 
-    KeepScreenOnPortraitWithLightBars(activity)
+    KeepScreenOnWithLightBars(activity)
 
     // Leaving the app (home button, another app on top) pauses: the current segment
     // is closed cleanly and Resume is offered on return. No foreground service yet.
@@ -299,21 +298,18 @@ private fun problemText(problem: RecordingProblem): String = when (problem) {
 // ---- window helpers ----
 
 /**
- * While this screen is open: portrait only (turning the phone never restarts it
- * mid-recording), screen kept awake (if it turned off, Android would close the
- * camera), and light status/navigation bar icons on the dark background.
- * Everything is put back when the screen closes.
+ * While this screen is open: screen kept awake (if it turned off, Android would close
+ * the camera) and light status/navigation bar icons on the dark background. Both are
+ * put back when the screen closes. (Portrait is locked for the whole app in the manifest.)
  */
 @Composable
-private fun KeepScreenOnPortraitWithLightBars(activity: Activity?) {
+private fun KeepScreenOnWithLightBars(activity: Activity?) {
     DisposableEffect(activity) {
         if (activity == null) return@DisposableEffect onDispose { }
         val window = activity.window
         val bars = WindowCompat.getInsetsController(window, window.decorView)
-        val previousOrientation = activity.requestedOrientation
         val lightStatus = bars.isAppearanceLightStatusBars
         val lightNavigation = bars.isAppearanceLightNavigationBars
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         bars.isAppearanceLightStatusBars = false
         bars.isAppearanceLightNavigationBars = false
@@ -321,7 +317,6 @@ private fun KeepScreenOnPortraitWithLightBars(activity: Activity?) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             bars.isAppearanceLightStatusBars = lightStatus
             bars.isAppearanceLightNavigationBars = lightNavigation
-            activity.requestedOrientation = previousOrientation
         }
     }
 }
@@ -365,7 +360,7 @@ private fun rememberBatteryPercent(): Int? {
     return percent
 }
 
-/** The Activity behind a Compose context (needed for orientation and window flags). */
+/** The Activity behind a Compose context (needed for window flags and brightness). */
 private fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()

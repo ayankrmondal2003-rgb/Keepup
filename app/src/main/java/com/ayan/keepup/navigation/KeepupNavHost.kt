@@ -7,8 +7,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.ayan.keepup.core.designsystem.theme.FocusColors
+import com.ayan.keepup.feature.circle.CircleScreen
 import com.ayan.keepup.feature.home.HomeScreen
+import com.ayan.keepup.feature.journal.JournalScreen
 import com.ayan.keepup.feature.recap.RecapScreen
 import com.ayan.keepup.feature.recording.RecordingScreen
 import com.ayan.keepup.feature.setup.SetupScreen
@@ -41,12 +42,12 @@ fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
         }
         composable<JournalRoute> {
             TabScaffold(KeepupTab.Journal, navController::navigateToTab) { padding ->
-                ComingSoonTab("My journal", "journal", FocusColors.Sage, "your weeks and months, page by page. arriving soon.", padding)
+                JournalScreen(contentPadding = padding)
             }
         }
         composable<CircleRoute> {
             TabScaffold(KeepupTab.Circle, navController::navigateToTab) { padding ->
-                ComingSoonTab("Study circle", "circle", FocusColors.CircleAccent, "friends to study alongside. arriving soon.", padding)
+                CircleScreen(contentPadding = padding)
             }
         }
         composable<SetupRoute> {
