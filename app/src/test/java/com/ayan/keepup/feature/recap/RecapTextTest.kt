@@ -74,6 +74,21 @@ class RecapTextTest {
     }
 
     @Test
+    fun `clock in the time-lapse maps its position onto the recording, skipping the pause`() {
+        // 10 min, a 5-min pause, then 5 min: 15 min of video in a 30 s time-lapse.
+        val segments = listOf(
+            RecordingSegment(1, 1, startElapsedMs = 0, endElapsedMs = 600_000, filePath = "a", finalized = true, validDurationMs = 600_000),
+            RecordingSegment(2, 1, startElapsedMs = 900_000, endElapsedMs = 1_200_000, filePath = "b", finalized = true, validDurationMs = 300_000),
+        )
+        val start = at(14, 0)
+        assertEquals(start, timelapseWallClock(start, segments, positionMs = 0, timelapseMs = 30_000))
+        assertEquals(start + 300_000, timelapseWallClock(start, segments, positionMs = 10_000, timelapseMs = 30_000))
+        // Two thirds in = the start of the second part, which began after the pause (14:15).
+        assertEquals(start + 900_000, timelapseWallClock(start, segments, positionMs = 20_000, timelapseMs = 30_000))
+        assertEquals(start + 1_200_000, timelapseWallClock(start, segments, positionMs = 30_000, timelapseMs = 30_000))
+    }
+
+    @Test
     fun `warning explains why the session ended early`() {
         assertEquals(
             "Your phone was running out of space, so we stopped after an hour. Every saved minute still counts.",

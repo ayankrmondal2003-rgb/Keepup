@@ -99,6 +99,20 @@ fun wallClockAt(sessionStartMillis: Long, segments: List<RecordingSegment>, inde
 }
 
 /**
+ * Wall-clock time for a frame of the time-lapse: the time-lapse squeezes all segments
+ * evenly, so [positionMs] of [timelapseMs] is the same fraction of the recorded video.
+ */
+fun timelapseWallClock(sessionStartMillis: Long, segments: List<RecordingSegment>, positionMs: Long, timelapseMs: Long): Long {
+    val durations = segments.map { it.validDurationMs }
+    val total = durations.sum()
+    if (total <= 0 || timelapseMs <= 0) return sessionStartMillis
+    val sourceMs = (positionMs.coerceIn(0, timelapseMs).toDouble() / timelapseMs * total).toLong()
+    val (index, local) = com.ayan.keepup.domain.usecase.TimelapsePlanner.locate(sourceMs, durations)
+        ?: (durations.lastIndex to durations.last())
+    return wallClockAt(sessionStartMillis, segments, index, local)
+}
+
+/**
  * The blush warning card, or null when there's nothing to warn about. Shown when
  * something other than the user ended the session, or when part of the video was lost.
  */

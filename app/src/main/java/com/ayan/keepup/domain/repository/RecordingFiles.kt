@@ -11,6 +11,9 @@ interface RecordingFiles {
     /** Absolute path for the session's thumbnail JPEG. */
     fun thumbnailPath(sessionId: Long): String
 
-    /** Deletes every file of a session (segments and thumbnail). */
+    /** Absolute path for the session's time-lapse MP4. */
+    fun timelapsePath(sessionId: Long): String
+
+    /** Deletes every file of a session (segments, thumbnail and time-lapse). */
     fun deleteSessionFiles(sessionId: Long)
 }

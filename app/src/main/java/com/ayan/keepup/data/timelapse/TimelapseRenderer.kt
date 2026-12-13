@@ -1,6 +1,5 @@
 package com.ayan.keepup.data.timelapse
 
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -19,6 +18,9 @@ import com.ayan.keepup.domain.usecase.TimelapsePlanner
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -69,8 +71,11 @@ class TimelapseRenderer @Inject constructor(
             val t0 = SystemClock.elapsedRealtime()
             val times = TimelapsePlanner.sampleTimesMs(plan.sourceMs, plan.outputFrames)
             val written = withContext(Dispatchers.IO) {
-                sampler.write(inputs, times, temp.path, onProgress = { onProgress(it * SAMPLE_SHARE) })
+                // The copy loop is plain blocking code: let it check for cancellation itself.
+                val job = currentCoroutineContext()[Job]
+                sampler.write(inputs, times, temp.path, onProgress = { onProgress(it * SAMPLE_SHARE) }, isCancelled = { job?.isActive == false })
             }
+            currentCoroutineContext().ensureActive()
             check(written > 0) { "no keyframes could be read" }
             val t1 = SystemClock.elapsedRealtime()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(temp)))
@@ -93,9 +98,10 @@ class TimelapseRenderer @Inject constructor(
         val items = inputs.map { input ->
             val effects = buildList<Effect> {
                 if (plan.speed > 1.0) {
-                    // Keep only the frames the sped-up video needs, then squeeze time.
-                    val sourceFps = withContext(Dispatchers.IO) { frameRateOf(input) }
-                    add(FrameDropEffect.createSimpleFrameDropEffect(sourceFps, (TimelapsePlanner.OUTPUT_FPS / plan.speed).toFloat()))
+                    // Keep only the frames the sped-up video needs, then squeeze time. Only
+                    // whole frames can be kept, so at odd speeds (e.g. 1.8×) the result is a
+                    // little under 24 fps (21.4 fps measured); the length is always right.
+                    add(FrameDropEffect.createDefaultFrameDropEffect((TimelapsePlanner.OUTPUT_FPS / plan.speed).toFloat()))
                     add(SpeedChangeEffect(plan.speed.toFloat()))
                 }
                 add(portrait())
@@ -114,24 +120,14 @@ class TimelapseRenderer @Inject constructor(
     private fun portrait(): Presentation =
         Presentation.createForWidthAndHeight(WIDTH, HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
 
-    private fun frameRateOf(input: KeyframeSampler.Input): Float {
-        val r = MediaMetadataRetriever()
-        return try {
-            r.setDataSource(input.path)
-            val frames = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toFloatOrNull()
-            if (frames != null && input.durationMs > 0) frames * 1000f / input.durationMs else 30f
-        } catch (e: Exception) {
-            30f
-        } finally {
-            r.release()
-        }
-    }
-
     companion object {
         const val WIDTH = 720
         const val HEIGHT = 1280
-        /** Time-lapse frames change a lot (each is seconds apart), so more bits than the recordings. */
-        const val OUTPUT_BITRATE = 6_000_000
+        /**
+         * 4 Mbit/s (owner's choice): about 15 MB per 30 s, 30 MB per 60 s. 6 Mbit/s looked the
+         * same on the spike footage but made 22.5 / 45 MB files.
+         */
+        const val OUTPUT_BITRATE = 4_000_000
         /** Share of the progress bar for copying keyframes (fast) vs. encoding. */
         private const val SAMPLE_SHARE = 0.15f
     }

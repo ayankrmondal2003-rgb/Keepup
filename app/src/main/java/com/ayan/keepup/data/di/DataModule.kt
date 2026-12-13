@@ -23,8 +23,10 @@ import com.ayan.keepup.data.repository.RoomTodoRepository
 import com.ayan.keepup.data.camera.CameraSegmentRecorder
 import com.ayan.keepup.data.storage.AndroidSegmentFileStore
 import com.ayan.keepup.data.storage.AndroidThumbnailExtractor
+import com.ayan.keepup.data.timelapse.AndroidTimelapseEngine
 import com.ayan.keepup.data.storage.RecordingStorage
 import com.ayan.keepup.domain.repository.ThumbnailExtractor
+import com.ayan.keepup.domain.repository.TimelapseEngine
 import com.ayan.keepup.domain.recording.SegmentRecorder
 import com.ayan.keepup.domain.repository.RecordingFiles
 import com.ayan.keepup.domain.repository.SegmentFileStore
@@ -112,4 +114,7 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun bindThumbnailExtractor(impl: AndroidThumbnailExtractor): ThumbnailExtractor
+
+    @Binds
+    abstract fun bindTimelapseEngine(impl: AndroidTimelapseEngine): TimelapseEngine
 }

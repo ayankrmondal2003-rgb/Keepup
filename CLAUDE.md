@@ -182,8 +182,17 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 9. Crash recovery and polish (done; Phase 1 complete, 13 Dec 2026)
 
 ## Phase 2 plan: time-lapse and sharing (owner approved 13 Dec 2026; one step at a time)
-1. Room v3 + settings groundwork: `SessionMedia` (thumbnail, time-lapse status/path/error/length,
-   recap style + frame, full-video deletion), "keep full recordings" setting (done)
+**Status (13 Dec 2026): steps 1–4 done; next is step 5 (waiting for the owner's "next").** Stop after each step for the
+owner to check on the phone; never commit.
+
+1. Room v3 + settings groundwork (done): `domain/model/SessionMedia` on `ProductivitySession.media`
+   (thumbnailPath, timelapseStatus NONE/MAKING/DONE/FAILED, timelapsePath, timelapseError,
+   timelapseLength 30/45/60 (`TimelapseLength`), style `RecapStyle`, frame `RecapFrame` (both
+   moved from the recap feature into the domain), fullVideoDeletedAtMillis). Room v2→v3
+   AutoMigration with column defaults (tested with MigrationTest and on the phone with a real v2
+   database). DAO: `updateCore` / `updateMedia` (separate writes), `getWithTimelapseStatus`,
+   `getMissingThumbnail`, `getWithFullVideoEndedBefore`. DataStore: `KeepFullRecordings`
+   (1/3/7 days/forever, default 3 days, `cutoffMillis(now)`).
 2. Real thumbnails on Home polaroids and the Recap (Journal later) (done)
    `MakeThumbnails`: middle frame of the longest saved segment (MediaMetadataRetriever, nearest
    keyframe), JPEG ≤720 px (≈35 KB) in `files/thumbnails/session_<id>.jpg`, apart from the
@@ -191,40 +200,85 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
    Discard deletes it. `SessionPhoto` shows it (placeholder until ready), also as the Recap
    player's shutter.
 3. Time-lapse engine spike on the F62 (join + speed up vs. sampled frames; measure, then choose) (done)
-   Measured (output 720×1280, 24 fps, H.264 6 Mbit/s, Exynos encoder, battery +0.2 °C at most):
+   Measured at 6 Mbit/s (output 720×1280, 24 fps, H.264, Exynos encoder, battery +0.2 °C at most):
    | source → length | REENCODE_ALL (decode all, drop, speed up) | KEYFRAMES (copy keyframes, encode those) |
    | 12 min → 30 s   | 32 s                                       | 20 s (16 s copying + 3.5 s encoding)     |
    | 61 min → 60 s   | 151 s                                      | 27 s (20 s copying + 6.7 s encoding)     |
    | 61 min → 30 s   | –                                          | 15 s                                     |
-   Same sharpness, every frame decodes. KEYFRAMES gives exact frame counts. Output 22.5 MB per
-   30 s, 45 MB per 60 s. Chosen: `TimelapsePlanner` picks KEYFRAMES when there is a keyframe per
+   Same sharpness, every frame decodes. KEYFRAMES gives exact frame counts. At 6 Mbit/s: 22.5 MB
+   per 30 s, 45 MB per 60 s; the owner then chose **4 Mbit/s** (`TimelapseRenderer.OUTPUT_BITRATE`,
+   measured in step 4: 15.2 MB per 30 s, 22.5 MB per 45 s, 29.9 MB per 60 s). Chosen: `TimelapsePlanner` picks KEYFRAMES when there is a keyframe per
    output frame (CameraX: one per second → ≥12 min for 30 s, ≥24 min for 60 s), else REENCODE_ALL;
    sessions shorter than the length aren't sped up. Segment SPS/PPS are identical across segments
    and sessions; `KeyframeSampler` checks and throws `FormatMismatch` otherwise (fall back to
    REENCODE_ALL). Code: `data/timelapse/{KeyframeSampler,TransformerExporter,TimelapseRenderer}`.
    Debug-only timing screen: `src/debug/.../TimelapseSpikeActivity` (started over adb).
-4. Time-lapse on the Recap: 30/45/60 s chips, progress, Retry; originals never touched
+4. Time-lapse on the Recap: 30/45/60 s chips, progress, Retry; originals never touched (done)
+   `domain/usecase/MakeTimelapse` (@Singleton, JVM-tested with a fake `TimelapseEngine`): state in
+   `SessionMedia` (MAKING = wanted, not finished; DONE; FAILED + `timelapseError`). Opening a recap
+   calls `ensure` (starts the first one, 30 s by default); a chip or "Try again" calls `request`.
+   Runs only while `MainActivity` is started (`onAppVisible`/`onAppHidden`); leaving cancels the
+   export (stays MAKING) and it restarts from scratch on return or after a crash/kill. One export
+   at a time (Mutex). Refuses below 300 MB free (`LOW_STORAGE`). `data/timelapse/AndroidTimelapseEngine`
+   writes `files/timelapses/session_<id>.mp4.tmp` and renames it when complete (an older
+   time-lapse stays until then); falls back once from KEYFRAMES to REENCODE_ALL on error. Discard
+   cancels the export and deletes the time-lapse too. Recap: "time-lapse" label + 30s/45s/60s Ink
+   chips (not in the mockup, same style as "style"), a sage progress line with %, "keep Keepup open
+   while your time-lapse is being made", "Try again" on failure. Once DONE the polaroid plays the
+   time-lapse instead of the recording; the Clock style maps its position back onto the recording
+   (`timelapseWallClock`). Checked on the F62: 80 s session → 30 s in ~6 s; 24-min session → 60 s
+   (KEYFRAMES) in ~30 s, exactly 1,440 frames at 24 fps; leaving at 34% and `am crash` mid-export
+   both resumed and finished. Known limit: REENCODE_ALL (sessions under 12/18/24 min) can only keep
+   whole frames, so odd speeds come out at ~21.4 fps (length still exact).
 5. Recap styles + polaroid frame drawn into the exported video (still frame approved first)
 6. Save video → Movies/Keepup
 7. Share to story → Instagram if installed, else the share sheet
 8. Settings screen (Journal gear): keep full recordings 1/3/7 days/forever, storage used; cleanup
 9. Full phone test, polish, CLAUDE.md
 
-Phase 2 decisions (owner):
-- Thumbnails on Home and Recap only for now; Journal later.
-- Time-lapses are made only while Keepup is open and resume on return (no foreground service,
-  no WorkManager). During export show "keep Keepup open while your time-lapse is being made".
-- Exported look: the polaroid (frame colour, caption, tape) on the paper background, 9:16,
-  720×1280 portrait. Show the owner a still frame before building the full export.
-- Share: Instagram via its share intent if installed, else the Android share sheet. No Meta app ID.
-- Settings screen in the existing card/chip style (no mockup), opened from the Journal gear.
-- Gallery saving: `WRITE_EXTERNAL_STORAGE` only on Android 8–9 (`maxSdkVersion="28"`), asked only
-  when tapping Save. minSdk stays 26. No other new permissions.
+Phase 2 goals (owner): real thumbnails; automatic time-lapse (30/45/60 s chosen on the Recap,
+Media3 Transformer, portrait 720p, pauses skipped, progress, Retry, the original video never lost
+if it fails); Minimal/Journal/Clock overlays and the polaroid frame colour in the exported video as
+in "Recap and share.png"; Save video → gallery Movies/Keepup; Share to story → share sheet with
+Instagram Stories as the main target; storage setting "keep full recordings 1/3/7 days/forever"
+(default 3) that deletes the full video but keeps time-lapse, thumbnail and credited time, and
+shows storage used. No backend, no new permissions unless needed, everything on the phone.
+
+The owner's 7 answers (13 Dec 2026):
+1. Yes, add `media3-transformer` and `media3-effect` 1.11.1 (added in step 3).
+2. Thumbnails on Home and Recap only for now; Journal later.
+3. Make time-lapses only while Keepup is open, resuming when the owner returns (no foreground
+   service, no WorkManager). During export show "keep Keepup open while your time-lapse is being made".
+4. Yes to the polaroid (frame colour, caption, tape) on the paper background at 9:16, 720×1280
+   portrait. Show the owner a still frame first (step 5).
+5. Instagram via its share intent if installed, else the Android share sheet. No Meta app ID.
+6. Settings screen in the existing card/chip style (no mockup), opened from the Journal gear.
+7. Gallery saving: `WRITE_EXTERNAL_STORAGE` only for Android 8–9 (`maxSdkVersion="28"`), asked
+   only when tapping Save. minSdk stays 26. No other new permissions.
+
+Further Phase 2 decisions:
+- Time-lapse export bitrate 4 Mbit/s (owner, after the spike).
 - The full video is deleted only when the session is older than the setting AND its time-lapse
   is done and playable. Time-lapse, thumbnail and credited time always stay.
 - Media columns are written only through `SessionRepository.updateMedia`; `updateSession` writes
   only the core columns, so an export and a recap save can't overwrite each other.
 - Default time-lapse length 30 s; default recap style Journal, frame white.
+
+Working notes for the phone tests (so work can resume after a context reset):
+- adb: `~/AppData/Local/Android/Sdk/platform-tools/adb.exe -s RZ8R903LKWR`; in Git Bash set
+  `MSYS_NO_PATHCONV=1`. App files: `adb exec-out run-as com.ayan.keepup cat <path>`; database
+  `databases/focus.db` (+ -wal/-shm). Python (sqlite3, PIL, cv2) is available on the PC.
+- Tap targets (px, 1080×2400): Home start (540,1880), nav Home/Journal/Circle (210/603/866, 2136),
+  Setup Begin (540,2115), Recording stop (540,2062) after waking the dimmed screen with a tap at
+  (540,400), Recap trash (990,243), discard dialog Discard (741,1297) / Keep it (338,1297).
+- The phone's data: session 18 (physics, 17 s, 13 Dec) is the owner's own; keep it (session 16
+  is gone; the owner removed it). Delete any test
+  sessions you create (through the Recap trash). Back up the database before seeding test data.
+- A first build after adding a Room version writes `schemas/<n>.json` too late for MigrationTest:
+  just build again.
+- Spike screen (debug only): `adb shell am start -S -n com.ayan.keepup/.debug.TimelapseSpikeActivity
+  --es in spike/<dir> --ei length 30 --es method KEYFRAMES --es out x.mp4`; inputs are the .mp4
+  files in `files/spike/<dir>`; results in logcat tag KeepupSpike and `files/spike/results.txt`.
 
 ## Decisions log
 - Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.
@@ -234,7 +288,7 @@ Phase 2 decisions (owner):
 - Recording engine (step 5): `domain/recording/SessionManager` (pure Kotlin, JVM-tested with a fake
   recorder) drives everything; CameraX sits behind the `SegmentRecorder` interface
   (`data/camera/CameraSegmentRecorder`). Segments end via CameraX's duration limit.
-- Video: 720p, no audio, target bitrate 2 Mbit/s, fixed 24 fps (15 fps if 24 isn't offered, else the
+- Recording video: 720p, no audio, target bitrate 2 Mbit/s, fixed 24 fps (15 fps if 24 isn't offered, else the
   camera default; `FrameRateChoice`). The F62 encoder overshoots its target: 2 Mbit/s at 30 fps gave
   93 MB per 5-min segment (2.48 Mbit/s actual); 1.7 Mbit/s at 24 fps still averaged 2.47 Mbit/s
   (75.5 MB for 245 s) and looked too soft, so it was dropped. The size at 2 Mbit/s + 24 fps has not

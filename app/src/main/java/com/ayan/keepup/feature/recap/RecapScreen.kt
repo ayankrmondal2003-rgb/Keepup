@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,17 +77,21 @@ import com.ayan.keepup.core.designsystem.theme.FocusColors
 import com.ayan.keepup.core.designsystem.theme.FocusShapes
 import com.ayan.keepup.core.designsystem.theme.FocusSpacing
 import com.ayan.keepup.core.designsystem.theme.FocusType
-import com.ayan.keepup.domain.model.RecordingSegment
+import com.ayan.keepup.domain.model.TimelapseLength
+import com.ayan.keepup.domain.model.TimelapseStatus
+import com.ayan.keepup.domain.usecase.MakeTimelapse
 import java.io.File
 import kotlinx.coroutines.delay
 
 /**
  * Recap and share (04_Recap.html). Shown right after a session ends.
  *
- * - The polaroid plays the session's segments back to back (an ExoPlayer playlist).
- *   Tap the video to pause or play it.
- * - Style and frame are applied to the polaroid on screen; exporting comes later, so
- *   "Save video" and "Share to story" are disabled.
+ * - The polaroid plays the session's time-lapse once it is made, and until then the
+ *   recording itself (segments back to back, an ExoPlayer playlist). Tap to pause or play.
+ * - The time-lapse is made automatically (30 s by default); the chips re-make it at 45 or
+ *   60 s. Progress and Retry show under them.
+ * - Style and frame are applied to the polaroid on screen; "Save video" and "Share to
+ *   story" come in later steps, so they are disabled.
  * - Back saves the session and returns Home. The trash icon discards it (after asking).
  */
 @Composable
@@ -107,6 +112,8 @@ fun RecapScreen(onLeave: () -> Unit, viewModel: RecapViewModel = hiltViewModel()
             onDiscard = { confirmDiscard = true },
             onPickStyle = viewModel::pickStyle,
             onPickFrame = viewModel::pickFrame,
+            onPickLength = viewModel::pickLength,
+            onRetryTimelapse = viewModel::retryTimelapse,
             clockText = viewModel::clockText,
         )
     }
@@ -133,6 +140,8 @@ private fun RecapContent(
     onDiscard: () -> Unit,
     onPickStyle: (RecapStyle) -> Unit,
     onPickFrame: (RecapFrame) -> Unit,
+    onPickLength: (TimelapseLength) -> Unit,
+    onRetryTimelapse: () -> Unit,
     clockText: (Long) -> String,
 ) {
     Column(
@@ -176,10 +185,18 @@ private fun RecapContent(
                     },
                 ) {
                     Box(Modifier.fillMaxWidth().height(270.dp).clipToBounds()) {
-                        if (state.segments.isEmpty()) {
-                            PhotoPlaceholder(Modifier.fillMaxSize(), "no video was saved")
-                        } else {
-                            SegmentPlaylist(state.segments, state.sessionStartMillis, state.style, state.thumbnailPath, clockText)
+                        val timelapsePath = state.timelapse.path
+                        when {
+                            // Once made, the polaroid shows the time-lapse (what gets saved and shared).
+                            timelapsePath != null -> VideoLoop(
+                                listOf(timelapsePath), state.style, state.thumbnailPath, clockText,
+                                description = "Time-lapse of this session",
+                            ) { _, position, duration -> timelapseWallClock(state.sessionStartMillis, state.segments, position, duration) }
+                            state.segments.isEmpty() -> PhotoPlaceholder(Modifier.fillMaxSize(), "no video was saved")
+                            else -> VideoLoop(
+                                state.segments.map { it.filePath }, state.style, state.thumbnailPath, clockText,
+                                description = "Video of this session",
+                            ) { index, position, _ -> wallClockAt(state.sessionStartMillis, state.segments, index, position) }
                         }
                         StyleOverlay(state)
                     }
@@ -187,6 +204,10 @@ private fun RecapContent(
             }
 
             state.warning?.let { WarningCard(it, icon = FocusIcons.Info) }
+
+            if (state.timelapse.canMake || state.timelapse.path != null) {
+                TimelapseSection(state.timelapse, onPickLength, onRetryTimelapse)
+            }
 
             Column {
                 FieldLabel("style", Modifier.padding(bottom = 8.dp))
@@ -241,20 +262,84 @@ private fun androidx.compose.foundation.layout.BoxScope.StyleOverlay(state: Reca
 }
 
 /**
- * Plays [segments] one after another, muted, looping, cropped to fill the square.
+ * Time-lapse length chips (30/45/60 s) and how making it is going. Not in the mockup:
+ * same label and chip style as "style" just below.
+ */
+@Composable
+private fun TimelapseSection(timelapse: TimelapseUi, onPickLength: (TimelapseLength) -> Unit, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel("time-lapse")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimelapseLength.entries.forEach { length ->
+                ChipToggle(
+                    "${length.seconds}s", timelapse.length == length, { onPickLength(length) },
+                    Modifier.weight(1f), ChipToggleStyle.Ink,
+                )
+            }
+        }
+        when (timelapse.status) {
+            TimelapseStatus.MAKING -> {
+                val progress = timelapse.progress
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (progress == null) "getting your time-lapse ready…" else "making your time-lapse…",
+                        style = FocusType.Label, color = FocusColors.Ink, modifier = Modifier.weight(1f),
+                    )
+                    if (progress != null) Text("${(progress * 100).toInt()}%", style = FocusType.Label, color = FocusColors.Muted)
+                }
+                ProgressLine(progress ?: 0f)
+                Text("keep Keepup open while your time-lapse is being made", style = FocusType.Label, color = FocusColors.Muted)
+            }
+            TimelapseStatus.FAILED -> Row(
+                Modifier.fillMaxWidth().padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    timelapseFailureText(timelapse.error),
+                    style = FocusType.Label, color = FocusColors.Ink, modifier = Modifier.weight(1f),
+                )
+                if (timelapse.canMake) PillButton("Try again", onRetry, variant = PillButtonVariant.Secondary, size = PillButtonSize.Small)
+            }
+            TimelapseStatus.DONE -> Text(
+                "your ${timelapse.length.seconds}s time-lapse is playing above · your full video is kept",
+                style = FocusType.Label, color = FocusColors.Muted, modifier = Modifier.padding(top = 2.dp),
+            )
+            TimelapseStatus.NONE -> Unit
+        }
+    }
+}
+
+/** A thin pill-shaped progress bar: sage on pale sage. */
+@Composable
+private fun ProgressLine(fraction: Float) {
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(FocusShapes.Pill).background(FocusColors.SageLight)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(FocusShapes.Pill).background(FocusColors.Sage))
+    }
+}
+
+private fun timelapseFailureText(error: String?): String = when (error) {
+    MakeTimelapse.LOW_STORAGE -> "Not enough free space for the time-lapse. Free some up, then try again."
+    MakeTimelapse.NO_VIDEO -> "There's no video left to make a time-lapse from."
+    else -> "The time-lapse didn't work out. Your full video is safe."
+}
+
+/**
+ * Plays [paths] one after another, muted, looping, cropped to fill the square.
  * It pauses when the app goes to the background and is released when the screen closes.
+ * [clockAt] gives the time of day shown by the Clock style for (file index, position, file length).
  */
 @OptIn(UnstableApi::class) // ContentFrame (video + crop scaling) is still marked unstable in Media3.
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.SegmentPlaylist(
-    segments: List<RecordingSegment>,
-    sessionStartMillis: Long,
+private fun androidx.compose.foundation.layout.BoxScope.VideoLoop(
+    paths: List<String>,
     style: RecapStyle,
     thumbnailPath: String?,
     clockText: (Long) -> String,
+    description: String,
+    clockAt: (index: Int, positionMs: Long, durationMs: Long) -> Long,
 ) {
     val context = LocalContext.current
-    val paths = segments.map { it.filePath }
     val player = remember(paths) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItems(paths.map { MediaItem.fromUri(Uri.fromFile(File(it))) })
@@ -277,7 +362,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SegmentPlaylist(
         player = player,
         modifier = Modifier
             .matchParentSize()
-            .semantics { contentDescription = "Video of this session" }
+            .semantics { contentDescription = description }
             .clickable(remember { MutableInteractionSource() }, indication = null) { userPaused = !userPaused },
         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
         contentScale = ContentScale.Crop,
@@ -295,9 +380,9 @@ private fun androidx.compose.foundation.layout.BoxScope.SegmentPlaylist(
 
     if (style == RecapStyle.Clock) {
         // Time of day of the frame on screen: re-read twice a second while visible.
-        val wall by produceState(sessionStartMillis, player, segments) {
+        val wall by produceState(clockAt(0, 0, 0), player) {
             while (true) {
-                value = wallClockAt(sessionStartMillis, segments, player.currentMediaItemIndex, player.currentPosition)
+                value = clockAt(player.currentMediaItemIndex, player.currentPosition, player.duration.coerceAtLeast(0))
                 delay(500)
             }
         }

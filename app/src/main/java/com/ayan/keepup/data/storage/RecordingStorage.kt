@@ -33,10 +33,17 @@ class RecordingStorage @Inject constructor(
 
     override fun thumbnailPath(sessionId: Long): String = File(thumbnailDir, "session_$sessionId.jpg").absolutePath
 
-    /** Deletes every file of a session (used by Discard): its segments and its thumbnail. */
+    /** Time-lapses also live apart from the segments, for the same reason. */
+    val timelapseDir: File get() = File(context.filesDir, "timelapses").apply { mkdirs() }
+
+    override fun timelapsePath(sessionId: Long): String = File(timelapseDir, "session_$sessionId.mp4").absolutePath
+
+    /** Deletes every file of a session (used by Discard): segments, thumbnail and time-lapse. */
     override fun deleteSessionFiles(sessionId: Long) {
         File(rootDir, "session_$sessionId").deleteRecursively()
         File(thumbnailPath(sessionId)).delete()
+        File(timelapsePath(sessionId)).delete()
+        File(timelapsePath(sessionId) + ".tmp").delete() // one that was being made
     }
 
     /** Free bytes on the partition that holds the recordings. */

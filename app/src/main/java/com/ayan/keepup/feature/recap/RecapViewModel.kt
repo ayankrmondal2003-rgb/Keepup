@@ -10,7 +10,10 @@ import com.ayan.keepup.domain.model.RecapStyle
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.TodoRepository
+import com.ayan.keepup.domain.model.TimelapseLength
+import com.ayan.keepup.domain.model.TimelapseStatus
 import com.ayan.keepup.domain.usecase.MakeThumbnails
+import com.ayan.keepup.domain.usecase.MakeTimelapse
 import com.ayan.keepup.domain.usecase.ReviewSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -49,8 +52,22 @@ sealed interface RecapUiState {
         val thumbnailPath: String?,
         val style: RecapStyle,
         val frame: RecapFrame,
+        val timelapse: TimelapseUi,
     ) : RecapUiState
 }
+
+/** The "time-lapse" part of the recap. */
+data class TimelapseUi(
+    val length: TimelapseLength,
+    val status: TimelapseStatus,
+    /** 0..1 while it is being made right now; null while waiting to start. */
+    val progress: Float?,
+    val error: String?,
+    /** The finished file to play in the polaroid, when [status] is DONE. */
+    val path: String?,
+    /** False when there's no video to make one from (then the section is hidden). */
+    val canMake: Boolean,
+)
 
 /**
  * Recap of one finished session (04_Recap.html). The session already counts; leaving
@@ -65,6 +82,7 @@ class RecapViewModel @Inject constructor(
     @param:ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher io: CoroutineDispatcher,
     makeThumbnails: MakeThumbnails,
+    private val timelapses: MakeTimelapse,
 ) : ViewModel() {
 
     init {
@@ -78,6 +96,12 @@ class RecapViewModel @Inject constructor(
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
+    init {
+        // Opening a recap starts its time-lapse if it never had one (right after a
+        // session, that's the "automatic" one). It runs in the app's scope.
+        appScope.launch { timelapses.ensure(sessionId) }
+    }
+
     // Only segments whose file is still on disk can be played (checked off the main thread).
     private val playable = sessions.observeSegments(sessionId)
         .map { all -> all to playableSegments(all).filter { File(it.filePath).exists() } }
@@ -86,14 +110,16 @@ class RecapViewModel @Inject constructor(
     // The two pickers survive rotation and process death through SavedStateHandle.
     private val style = savedState.getStateFlow(KEY_STYLE, RecapStyle.DEFAULT.name)
     private val frame = savedState.getStateFlow(KEY_FRAME, RecapFrame.DEFAULT.name)
+    private val looks = combine(style, frame) { s, f -> RecapStyle.valueOf(s) to RecapFrame.valueOf(f) }
+    private val progress = timelapses.progress.map { it[sessionId] }
 
     val state: StateFlow<RecapUiState> = combine(
         sessions.observeSession(sessionId),
         playable,
         todos.observeTodos(),
-        style,
-        frame,
-    ) { session, (allSegments, segments), todoList, styleName, frameName ->
+        looks,
+        progress,
+    ) { session, (allSegments, segments), todoList, (pickedStyle, pickedFrame), making ->
         if (session == null) return@combine RecapUiState.Missing
         val end = session.endTimeMillis ?: (session.startTimeMillis + session.creditedSeconds * 1000)
         RecapUiState.Ready(
@@ -107,8 +133,18 @@ class RecapViewModel @Inject constructor(
             sessionStartMillis = session.startTimeMillis,
             segments = segments,
             thumbnailPath = session.media.thumbnailPath,
-            style = RecapStyle.valueOf(styleName),
-            frame = RecapFrame.valueOf(frameName),
+            style = pickedStyle,
+            frame = pickedFrame,
+            timelapse = session.media.let { m ->
+                TimelapseUi(
+                    length = m.timelapseLength,
+                    status = m.timelapseStatus,
+                    progress = making,
+                    error = m.timelapseError,
+                    path = m.timelapsePath.takeIf { m.timelapseStatus == TimelapseStatus.DONE },
+                    canMake = m.hasFullVideo && segments.isNotEmpty(),
+                )
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecapUiState.Loading)
 
@@ -121,6 +157,17 @@ class RecapViewModel @Inject constructor(
 
     fun pickFrame(frame: RecapFrame) {
         savedState[KEY_FRAME] = frame.name
+    }
+
+    /** A length chip: makes a time-lapse of that length (unless it already exists). */
+    fun pickLength(length: TimelapseLength) {
+        appScope.launch { timelapses.request(sessionId, length) }
+    }
+
+    /** "Try again" after a failed time-lapse. */
+    fun retryTimelapse() {
+        val ready = state.value as? RecapUiState.Ready ?: return
+        pickLength(ready.timelapse.length)
     }
 
     /** "%s" in the clock overlay, e.g. "3:52 pm". */
@@ -138,6 +185,7 @@ class RecapViewModel @Inject constructor(
     /** Throws the session away (after the user confirmed) and leaves. */
     fun discard(then: () -> Unit) {
         then() // leave first, so the screen never shows a half-deleted session
+        timelapses.cancel(sessionId)
         appScope.launch { review.discard(sessionId) }
     }
 

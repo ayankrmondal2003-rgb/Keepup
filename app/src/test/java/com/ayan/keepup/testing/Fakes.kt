@@ -159,6 +159,7 @@ class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.a
     val deletedSessions = mutableListOf<Long>()
     override fun segmentPath(sessionId: Long, index: Int) = "/rec/session_$sessionId/segment_$index.mp4"
     override fun thumbnailPath(sessionId: Long) = "/thumbs/session_$sessionId.jpg"
+    override fun timelapsePath(sessionId: Long) = "/timelapses/session_$sessionId.mp4"
     override fun freeBytes() = freeBytes
     override fun deleteSessionFiles(sessionId: Long) {
         deletedSessions += sessionId
