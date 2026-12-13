@@ -10,6 +10,7 @@ import com.ayan.keepup.domain.model.RecapStyle
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.TodoRepository
+import com.ayan.keepup.domain.usecase.MakeThumbnails
 import com.ayan.keepup.domain.usecase.ReviewSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -44,6 +45,8 @@ sealed interface RecapUiState {
         val sessionStartMillis: Long,
         /** The playlist, in order. Empty if no video survived. */
         val segments: List<RecordingSegment>,
+        /** Shown in the polaroid until the video's first frame appears; null until made. */
+        val thumbnailPath: String?,
         val style: RecapStyle,
         val frame: RecapFrame,
     ) : RecapUiState
@@ -61,7 +64,14 @@ class RecapViewModel @Inject constructor(
     private val review: ReviewSession,
     @param:ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher io: CoroutineDispatcher,
+    makeThumbnails: MakeThumbnails,
 ) : ViewModel() {
+
+    init {
+        // A just-finished session has no thumbnail yet: make it now (in the app's scope,
+        // so it still finishes if the user leaves straight away).
+        appScope.launch(io) { makeThumbnails() }
+    }
 
     /** From the route `RecapRoute(sessionId)`; navigation stores route fields by name. */
     private val sessionId: Long = checkNotNull(savedState.get<Long>("sessionId")) { "RecapRoute needs a sessionId" }
@@ -96,6 +106,7 @@ class RecapViewModel @Inject constructor(
             creditedSeconds = session.creditedSeconds,
             sessionStartMillis = session.startTimeMillis,
             segments = segments,
+            thumbnailPath = session.media.thumbnailPath,
             style = RecapStyle.valueOf(styleName),
             frame = RecapFrame.valueOf(frameName),
         )

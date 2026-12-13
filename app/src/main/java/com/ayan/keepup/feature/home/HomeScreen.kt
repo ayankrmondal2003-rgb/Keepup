@@ -68,6 +68,7 @@ import com.ayan.keepup.core.designsystem.component.PastelTag
 import com.ayan.keepup.core.designsystem.component.PhotoPlaceholder
 import com.ayan.keepup.core.designsystem.component.PillButton
 import com.ayan.keepup.core.designsystem.component.PolaroidCard
+import com.ayan.keepup.core.designsystem.component.SessionPhoto
 import com.ayan.keepup.core.designsystem.component.ProgressRing
 import com.ayan.keepup.core.designsystem.component.SectionHeader
 import com.ayan.keepup.core.designsystem.component.StickyNote
@@ -264,9 +265,9 @@ private fun PagePolaroid(page: TodayPage, look: PageLook, contentWidth: Dp, onOp
             .padding(top = look.dropDp.dp)
             .clickable(role = Role.Button, onClickLabel = "Open this session's recap") { onOpen(page.sessionId) },
     ) {
-        // The video frame arrives with the recording engine; until then the mockup's placeholder.
+        // A frame from the session's video; the placeholder until the thumbnail is made.
         Box(Modifier.size(width = 90.dp.coerceAtMost(contentWidth), height = 86.dp)) {
-            PhotoPlaceholder(Modifier.fillMaxSize())
+            SessionPhoto(page.thumbnailPath, Modifier.fillMaxSize())
             if (page.interrupted) {
                 PastelTag(
                     "interrupted",

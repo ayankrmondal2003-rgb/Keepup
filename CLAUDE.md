@@ -184,8 +184,25 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 ## Phase 2 plan: time-lapse and sharing (owner approved 13 Dec 2026; one step at a time)
 1. Room v3 + settings groundwork: `SessionMedia` (thumbnail, time-lapse status/path/error/length,
    recap style + frame, full-video deletion), "keep full recordings" setting (done)
-2. Real thumbnails on Home polaroids and the Recap (Journal later)
-3. Time-lapse engine spike on the F62 (join + speed up vs. sampled frames; measure, then choose)
+2. Real thumbnails on Home polaroids and the Recap (Journal later) (done)
+   `MakeThumbnails`: middle frame of the longest saved segment (MediaMetadataRetriever, nearest
+   keyframe), JPEG ≤720 px (≈35 KB) in `files/thumbnails/session_<id>.jpg`, apart from the
+   segments so step 8's cleanup keeps it. Runs at launch after recovery and when a recap opens;
+   Discard deletes it. `SessionPhoto` shows it (placeholder until ready), also as the Recap
+   player's shutter.
+3. Time-lapse engine spike on the F62 (join + speed up vs. sampled frames; measure, then choose) (done)
+   Measured (output 720×1280, 24 fps, H.264 6 Mbit/s, Exynos encoder, battery +0.2 °C at most):
+   | source → length | REENCODE_ALL (decode all, drop, speed up) | KEYFRAMES (copy keyframes, encode those) |
+   | 12 min → 30 s   | 32 s                                       | 20 s (16 s copying + 3.5 s encoding)     |
+   | 61 min → 60 s   | 151 s                                      | 27 s (20 s copying + 6.7 s encoding)     |
+   | 61 min → 30 s   | –                                          | 15 s                                     |
+   Same sharpness, every frame decodes. KEYFRAMES gives exact frame counts. Output 22.5 MB per
+   30 s, 45 MB per 60 s. Chosen: `TimelapsePlanner` picks KEYFRAMES when there is a keyframe per
+   output frame (CameraX: one per second → ≥12 min for 30 s, ≥24 min for 60 s), else REENCODE_ALL;
+   sessions shorter than the length aren't sped up. Segment SPS/PPS are identical across segments
+   and sessions; `KeyframeSampler` checks and throws `FormatMismatch` otherwise (fall back to
+   REENCODE_ALL). Code: `data/timelapse/{KeyframeSampler,TransformerExporter,TimelapseRenderer}`.
+   Debug-only timing screen: `src/debug/.../TimelapseSpikeActivity` (started over adb).
 4. Time-lapse on the Recap: 30/45/60 s chips, progress, Retry; originals never touched
 5. Recap styles + polaroid frame drawn into the exported video (still frame approved first)
 6. Save video → Movies/Keepup

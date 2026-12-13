@@ -108,6 +108,12 @@ class SessionManager @Inject constructor(
         recovery.start()
     }
 
+    /** Suspends until launch recovery has finished (e.g. before making thumbnails). */
+    suspend fun awaitRecovery() {
+        recovery.start()
+        recovery.await()
+    }
+
     // ---- commands (from the recording screen) ----
 
     /** Starts a session. The camera must already be bound. */

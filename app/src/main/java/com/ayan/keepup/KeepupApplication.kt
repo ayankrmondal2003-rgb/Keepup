@@ -1,7 +1,13 @@
 package com.ayan.keepup
 
 import android.app.Application
+import com.ayan.keepup.core.util.ApplicationScope
+import com.ayan.keepup.core.util.IoDispatcher
 import com.ayan.keepup.domain.recording.SessionManager
+import com.ayan.keepup.domain.usecase.MakeThumbnails
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -13,11 +19,19 @@ import javax.inject.Inject
 class KeepupApplication : Application() {
 
     @Inject lateinit var sessionManager: SessionManager
+    @Inject lateinit var makeThumbnails: MakeThumbnails
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject @IoDispatcher lateinit var io: CoroutineDispatcher
 
     override fun onCreate() {
         super.onCreate() // Hilt fills in the @Inject fields here.
         // A session still "active" in the database means the app was killed while
         // recording. Finalize it now with whatever video survived (runs in the background).
         sessionManager.recoverOnLaunch()
+        // Then give finished sessions (including just-recovered ones) their thumbnails.
+        appScope.launch(io) {
+            sessionManager.awaitRecovery()
+            makeThumbnails()
+        }
     }
 }

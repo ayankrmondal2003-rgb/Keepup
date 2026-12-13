@@ -64,6 +64,7 @@ import com.ayan.keepup.core.designsystem.component.FieldLabel
 import com.ayan.keepup.core.designsystem.component.FrameSwatch
 import com.ayan.keepup.core.designsystem.component.IconCircleButton
 import com.ayan.keepup.core.designsystem.component.PhotoPlaceholder
+import com.ayan.keepup.core.designsystem.component.SessionPhoto
 import com.ayan.keepup.core.designsystem.component.PillButton
 import com.ayan.keepup.core.designsystem.component.PillButtonSize
 import com.ayan.keepup.core.designsystem.component.PillButtonVariant
@@ -178,7 +179,7 @@ private fun RecapContent(
                         if (state.segments.isEmpty()) {
                             PhotoPlaceholder(Modifier.fillMaxSize(), "no video was saved")
                         } else {
-                            SegmentPlaylist(state.segments, state.sessionStartMillis, state.style, clockText)
+                            SegmentPlaylist(state.segments, state.sessionStartMillis, state.style, state.thumbnailPath, clockText)
                         }
                         StyleOverlay(state)
                     }
@@ -249,6 +250,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SegmentPlaylist(
     segments: List<RecordingSegment>,
     sessionStartMillis: Long,
     style: RecapStyle,
+    thumbnailPath: String?,
     clockText: (Long) -> String,
 ) {
     val context = LocalContext.current
@@ -279,7 +281,8 @@ private fun androidx.compose.foundation.layout.BoxScope.SegmentPlaylist(
             .clickable(remember { MutableInteractionSource() }, indication = null) { userPaused = !userPaused },
         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
         contentScale = ContentScale.Crop,
-        shutter = { PhotoPlaceholder(Modifier.fillMaxSize()) },
+        // Until the first video frame is drawn: the session's thumbnail (or the placeholder).
+        shutter = { SessionPhoto(thumbnailPath, Modifier.fillMaxSize()) },
     )
 
     if (userPaused) {

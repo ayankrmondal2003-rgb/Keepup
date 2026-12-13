@@ -28,9 +28,15 @@ class RecordingStorage @Inject constructor(
 
     override fun segmentPath(sessionId: Long, index: Int): String = newSegmentFile(sessionId, index).absolutePath
 
-    /** Deletes every file of a session (used by Discard). */
+    /** Thumbnails live apart from the segments, so deleting old full videos keeps them. */
+    val thumbnailDir: File get() = File(context.filesDir, "thumbnails").apply { mkdirs() }
+
+    override fun thumbnailPath(sessionId: Long): String = File(thumbnailDir, "session_$sessionId.jpg").absolutePath
+
+    /** Deletes every file of a session (used by Discard): its segments and its thumbnail. */
     override fun deleteSessionFiles(sessionId: Long) {
         File(rootDir, "session_$sessionId").deleteRecursively()
+        File(thumbnailPath(sessionId)).delete()
     }
 
     /** Free bytes on the partition that holds the recordings. */

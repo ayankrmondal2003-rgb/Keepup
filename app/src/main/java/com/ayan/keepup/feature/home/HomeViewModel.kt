@@ -41,6 +41,8 @@ data class TodayPage(
     val interrupted: Boolean,
     /** Started on an earlier day and ran past midnight into today ("from last night"). */
     val fromLastNight: Boolean = false,
+    /** A frame from the session's video; null until it's made (the polaroid shows the placeholder). */
+    val thumbnailPath: String? = null,
 )
 
 data class HomeUiState(
@@ -154,7 +156,13 @@ class HomeViewModel @Inject constructor(
             sessions
                 .filter { DailyCredit.split(it, zone).containsKey(today) || it.startDay(zone) == today }
                 .sortedBy { it.startTimeMillis }
-                .map { TodayPage(it.id, it.subject, it.creditedSeconds, it.wasInterrupted, fromLastNight = it.startDay(zone) < today) }
+                .map {
+                    TodayPage(
+                        it.id, it.subject, it.creditedSeconds, it.wasInterrupted,
+                        fromLastNight = it.startDay(zone) < today,
+                        thumbnailPath = it.media.thumbnailPath,
+                    )
+                }
 
         private fun ProductivitySession.startDay(zone: ZoneId): LocalDate =
             Instant.ofEpochMilli(startTimeMillis).atZone(zone).toLocalDate()

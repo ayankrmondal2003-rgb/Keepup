@@ -158,6 +158,7 @@ class FakeSegmentRecorder : com.ayan.keepup.domain.recording.SegmentRecorder {
 class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.ayan.keepup.domain.repository.RecordingFiles {
     val deletedSessions = mutableListOf<Long>()
     override fun segmentPath(sessionId: Long, index: Int) = "/rec/session_$sessionId/segment_$index.mp4"
+    override fun thumbnailPath(sessionId: Long) = "/thumbs/session_$sessionId.jpg"
     override fun freeBytes() = freeBytes
     override fun deleteSessionFiles(sessionId: Long) {
         deletedSessions += sessionId

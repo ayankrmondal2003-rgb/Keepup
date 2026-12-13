@@ -8,6 +8,9 @@ interface RecordingFiles {
     /** Free bytes on the storage that holds the recordings. */
     fun freeBytes(): Long
 
-    /** Deletes every file of a session. */
+    /** Absolute path for the session's thumbnail JPEG. */
+    fun thumbnailPath(sessionId: Long): String
+
+    /** Deletes every file of a session (segments and thumbnail). */
     fun deleteSessionFiles(sessionId: Long)
 }
