@@ -182,7 +182,7 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 9. Crash recovery and polish (done; Phase 1 complete, 13 Dec 2026)
 
 ## Phase 2 plan: time-lapse and sharing (owner approved 13 Dec 2026; one step at a time)
-**Status (13 Dec 2026): steps 1–7 done (step 7 awaits the owner's check); next is step 8.** Stop after each step for the
+**Status (13 Dec 2026): steps 1–9 done; Phase 2 complete pending the owner's final phone check.** Stop after each step for the
 owner to check on the phone; never commit.
 
 1. Room v3 + settings groundwork (done): `domain/model/SessionMedia` on `ProductivitySession.media`
@@ -275,8 +275,7 @@ owner to check on the phone; never commit.
    `MIN_MS_FOR_SKIP`; KEYFRAMES samples after the skip, REENCODE_ALL clips with `clipStartsMs`, the Clock
    maps through `sourceTimeMs`). Credited time, thumbnails and the full video are unchanged. F62: a 40-s
    counter clip → time-lapse runs 5.0 s → 39.9 s; a 44-s session at 45 s → 39.7 s. Existing time-lapses
-   are not remade. Known quirk (older, not the skip): at small speed-ups (~1.2×) REENCODE_ALL keeps
-   every frame (~28 fps instead of 24); length is still exact.
+   are not remade. (The ~28 fps at small speed-ups seen here was fixed in step 9.)
 7. Share to story → Instagram if installed, else the share sheet (done)
    `domain/usecase/ShareStoryVideo` (JVM-tested) makes the same story as Save via `StoryMaker` into
    `cache/shared/keepup_<yyyyMMdd_HHmm>.mp4`. Not deleted right away (the receiving app reads it later):
@@ -289,8 +288,32 @@ owner to check on the phone; never commit.
    ActivityNotFoundException). Save and Share share one job and the "making your video… N%" line.
    F62 (no Instagram installed): share sheet with the story preview; file 720×1280, 24 fps; launch
    cleanup keeps a new file and deletes a 2-h-old one. Instagram path not tested on a device.
-8. Settings screen (Journal gear): keep full recordings 1/3/7 days/forever, storage used; cleanup
-9. Full phone test, polish, CLAUDE.md
+8. Settings screen (Journal gear): keep full recordings 1/3/7 days/forever, storage used; cleanup (done)
+   `feature/settings` (`SettingsRoute`, pushed screen, Setup-style back header "Your *settings*", no mockup):
+   card "full recordings" (explainer + 1 day / 3 days / 7 days / forever Ink chips, 2×2 because four in a
+   row cut the labels) and card "storage" (full recordings / time-lapses / photos, Keepup in total, free on
+   the phone, decimal MB/GB via `storageSize`; "Clean up now" + result line). `domain/usecase/CleanUpRecordings`
+   (@Singleton, Mutex, JVM-tested): deletes a session's segment files only when it ended before the
+   setting's cutoff AND its time-lapse is DONE and plays (`SegmentFileStore.inspect`); then sets
+   `fullVideoDeletedAtMillis`. Segment rows, thumbnail, time-lapse and credited time stay. Runs at launch
+   (after thumbnails), when the setting is picked (applies at once) and from "Clean up now".
+   `waitingForTimelapse()` counts old sessions kept only because their time-lapse isn't made (shown as a
+   hint). `RecordingFiles.deleteFullRecordings` / `storageUsage`. Recap without the full video: no
+   switch, only the made length's chip, "the full video was removed to save space". F62: test session
+   903 backdated 2 days, "1 day" → removed 1 full video, 5 MB freed; session 18 and 902 untouched; a
+   second run found nothing; setting set back to 3 days.
+9. Full phone test, polish, CLAUDE.md (done)
+   24 fps fix (owner's request): Media3's `FrameDropEffect` (default and simple) picks each next frame
+   relative to the last one kept, so it keeps 1 in round(speed) frames: 1.2×/1.5× → every frame
+   (28.6/35.4 fps), 2.8× → 1 in 3 (22 fps). Replaced by `data/timelapse/EvenFrameDropEffect`: a
+   `PassthroughShaderProgram` that keeps the first frame in each 1/24 s slot of a fixed grid (dropped
+   frames are handed straight back). F62, 25-s counter clip: 1.2× / 1.5× / 2.1× / 2.8× / 5× → 24.0 / 24.1 /
+   24.1 / 24.2 / 24.3 fps with the planned frame counts (±1); 40-s two-segment clip with the skip →
+   720 frames, 24.00 fps, 5.0 → 40.0 s; a real 47-s session → 720 frames, 24.02 fps.
+   Polish: the hourly temp cleanup (`RecordingFiles.deleteTemporaryStoriesOlderThan`) now also clears
+   `cache/stories` (a Save interrupted by a kill left its file there).
+   End-to-end on the F62: record → automatic 30 s time-lapse (~4 s) → thumbnail → Save → Share sheet →
+   Settings cleanup; no crashes. Not testable here: Instagram (not installed), Android 8–9 saving.
 
 Phase 2 goals (owner): real thumbnails; automatic time-lapse (30/45/60 s chosen on the Recap,
 Media3 Transformer, portrait 720p, pauses skipped, progress, Retry, the original video never lost
@@ -409,9 +432,10 @@ Working notes for the phone tests (so work can resume after a context reset):
     current). Status chips only state true things ("screen resting · battery 64%"), so there
     is no "notifications hushed" text and no rain pill. The cup button pauses like Pause but
     shows "on a break".
-  - Recap: video playback in the polaroid, warning card, style/frame pickers that are UI
-    only but visibly applied, Save video / Share to story disabled. Leaving auto-saves the
-    session; the trash icon discards it after confirmation.
+  - Recap: video playback in the polaroid (the time-lapse once made; a time-lapse / full video
+    switch while both exist), warning card, time-lapse length chips, style/frame pickers stored with
+    the session and drawn into the exported video, Save video (gallery) and Share to story (Phase 2).
+    Leaving auto-saves the session; the trash icon discards it after confirmation.
   - Journal and Study circle: exactly as designed, with fake data.
 
 ## Out of scope (do NOT build yet)
@@ -420,4 +444,4 @@ widgets, foreground service / background export, audio recording, Journal thumbn
 (Time-lapse, exported overlays, saving and sharing moved into Phase 2.)
 
 ## TODO (later, owner asked)
-- **Storage setting**: now Phase 2 step 8. Until then nothing cleans up old recordings.
+- Journal thumbnails (Phase 2 kept thumbnails to Home and Recap).

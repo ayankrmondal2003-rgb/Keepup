@@ -9,7 +9,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
@@ -115,11 +114,10 @@ class TimelapseRenderer @Inject constructor(
             val effects = buildList<Effect> {
                 if (plan.speed > 1.0) {
                     // Squeeze time (setSpeed replaces the deprecated SpeedChangeEffect; it is applied
-                    // before the effects), then keep only the frames a 24 fps video needs. Only
-                    // whole frames can be kept, so at odd speeds the result can be a little under
-                    // 24 fps; the length is always right.
+                    // before the effects), then keep an even 24 frames per second of the result
+                    // (see EvenFrameDropEffect for why not Media3's FrameDropEffect).
                     builder.setSpeed(ConstantSpeed(plan.speed.toFloat()))
-                    add(FrameDropEffect.createDefaultFrameDropEffect(TimelapsePlanner.OUTPUT_FPS.toFloat()))
+                    add(EvenFrameDropEffect(TimelapsePlanner.OUTPUT_FPS.toFloat()))
                 }
                 add(frame)
             }

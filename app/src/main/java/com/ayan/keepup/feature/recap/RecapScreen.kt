@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -327,19 +328,23 @@ private fun androidx.compose.foundation.layout.BoxScope.StyleOverlay(state: Reca
 
 /**
  * Time-lapse length chips (30/45/60 s) and how making it is going. Not in the mockup:
- * same label and chip style as "style" just below.
+ * same label and chip style as "style" just below. Once the storage setting removed the
+ * full video, a new length can't be made: only the made length's chip is shown.
  */
 @Composable
 private fun TimelapseSection(timelapse: TimelapseUi, onPickLength: (TimelapseLength) -> Unit, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldLabel("time-lapse")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TimelapseLength.entries.forEach { length ->
+            val lengths = if (timelapse.canMake) TimelapseLength.entries else listOf(timelapse.length)
+            lengths.forEach { length ->
                 ChipToggle(
-                    "${length.seconds}s", timelapse.length == length, { onPickLength(length) },
+                    "${length.seconds}s", timelapse.length == length, { if (timelapse.canMake) onPickLength(length) },
                     Modifier.weight(1f), ChipToggleStyle.Ink,
                 )
             }
+            // Keep the one chip the same width as in the row of three.
+            repeat(TimelapseLength.entries.size - lengths.size) { Spacer(Modifier.weight(1f)) }
         }
         when (timelapse.status) {
             TimelapseStatus.MAKING -> {
@@ -366,7 +371,8 @@ private fun TimelapseSection(timelapse: TimelapseUi, onPickLength: (TimelapseLen
                 if (timelapse.canMake) PillButton("Try again", onRetry, variant = PillButtonVariant.Secondary, size = PillButtonSize.Small)
             }
             TimelapseStatus.DONE -> Text(
-                "your ${timelapse.length.seconds}s time-lapse is ready · your full video is kept",
+                "your ${timelapse.length.seconds}s time-lapse is ready · " +
+                    if (timelapse.canMake) "your full video is kept" else "the full video was removed to save space",
                 style = FocusType.Label, color = FocusColors.Muted, modifier = Modifier.padding(top = 2.dp),
             )
             TimelapseStatus.NONE -> Unit

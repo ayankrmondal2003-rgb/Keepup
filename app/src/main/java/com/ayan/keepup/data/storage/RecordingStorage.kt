@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.StatFs
 import com.ayan.keepup.domain.repository.RecordingFiles
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.ayan.keepup.domain.model.StorageUsage
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,9 +46,28 @@ class RecordingStorage @Inject constructor(
     override fun sharedStoryPath(fileName: String): String =
         File(File(context.cacheDir, "shared").apply { mkdirs() }, fileName).absolutePath
 
-    override fun deleteSharedStoriesOlderThan(cutoffMillis: Long) {
-        File(context.cacheDir, "shared").listFiles()?.forEach { if (it.lastModified() < cutoffMillis) it.delete() }
+    override fun deleteTemporaryStoriesOlderThan(cutoffMillis: Long) {
+        listOf("shared", "stories").forEach { folder ->
+            File(context.cacheDir, folder).listFiles()?.forEach { if (it.lastModified() < cutoffMillis) it.delete() }
+        }
     }
+
+    override fun deleteFullRecordings(sessionId: Long): Long {
+        val dir = File(rootDir, "session_$sessionId")
+        val bytes = dir.sizeOnDisk()
+        dir.deleteRecursively()
+        return bytes
+    }
+
+    override fun storageUsage(): StorageUsage = StorageUsage(
+        fullRecordingsBytes = rootDir.sizeOnDisk(),
+        timelapsesBytes = timelapseDir.sizeOnDisk(),
+        photosBytes = thumbnailDir.sizeOnDisk(),
+        freeBytes = freeBytes(),
+    )
+
+    /** Total size of the files in a folder (and its sub-folders). */
+    private fun File.sizeOnDisk(): Long = walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     override fun deleteFile(path: String) {
         File(path).delete()

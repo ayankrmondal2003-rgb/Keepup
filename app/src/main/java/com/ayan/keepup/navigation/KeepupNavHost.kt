@@ -12,6 +12,7 @@ import com.ayan.keepup.feature.home.HomeScreen
 import com.ayan.keepup.feature.journal.JournalScreen
 import com.ayan.keepup.feature.recap.RecapScreen
 import com.ayan.keepup.feature.recording.RecordingScreen
+import com.ayan.keepup.feature.settings.SettingsScreen
 import com.ayan.keepup.feature.setup.SetupScreen
 import kotlinx.serialization.Serializable
 
@@ -26,6 +27,7 @@ import kotlinx.serialization.Serializable
 @Serializable object SetupRoute
 @Serializable data class RecordingRoute(val subject: String, val intention: String? = null)
 @Serializable data class RecapRoute(val sessionId: Long)
+@Serializable object SettingsRoute
 
 @Composable
 fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
@@ -43,7 +45,11 @@ fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
         }
         composable<JournalRoute> {
             TabScaffold(KeepupTab.Journal, navController::navigateToTab) { padding ->
-                JournalScreen(contentPadding = padding, onStartSession = { navController.navigate(SetupRoute) })
+                JournalScreen(
+                    contentPadding = padding,
+                    onStartSession = { navController.navigate(SetupRoute) },
+                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                )
             }
         }
         composable<CircleRoute> {
@@ -68,6 +74,9 @@ fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
                 },
                 onLeave = { navController.popBackStack(HomeRoute, inclusive = false) },
             )
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(onBack = { navController.popBackStackSafely() })
         }
         composable<RecapRoute> {
             // RecapViewModel reads sessionId from the route itself.

@@ -1,5 +1,7 @@
 package com.ayan.keepup.domain.repository
 
+import com.ayan.keepup.domain.model.StorageUsage
+
 /** Where segment files go, and how much room is left for them. */
 interface RecordingFiles {
     /** Absolute path for segment number [index] (1, 2, 3…) of a session. */
@@ -20,11 +22,20 @@ interface RecordingFiles {
     /** A path for a story video handed to another app, named [fileName] (kept a while: see ShareStoryVideo). */
     fun sharedStoryPath(fileName: String): String
 
-    /** Deletes the shared story videos last written before [cutoffMillis] (wall clock). */
-    fun deleteSharedStoriesOlderThan(cutoffMillis: Long)
+    /**
+     * Deletes temporary story videos last written before [cutoffMillis] (wall clock): shared
+     * ones, and any a Save left behind because the app was killed mid-way.
+     */
+    fun deleteTemporaryStoriesOlderThan(cutoffMillis: Long)
 
     /** Deletes one file, if it exists. */
     fun deleteFile(path: String)
+
+    /** Deletes a session's full recording (its segment files only). Returns the bytes freed. */
+    fun deleteFullRecordings(sessionId: Long): Long
+
+    /** What Keepup's recordings, time-lapses and photos take up, and what's free. */
+    fun storageUsage(): StorageUsage
 
     /** Deletes every file of a session (segments, thumbnail and time-lapse). */
     fun deleteSessionFiles(sessionId: Long)

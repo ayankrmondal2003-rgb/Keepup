@@ -49,7 +49,7 @@ private val WEEKDAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
 
 /**
  * My journal (05_Journal.html), from the user's real sessions. With no sessions yet it
- * shows a gentle empty state instead. The settings button has nothing to open yet.
+ * shows a gentle empty state instead. The gear opens Settings.
  *
  * @param contentPadding keeps the content clear of the floating nav bar.
  */
@@ -57,19 +57,25 @@ private val WEEKDAY_LETTERS = listOf("M", "T", "W", "T", "F", "S", "S")
 fun JournalScreen(
     contentPadding: PaddingValues,
     onStartSession: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: JournalViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (val s = state) {
         JournalUiState.Loading -> Unit // the tab background shows for a moment
-        JournalUiState.Empty -> JournalEmpty(contentPadding, onStartSession)
-        is JournalUiState.Ready -> JournalContent(s.data, contentPadding)
+        JournalUiState.Empty -> JournalEmpty(contentPadding, onStartSession, onOpenSettings)
+        is JournalUiState.Ready -> JournalContent(s.data, contentPadding, onOpenSettings)
     }
 }
 
 /** The scrolling column every Journal state uses, with the title row on top. */
 @Composable
-private fun JournalColumn(tagline: String, contentPadding: PaddingValues, content: @Composable () -> Unit) {
+private fun JournalColumn(
+    tagline: String,
+    contentPadding: PaddingValues,
+    onOpenSettings: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -85,7 +91,7 @@ private fun JournalColumn(tagline: String, contentPadding: PaddingValues, conten
                 Text(tagline, style = FocusType.HandCaption, color = FocusColors.Muted, modifier = Modifier.padding(top = 2.dp))
             }
             IconCircleButton(
-                FocusIcons.Settings, "Settings", onClick = {},
+                FocusIcons.Settings, "Settings", onClick = onOpenSettings,
                 iconSize = 19.dp, iconTint = FocusColors.InkSoft, background = FocusColors.Card, borderColor = FocusColors.Border,
             )
         }
@@ -95,8 +101,8 @@ private fun JournalColumn(tagline: String, contentPadding: PaddingValues, conten
 
 /** No sessions yet. Not in the mockups: a content card in the same style, and a way to begin. */
 @Composable
-private fun JournalEmpty(contentPadding: PaddingValues, onStartSession: () -> Unit) {
-    JournalColumn("your first page is waiting", contentPadding) {
+private fun JournalEmpty(contentPadding: PaddingValues, onStartSession: () -> Unit, onOpenSettings: () -> Unit = {}) {
+    JournalColumn("your first page is waiting", contentPadding, onOpenSettings) {
         FocusCard(contentPadding = PaddingValues(vertical = 20.dp, horizontal = 18.dp)) {
             Text("nothing here yet", style = FocusType.CardTitle, color = FocusColors.Ink)
             Text(
@@ -113,8 +119,8 @@ private fun JournalEmpty(contentPadding: PaddingValues, onStartSession: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun JournalContent(data: JournalData, contentPadding: PaddingValues) {
-    JournalColumn(data.tagline, contentPadding) {
+private fun JournalContent(data: JournalData, contentPadding: PaddingValues, onOpenSettings: () -> Unit = {}) {
+    JournalColumn(data.tagline, contentPadding, onOpenSettings) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             data.stats.forEach { PastelStatCard(it.label, it.value, it.background, it.labelColor, Modifier.weight(1f)) }

@@ -163,9 +163,17 @@ class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.a
     override fun storyPath(sessionId: Long) = "/cache/stories/session_$sessionId.mp4"
     override fun sharedStoryPath(fileName: String) = "/cache/shared/$fileName"
     val sharedCleanups = mutableListOf<Long>()
-    override fun deleteSharedStoriesOlderThan(cutoffMillis: Long) {
+    override fun deleteTemporaryStoriesOlderThan(cutoffMillis: Long) {
         sharedCleanups += cutoffMillis
     }
+    /** Bytes each session's full recording takes (what deleteFullRecordings frees). */
+    val fullRecordingBytes = mutableMapOf<Long, Long>()
+    val deletedFullRecordings = mutableListOf<Long>()
+    override fun deleteFullRecordings(sessionId: Long): Long {
+        deletedFullRecordings += sessionId
+        return fullRecordingBytes.remove(sessionId) ?: 0
+    }
+    override fun storageUsage() = com.ayan.keepup.domain.model.StorageUsage(fullRecordingBytes.values.sum(), 0, 0, freeBytes)
     val deletedFiles = mutableListOf<String>()
     override fun deleteFile(path: String) {
         deletedFiles += path
@@ -179,4 +187,17 @@ class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.a
 object SilentLogger : com.ayan.keepup.core.util.AppLogger {
     override fun info(tag: String, message: String) = Unit
     override fun warn(tag: String, message: String, error: Throwable?) = Unit
+}
+
+class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings = com.ayan.keepup.domain.model.UserSettings()) :
+    com.ayan.keepup.domain.repository.SettingsRepository {
+    private val state = MutableStateFlow(initial)
+    override val settings: kotlinx.coroutines.flow.Flow<com.ayan.keepup.domain.model.UserSettings> = state
+    override suspend fun setDailyGoalMinutes(minutes: Int) { state.value = state.value.copy(dailyGoalMinutes = minutes) }
+    override suspend fun setDimScreenWhileRecording(enabled: Boolean) { state.value = state.value.copy(dimScreenWhileRecording = enabled) }
+    override suspend fun setUseFrontCamera(front: Boolean) { state.value = state.value.copy(useFrontCamera = front) }
+    override suspend fun setLastSubject(subject: String) { state.value = state.value.copy(lastSubject = subject) }
+    override suspend fun setKeepFullRecordings(keep: com.ayan.keepup.domain.model.KeepFullRecordings) {
+        state.value = state.value.copy(keepFullRecordings = keep)
+    }
 }

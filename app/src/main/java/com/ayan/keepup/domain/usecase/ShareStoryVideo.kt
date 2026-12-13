@@ -47,9 +47,12 @@ class ShareStoryVideo @Inject constructor(
         }
     }
 
-    /** Deletes shared videos old enough that no app is still reading them. */
+    /**
+     * Deletes shared videos old enough that no app is still reading them (and Save's
+     * temporary files left by a killed app; a running Save never takes an hour).
+     */
     fun cleanUp() {
-        files.deleteSharedStoriesOlderThan(time.currentTimeMillis() - KEEP_SHARED_MS)
+        files.deleteTemporaryStoriesOlderThan(time.currentTimeMillis() - KEEP_SHARED_MS)
     }
 
     companion object {
