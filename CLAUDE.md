@@ -182,7 +182,7 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 9. Crash recovery and polish (done; Phase 1 complete, 13 Dec 2026)
 
 ## Phase 2 plan: time-lapse and sharing (owner approved 13 Dec 2026; one step at a time)
-**Status (13 Dec 2026): steps 1–5 done (step 5's new stills await the owner's check); next is step 6.** Stop after each step for the
+**Status (13 Dec 2026): steps 1–7 done (step 7 awaits the owner's check); next is step 8.** Stop after each step for the
 owner to check on the phone; never commit.
 
 1. Room v3 + settings groundwork (done): `domain/model/SessionMedia` on `ProductivitySession.media`
@@ -257,8 +257,38 @@ owner to check on the phone; never commit.
    leaves the time out of the stats line (`storyStatsLine(showTime = false)`); scale 1.8 (polaroid 522 px)
    and the group is centred on the whole frame (y 227..1052), clamped into the safe band. Debug: spike screen `--es still spike/clip.mp4` (stills) and
    `--es story spike/clip.mp4 --es style Clock --es frame Sage --es out x.mp4` (export).
-6. Save video → Movies/Keepup
-7. Share to story → Instagram if installed, else the share sheet
+6. Save video → Movies/Keepup (done)
+   `domain/usecase/SaveStoryVideo` (JVM-tested): `StoryMaker` (`data/timelapse/AndroidStoryMaker` →
+   `StoryExporter`) renders the story into `cache/stories/session_<id>.mp4`, `Gallery`
+   (`data/storage/AndroidGallery`) copies it into Movies/Keepup as `keepup_<yyyyMMdd_HHmm of the session
+   start>.mp4`, then the temp file is deleted. API 29+: MediaStore with IS_PENDING (deleted again if the
+   copy fails), no permission. API 26–28: WRITE_EXTERNAL_STORAGE (manifest `maxSdkVersion="28"`), asked
+   by the Recap only when Save is tapped, file written to the public Movies/Keepup + media scan (not
+   tested on a device: no Android 8–9 phone). The `StoryRequest` is built in `RecapViewModel`: Recap
+   texts, `storyStatsLine` with the streak as of the session's day (`StreakCalculator` over 400 days of
+   history), Clock times mapped through `timelapseWallClock`. Save is enabled once the time-lapse is DONE;
+   a status line above the buttons shows "making your video… N% · keep Keepup open" / "saved to
+   Movies/Keepup ✓" / errors. Style and frame picks are now stored in `SessionMedia` (the Recap reopens with
+   them). F62: 16-s session saved in ~5 s, 720×1280, 24 fps, 8.7 MB.
+   Owner polish (13 Dec, before step 7): the time-lapse (and so the story) leaves out the first 5 s
+   (placing the phone) when there is ≥30 s of video (`TimelapsePlanner.skipMs` / `SKIP_START_MS` /
+   `MIN_MS_FOR_SKIP`; KEYFRAMES samples after the skip, REENCODE_ALL clips with `clipStartsMs`, the Clock
+   maps through `sourceTimeMs`). Credited time, thumbnails and the full video are unchanged. F62: a 40-s
+   counter clip → time-lapse runs 5.0 s → 39.9 s; a 44-s session at 45 s → 39.7 s. Existing time-lapses
+   are not remade. Known quirk (older, not the skip): at small speed-ups (~1.2×) REENCODE_ALL keeps
+   every frame (~28 fps instead of 24); length is still exact.
+7. Share to story → Instagram if installed, else the share sheet (done)
+   `domain/usecase/ShareStoryVideo` (JVM-tested) makes the same story as Save via `StoryMaker` into
+   `cache/shared/keepup_<yyyyMMdd_HHmm>.mp4`. Not deleted right away (the receiving app reads it later):
+   shared files older than 1 h are deleted before each share and at launch (`KeepupApplication`).
+   `data/share/StoryShareIntents`: FileProvider (`${applicationId}.files`, only `cache/shared`,
+   `res/xml/shared_files.xml`) + ACTION_SEND video/mp4 with a read grant; `setPackage("com.instagram.android")`
+   if it resolves (manifest `<queries>` for Instagram; no Meta app ID, Instagram then offers
+   Story/Reels/Feed/Direct), else the Android share sheet ("Share your time-lapse"). The Recap screen
+   starts the Intent from `RecapViewModel.shareRequests` (falls back to the sheet on
+   ActivityNotFoundException). Save and Share share one job and the "making your video… N%" line.
+   F62 (no Instagram installed): share sheet with the story preview; file 720×1280, 24 fps; launch
+   cleanup keeps a new file and deletes a 2-h-old one. Instagram path not tested on a device.
 8. Settings screen (Journal gear): keep full recordings 1/3/7 days/forever, storage used; cleanup
 9. Full phone test, polish, CLAUDE.md
 

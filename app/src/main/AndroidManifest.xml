@@ -3,7 +3,18 @@
 
     <!-- Asked for on "Set the mood", never at launch. No microphone: recordings are silent. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only Android 8–9 need this to save a video into Movies/Keepup (asked when tapping
+         Save). From Android 10 the app adds its own videos to the gallery without it. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
+
+    <!-- "Share to story" checks whether Instagram is installed (Android 11+ hides other
+         apps unless they are listed here). Not a permission. -->
+    <queries>
+        <package android:name="com.instagram.android" />
+    </queries>
 
     <application
         android:name=".KeepupApplication"
@@ -24,6 +35,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Lends story videos in cache/shared to the app they're shared with (read-only,
+             one link at a time); see data/share/StoryShareIntents. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
     </application>
 
 </manifest>

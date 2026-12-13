@@ -3,7 +3,12 @@ package com.ayan.keepup.feature.recap
 import com.ayan.keepup.domain.model.RecapFrame
 import com.ayan.keepup.domain.model.RecapStyle
 import android.net.Uri
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,14 +99,37 @@ import kotlinx.coroutines.delay
  *   recording itself (segments back to back, an ExoPlayer playlist). Tap to pause or play.
  * - The time-lapse is made automatically (30 s by default); the chips re-make it at 45 or
  *   60 s. Progress and Retry show under them.
- * - Style and frame are applied to the polaroid on screen; "Save video" and "Share to
- *   story" come in later steps, so they are disabled.
+ * - Style and frame are applied to the polaroid on screen and stored with the session.
+ * - "Save video" (once the time-lapse is ready) makes the story video with that look and
+ *   saves it into the gallery, Movies/Keepup. "Share to story" makes the same video and
+ *   hands it to Instagram if installed, else to the Android share sheet.
  * - Back saves the session and returns Home. The trash icon discards it (after asking).
  */
 @Composable
 fun RecapScreen(onLeave: () -> Unit, viewModel: RecapViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val save by viewModel.save.collectAsStateWithLifecycle()
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+
+    // Android 8–9 only: saving into Movies/Keepup needs the storage permission, asked on Save.
+    val askStorage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.saveVideo() else viewModel.storagePermissionDenied()
+    }
+    // Share to story: start what the view model prepared. If Instagram can't be opened after
+    // all, fall back to the share sheet.
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.shareRequests.collect { intent ->
+            try {
+                context.startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                context.startActivity(Intent.createChooser(Intent(intent).setPackage(null), "Share your time-lapse"))
+            }
+        }
+    }
+    LaunchedEffect(save) {
+        if (save == SaveUi.NeedsPermission) askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    }
 
     BackHandler { viewModel.leave(onLeave) }
 
@@ -119,6 +147,9 @@ fun RecapScreen(onLeave: () -> Unit, viewModel: RecapViewModel = hiltViewModel()
             onPickLength = viewModel::pickLength,
             onRetryTimelapse = viewModel::retryTimelapse,
             onShowFullVideo = viewModel::showFullVideo,
+            save = save,
+            onSave = viewModel::saveVideo,
+            onShare = viewModel::shareVideo,
             clockText = viewModel::clockText,
         )
     }
@@ -148,6 +179,9 @@ private fun RecapContent(
     onPickLength: (TimelapseLength) -> Unit,
     onRetryTimelapse: () -> Unit,
     onShowFullVideo: (Boolean) -> Unit,
+    save: SaveUi,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
     clockText: (Long) -> String,
 ) {
     Column(
@@ -241,13 +275,26 @@ private fun RecapContent(
             }
         }
 
-        // Exporting the video comes in a later phase, so these are shown but disabled.
+        // How saving goes (not in the mockup: one small line above the buttons).
+        saveMessage(save)?.let { message ->
+            Text(
+                message, style = FocusType.Label, color = FocusColors.Muted, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(start = FocusSpacing.ScreenHorizontal, end = FocusSpacing.ScreenHorizontal, top = 10.dp),
+            )
+        }
+        // Both need the finished time-lapse, and make one video at a time.
         Row(
-            Modifier.padding(start = FocusSpacing.ScreenHorizontal, end = FocusSpacing.ScreenHorizontal, top = FocusSpacing.SectionGap, bottom = 24.dp),
+            Modifier.padding(start = FocusSpacing.ScreenHorizontal, end = FocusSpacing.ScreenHorizontal, top = 10.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            PillButton("Save video", {}, Modifier.weight(1f), PillButtonVariant.Secondary, PillButtonSize.Medium, enabled = false)
-            PillButton("Share to story", {}, Modifier.weight(1.4f), size = PillButtonSize.Medium, enabled = false)
+            PillButton(
+                "Save video", onSave, Modifier.weight(1f), PillButtonVariant.Secondary, PillButtonSize.Medium,
+                enabled = state.timelapse.path != null && save !is SaveUi.Saving,
+            )
+            PillButton(
+                "Share to story", onShare, Modifier.weight(1.4f), size = PillButtonSize.Medium,
+                enabled = state.timelapse.path != null && save !is SaveUi.Saving,
+            )
         }
     }
 }
@@ -325,6 +372,15 @@ private fun TimelapseSection(timelapse: TimelapseUi, onPickLength: (TimelapseLen
             TimelapseStatus.NONE -> Unit
         }
     }
+}
+
+private fun saveMessage(save: SaveUi): String? = when (save) {
+    SaveUi.Idle, SaveUi.NeedsPermission -> null
+    is SaveUi.Saving -> "making your video… ${(save.progress * 100).toInt()}% · keep Keepup open"
+    is SaveUi.Saved -> "saved to ${save.location} ✓"
+    SaveUi.PermissionDenied -> "Keepup needs storage access to save into your gallery."
+    SaveUi.Failed -> "Couldn't save the video. Please try again."
+    SaveUi.ShareFailed -> "Couldn't make the video to share. Please try again."
 }
 
 /** A thin pill-shaped progress bar: sage on pale sage. */

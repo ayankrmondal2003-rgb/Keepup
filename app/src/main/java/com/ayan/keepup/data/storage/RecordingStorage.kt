@@ -38,6 +38,21 @@ class RecordingStorage @Inject constructor(
 
     override fun timelapsePath(sessionId: Long): String = File(timelapseDir, "session_$sessionId.mp4").absolutePath
 
+    /** Story videos are temporary: in the cache, which Android may also clear. */
+    override fun storyPath(sessionId: Long): String =
+        File(File(context.cacheDir, "stories").apply { mkdirs() }, "session_$sessionId.mp4").absolutePath
+
+    override fun sharedStoryPath(fileName: String): String =
+        File(File(context.cacheDir, "shared").apply { mkdirs() }, fileName).absolutePath
+
+    override fun deleteSharedStoriesOlderThan(cutoffMillis: Long) {
+        File(context.cacheDir, "shared").listFiles()?.forEach { if (it.lastModified() < cutoffMillis) it.delete() }
+    }
+
+    override fun deleteFile(path: String) {
+        File(path).delete()
+    }
+
     /** Deletes every file of a session (used by Discard): segments, thumbnail and time-lapse. */
     override fun deleteSessionFiles(sessionId: Long) {
         File(rootDir, "session_$sessionId").deleteRecursively()

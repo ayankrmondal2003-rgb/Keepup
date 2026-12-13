@@ -74,7 +74,7 @@ class TimelapseRenderer @Inject constructor(
         val temp = File(workDir, "keyframes.tmp.mp4")
         try {
             val t0 = SystemClock.elapsedRealtime()
-            val times = TimelapsePlanner.sampleTimesMs(plan.sourceMs, plan.outputFrames)
+            val times = TimelapsePlanner.sampleTimesMs(plan)
             val written = withContext(Dispatchers.IO) {
                 // The copy loop is plain blocking code: let it check for cancellation itself.
                 val job = currentCoroutineContext()[Job]
@@ -101,8 +101,16 @@ class TimelapseRenderer @Inject constructor(
         frame: Presentation,
         onProgress: (Float) -> Unit,
     ): Report {
-        val items = inputs.map { input ->
-            val builder = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(input.path))))
+        // Leave out the first seconds (placing the phone): drop the segments inside the skip
+        // and start the next one part-way in.
+        val starts = TimelapsePlanner.clipStartsMs(inputs.map { it.durationMs }, plan.skipMs)
+        val items = inputs.zip(starts).mapNotNull { (input, startMs) ->
+            if (startMs == null) return@mapNotNull null
+            val media = MediaItem.Builder()
+                .setUri(Uri.fromFile(File(input.path)))
+                .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).build())
+                .build()
+            val builder = EditedMediaItem.Builder(media)
                 .setRemoveAudio(true)
             val effects = buildList<Effect> {
                 if (plan.speed > 1.0) {

@@ -118,7 +118,7 @@ fun timelapseWallClock(sessionStartMillis: Long, segments: List<RecordingSegment
     val durations = segments.map { it.validDurationMs }
     val total = durations.sum()
     if (total <= 0 || timelapseMs <= 0) return sessionStartMillis
-    val sourceMs = (positionMs.coerceIn(0, timelapseMs).toDouble() / timelapseMs * total).toLong()
+    val sourceMs = com.ayan.keepup.domain.usecase.TimelapsePlanner.sourceTimeMs(positionMs, timelapseMs, total)
     val (index, local) = com.ayan.keepup.domain.usecase.TimelapsePlanner.locate(sourceMs, durations)
         ?: (durations.lastIndex to durations.last())
     return wallClockAt(sessionStartMillis, segments, index, local)

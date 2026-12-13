@@ -91,10 +91,13 @@ class RecapTextTest {
             RecordingSegment(2, 1, startElapsedMs = 900_000, endElapsedMs = 1_200_000, filePath = "b", finalized = true, validDurationMs = 300_000),
         )
         val start = at(14, 0)
-        assertEquals(start, timelapseWallClock(start, segments, positionMs = 0, timelapseMs = 30_000))
-        assertEquals(start + 300_000, timelapseWallClock(start, segments, positionMs = 10_000, timelapseMs = 30_000))
-        // Two thirds in = the start of the second part, which began after the pause (14:15).
-        assertEquals(start + 900_000, timelapseWallClock(start, segments, positionMs = 20_000, timelapseMs = 30_000))
+        // The time-lapse starts 5 s in (placing the phone is left out).
+        assertEquals(start + 5_000, timelapseWallClock(start, segments, positionMs = 0, timelapseMs = 30_000))
+        // 895 s used over 30 s: half way = 452.5 s in, still in the first part.
+        assertEquals(start + 452_500, timelapseWallClock(start, segments, positionMs = 15_000, timelapseMs = 30_000))
+        // 25 s in = 750.8 s along the joined video = 150.8 s into the second part, which
+        // began after the pause (14:15).
+        assertEquals(start + 1_050_833, timelapseWallClock(start, segments, positionMs = 25_000, timelapseMs = 30_000))
         assertEquals(start + 1_200_000, timelapseWallClock(start, segments, positionMs = 30_000, timelapseMs = 30_000))
     }
 
