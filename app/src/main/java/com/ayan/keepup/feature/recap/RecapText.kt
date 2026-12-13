@@ -69,7 +69,7 @@ private val TIME = DateTimeFormatter.ofPattern("h:mm", Locale.ENGLISH)
 private val AM_PM = DateTimeFormatter.ofPattern("a", Locale.ENGLISH)
 
 /** The big number on the "Minimal" style: "2h 00m", "45m", or "38s" under a minute. */
-fun overlayDuration(seconds: Long): String = if (seconds < 60) "${seconds.coerceAtLeast(0)}s" else formatStudyTime(seconds)
+fun overlayDuration(seconds: Long): String = if (seconds <= 0) "0s" else formatStudyTime(seconds)
 
 /**
  * The butter sticker on the "Journal" style: the last to-do ticked that day before the

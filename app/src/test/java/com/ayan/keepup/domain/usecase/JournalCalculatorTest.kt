@@ -98,7 +98,7 @@ class JournalCalculatorTest {
     }
 
     @Test
-    fun `subjects are this week's, biggest first, tiny ones left out`() {
+    fun `subjects are this week's, biggest first, including short ones`() {
         val sessions = listOf(
             session("chem", at(8, 10), 2.0),
             session("coding", at(9, 10), 3.0),
@@ -107,7 +107,7 @@ class JournalCalculatorTest {
             session("history", at(4, 10), 5.0), // last week
         )
         val summary = calculator.summarize(sessions, dec(13), zone)!!
-        assertEquals(listOf("chem" to 12_600L, "coding" to 10_800L), summary.subjectsThisWeek)
+        assertEquals(listOf("chem" to 12_600L, "coding" to 10_800L, "reading" to 36L), summary.subjectsThisWeek)
         assertEquals(18_000L, summary.longestSessionSeconds)
         assertEquals(sessions.sumOf { it.creditedSeconds }, summary.totalSeconds)
     }

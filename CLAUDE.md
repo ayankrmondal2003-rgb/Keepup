@@ -188,7 +188,7 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
 - Recording engine (step 5): `domain/recording/SessionManager` (pure Kotlin, JVM-tested with a fake
   recorder) drives everything; CameraX sits behind the `SegmentRecorder` interface
   (`data/camera/CameraSegmentRecorder`). Segments end via CameraX's duration limit.
-- Video: 720p, no audio, target bitrate 2 Mbit/s. Measured on the F62: 93 MB per 5-min segment (~1.1 GB/hour; the encoder overshoots its target by ~24%). At 3 Mbit/s it was 135 MB.
+- Video: 720p, no audio, target bitrate 2 Mbit/s. Measured on the F62 (twice, last on 13 Dec 2026): 93 MB per 5-min segment (~1.1 GB/hour; the encoder overshoots its target by ~24%). At 3 Mbit/s it was 135 MB.
 - Storage: refuse to start below 500 MB free; stop safely (interruption LOW_STORAGE) below 200 MB,
   checked every 30 s. 3 failed segments in a row → pause with a message instead of retrying.
 - Back on the recording screen = Stop (the session is kept, never discarded). Leaving the app = pause.
@@ -222,6 +222,8 @@ Shapes: rounded cards 20–26 dp, pill-shaped buttons, minimum 48 dp touch targe
   index at the start of the file), so recovery credited 6m 05s of a 6m 05s session and 39 s of
   a ~40 s one. Files with no readable index are still deleted and not counted (JVM-tested).
   Tapping a polaroid on Home opens that session's recap (warning card, video, discard).
+- Times under a minute are shown in seconds everywhere ("39s"); 0 is "0m"; from a minute on,
+  leftover seconds are dropped ("57m", "2h 05m"). Journal subject tags show any subject with time.
 - The whole app is portrait-only (`android:screenOrientation="portrait"` on MainActivity), owner's
   decision. (Android 16+ may ignore this on tablets/foldables ≥ 600 dp; phones are unaffected.)
 - Recovery runs at app launch (`KeepupApplication`); `SessionManager.start` waits for it first.

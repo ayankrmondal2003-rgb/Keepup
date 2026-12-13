@@ -36,7 +36,7 @@ data class JournalSummary(
     val monthDaySeconds: List<Long>,
     /** Days this month (up to today) with at least [StreakCalculator.MIN_SECONDS_FOR_A_DAY]. */
     val studiedDaysThisMonth: Int,
-    /** This week's time per subject, most first; subjects under a minute are left out. */
+    /** This week's time per subject, most first. */
     val subjectsThisWeek: List<Pair<String, Long>>,
 )
 
@@ -80,7 +80,7 @@ class JournalCalculator @Inject constructor() {
             month = month,
             monthDaySeconds = monthDays,
             studiedDaysThisMonth = monthDays.count { it >= StreakCalculator.MIN_SECONDS_FOR_A_DAY },
-            subjectsThisWeek = subjects.filterValues { it >= 60 }.toList().sortedByDescending { it.second },
+            subjectsThisWeek = subjects.filterValues { it > 0 }.toList().sortedByDescending { it.second },
         )
     }
 

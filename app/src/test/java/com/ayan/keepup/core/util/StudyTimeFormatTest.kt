@@ -7,7 +7,11 @@ class StudyTimeFormatTest {
     @Test
     fun `study time reads like the mockups`() {
         assertEquals("0m", formatStudyTime(0))
-        assertEquals("0m", formatStudyTime(59))
+        assertEquals("1s", formatStudyTime(1))
+        assertEquals("39s", formatStudyTime(39))
+        assertEquals("59s", formatStudyTime(59))
+        assertEquals("1m", formatStudyTime(60))
+        assertEquals("1m", formatStudyTime(119))
         assertEquals("57m", formatStudyTime(57 * 60 + 30))
         assertEquals("1h 25m", formatStudyTime(85 * 60))
         assertEquals("2h 05m", formatStudyTime(125 * 60))
