@@ -23,6 +23,8 @@ data class SessionEntity(
     val status: String,
     val interruptionReason: String?,
     val creditedSeconds: Long,
+    /** Added in database version 2; older rows get null. */
+    val intention: String?,
     val note: String?,
 )
 
@@ -67,4 +69,13 @@ data class SessionEventEntity(
     val timestampMillis: Long,
     val type: String,
     val reason: String?,
+)
+
+/** Added in database version 2. `completedAtMillis` is null while the item is not done. */
+@Entity(tableName = "todo_items")
+data class TodoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val createdAtMillis: Long,
+    val completedAtMillis: Long?,
 )

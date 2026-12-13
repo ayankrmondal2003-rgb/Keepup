@@ -97,7 +97,7 @@ import com.ayan.keepup.core.designsystem.theme.RecordingColors
  * Real screens replace this from step 4.
  */
 @Composable
-fun DesignShowcase() {
+fun DesignShowcase(onStartSession: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -106,7 +106,7 @@ fun DesignShowcase() {
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         SampleLabel("01 · Home")
-        HomeSample()
+        HomeSample(onStartSession)
         SampleLabel("02 · Set the mood")
         SetupSample()
         SampleLabel("03 · Recording (dimmed)")
@@ -149,7 +149,7 @@ private fun TabScreenSample(selectedTab: Int, content: @Composable () -> Unit) {
 // ---- 01_Home.html -----------------------------------------------------------
 
 @Composable
-private fun HomeSample() = TabScreenSample(selectedTab = 0) {
+private fun HomeSample(onStartSession: () -> Unit) = TabScreenSample(selectedTab = 0) {
     Column(verticalArrangement = Arrangement.spacedBy(FocusSpacing.SectionGap)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -204,7 +204,7 @@ private fun HomeSample() = TabScreenSample(selectedTab = 0) {
             }
         }
 
-        PillButton("Start a study session", {}, Modifier.fillMaxWidth(), leadingIcon = FocusIcons.Sparkle)
+        PillButton("Start a study session", onStartSession, Modifier.fillMaxWidth(), leadingIcon = FocusIcons.Sparkle)
     }
 }
 

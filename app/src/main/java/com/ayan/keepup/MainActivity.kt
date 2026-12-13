@@ -6,13 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.ayan.keepup.core.designsystem.showcase.DesignShowcase
 import com.ayan.keepup.core.designsystem.theme.FocusTheme
+import com.ayan.keepup.navigation.KeepupNavHost
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
- * The app's single activity. Every screen is a composable inside it;
- * Navigation Compose (added in step 4) will swap between them.
+ * The app's single activity. Every screen is a composable inside it, and
+ * Navigation Compose swaps between them (see [KeepupNavHost]).
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -27,8 +27,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             FocusTheme {
-                // Temporary: design-system showcase until real screens arrive in step 4.
-                DesignShowcase()
+                KeepupNavHost()
             }
         }
     }

@@ -12,12 +12,15 @@ import com.ayan.keepup.data.db.FocusDatabase
 import com.ayan.keepup.data.db.SegmentDao
 import com.ayan.keepup.data.db.SessionDao
 import com.ayan.keepup.data.db.SessionEventDao
+import com.ayan.keepup.data.db.TodoDao
 import com.ayan.keepup.data.repository.DataStoreSettingsRepository
 import com.ayan.keepup.data.repository.RoomSessionRepository
+import com.ayan.keepup.data.repository.RoomTodoRepository
 import com.ayan.keepup.data.storage.AndroidSegmentFileStore
 import com.ayan.keepup.domain.repository.SegmentFileStore
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
+import com.ayan.keepup.domain.repository.TodoRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -39,6 +42,7 @@ object DatabaseModule {
     @Provides fun provideSessionDao(db: FocusDatabase): SessionDao = db.sessionDao()
     @Provides fun provideSegmentDao(db: FocusDatabase): SegmentDao = db.segmentDao()
     @Provides fun provideSessionEventDao(db: FocusDatabase): SessionEventDao = db.sessionEventDao()
+    @Provides fun provideTodoDao(db: FocusDatabase): TodoDao = db.todoDao()
 
     /** Only one DataStore may exist per file, hence @Singleton. */
     @Provides
@@ -52,6 +56,9 @@ object DatabaseModule {
 abstract class BindingsModule {
     @Binds @Singleton
     abstract fun bindSessionRepository(impl: RoomSessionRepository): SessionRepository
+
+    @Binds @Singleton
+    abstract fun bindTodoRepository(impl: RoomTodoRepository): TodoRepository
 
     @Binds @Singleton
     abstract fun bindSettingsRepository(impl: DataStoreSettingsRepository): SettingsRepository

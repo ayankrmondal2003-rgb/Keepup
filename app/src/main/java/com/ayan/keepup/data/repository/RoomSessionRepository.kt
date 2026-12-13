@@ -44,6 +44,8 @@ class RoomSessionRepository @Inject constructor(
         sessionDao.observeStartedBetween(fromMillis, toMillis, statuses.map { it.name })
             .map { rows -> rows.map { it.toDomain() } }
 
+    override fun observeRecentSubjects(limit: Int): Flow<List<String>> = sessionDao.observeRecentSubjects(limit)
+
     override suspend fun addSegment(segment: RecordingSegment): Long =
         segmentDao.insert(segment.copy(id = 0).toEntity())
 

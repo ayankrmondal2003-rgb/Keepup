@@ -29,6 +29,9 @@ interface SessionRepository {
         statuses: Set<SessionStatus>,
     ): Flow<List<ProductivitySession>>
 
+    /** Distinct subjects, most recently used first (for the subject chips on Set the mood). */
+    fun observeRecentSubjects(limit: Int): Flow<List<String>>
+
     // ---- segments ----
     suspend fun addSegment(segment: RecordingSegment): Long
     suspend fun updateSegment(segment: RecordingSegment)

@@ -9,6 +9,9 @@ package com.ayan.keepup.domain.model
  *   cut short the session (crash, camera error, low storage…). Drives the warning
  *   banner on the summary and the warning on Home.
  * @property creditedSeconds study time that counts, computed by [com.ayan.keepup.domain.usecase.CreditCalculator].
+ * @property intention what the user means to get done, typed on "Set the mood" (the
+ *   polaroid caption). Shown on the dark sticky note while recording; null if left empty.
+ * @property note written afterwards on the recap screen.
  */
 data class ProductivitySession(
     val id: Long = 0,
@@ -18,6 +21,7 @@ data class ProductivitySession(
     val status: SessionStatus = SessionStatus.ACTIVE,
     val interruptionReason: InterruptionReason? = null,
     val creditedSeconds: Long = 0,
+    val intention: String? = null,
     val note: String? = null,
 ) {
     val wasInterrupted: Boolean get() = interruptionReason != null

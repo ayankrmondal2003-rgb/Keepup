@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization) // type-safe navigation routes
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
@@ -51,6 +52,13 @@ android {
         // Robolectric (used for Room DAO tests) needs the merged Android resources.
         unitTests.isIncludeAndroidResources = true
     }
+
+    sourceSets {
+        // MigrationTestHelper rebuilds old database versions from the exported JSON
+        // schemas, reading them as assets. Robolectric unit tests only see the *debug*
+        // app's assets, so add them there (a few KB in debug builds, never in release).
+        getByName("debug").assets.directories.add("$projectDir/schemas")
+    }
 }
 
 dependencies {
@@ -67,6 +75,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.hilt.navigation.compose)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
@@ -78,8 +90,16 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
 
+    // CameraX: camera2 is the engine, lifecycle opens/closes the camera with the screen,
+    // view provides PreviewView. (camera-video joins in step 5 for recording.)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing) // MigrationTestHelper for the 1 → 2 upgrade test
 }

@@ -7,6 +7,7 @@ import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEvent
 import com.ayan.keepup.domain.model.SessionEventType
 import com.ayan.keepup.domain.model.SessionStatus
+import com.ayan.keepup.domain.model.TodoItem
 
 /* Conversions between Room rows and domain models. */
 
@@ -21,6 +22,7 @@ fun SessionEntity.toDomain() = ProductivitySession(
     status = enumOrNull<SessionStatus>(status) ?: SessionStatus.INTERRUPTED,
     interruptionReason = interruptionReason?.let { enumOrNull<InterruptionReason>(it) },
     creditedSeconds = creditedSeconds,
+    intention = intention,
     note = note,
 )
 
@@ -32,6 +34,7 @@ fun ProductivitySession.toEntity() = SessionEntity(
     status = status.name,
     interruptionReason = interruptionReason?.name,
     creditedSeconds = creditedSeconds,
+    intention = intention,
     note = note,
 )
 
@@ -69,6 +72,13 @@ fun SessionEvent.toEntity() = SessionEventEntity(
     timestampMillis = timestampMillis,
     type = type.name,
     reason = reason,
+)
+
+fun TodoEntity.toDomain() = TodoItem(
+    id = id,
+    text = text,
+    createdAtMillis = createdAtMillis,
+    completedAtMillis = completedAtMillis,
 )
 
 private inline fun <reified T : Enum<T>> enumOrNull(name: String): T? =
