@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="app_background">#F3EEE4</color>
+    <!-- Window background before Compose draws: the Stoic background (StoicColors.Background). -->
+    <color name="app_background">#F8F8F2</color>
     <color name="sage_accent">#5E7A5F</color>
 </resources>

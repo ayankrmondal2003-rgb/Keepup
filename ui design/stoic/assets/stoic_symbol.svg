@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="60" height="64" viewBox="0 0 60 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="stoic-symbol">
+<path id="upper-segment" d="M0 0H60V15H21L39 25L19 35L0 25V0Z" fill="#3E5846"/>
+<path id="lower-segment" d="M60 64H0V49H39L21 39L41 29L60 39V64Z" fill="#3E5846"/>
+</g>
+</svg>

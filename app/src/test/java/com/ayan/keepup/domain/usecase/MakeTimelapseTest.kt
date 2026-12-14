@@ -42,8 +42,11 @@ class MakeTimelapseTest {
 
     private fun TestScope.maker() = MakeTimelapse(sessions, files, engine, SilentLogger, backgroundScope)
 
+    /** 1 h 12 m of focus: an 18 s time-lapse (one second per four minutes). */
     private suspend fun sessionWithVideo(): Long {
-        val id = sessions.createSession(ProductivitySession(subject = "chem", startTimeMillis = 1, endTimeMillis = 2, status = SessionStatus.PENDING_REVIEW))
+        val id = sessions.createSession(
+            ProductivitySession(subject = "chem", startTimeMillis = 1, endTimeMillis = 2, status = SessionStatus.PENDING_REVIEW, creditedSeconds = 72 * 60),
+        )
         // Added out of order: the engine must get them in recording order.
         sessions.addSegment(RecordingSegment(sessionId = id, startElapsedMs = 400, endElapsedMs = 500, filePath = "/b.mp4", finalized = true, validDurationMs = 100))
         sessions.addSegment(RecordingSegment(sessionId = id, startElapsedMs = 0, endElapsedMs = 300, filePath = "/a.mp4", finalized = true, validDurationMs = 300))
@@ -54,14 +57,14 @@ class MakeTimelapseTest {
     private suspend fun media(id: Long) = sessions.getSession(id)!!.media
 
     @Test
-    fun `opening a recap makes a 30 s time-lapse from the saved segments in order`() = runTest {
+    fun `opening the studio makes the time-lapse at its automatic length from the saved segments in order`() = runTest {
         val make = maker().apply { onAppVisible() }
         val id = sessionWithVideo()
 
         make.ensure(id)
         runCurrent()
 
-        assertEquals(listOf(listOf("/a.mp4", "/b.mp4") to 30), engine.calls)
+        assertEquals(listOf(listOf("/a.mp4", "/b.mp4") to 18), engine.calls)
         assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
         assertEquals("/timelapses/session_$id.mp4", media(id).timelapsePath)
         assertNull(make.progress.value[id])
@@ -76,14 +79,14 @@ class MakeTimelapseTest {
         val make = maker() // not visible yet
         val id = sessionWithVideo()
 
-        make.request(id, TimelapseLength.S60)
+        make.request(id, 30)
         runCurrent()
         assertEquals(TimelapseStatus.MAKING, media(id).timelapseStatus)
         assertTrue(engine.calls.isEmpty())
 
         make.onAppVisible()
         runCurrent()
-        assertEquals(listOf(listOf("/a.mp4", "/b.mp4") to 60), engine.calls)
+        assertEquals(listOf(listOf("/a.mp4", "/b.mp4") to 30), engine.calls)
         assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
     }
 
@@ -121,14 +124,14 @@ class MakeTimelapseTest {
         assertEquals("encoder broke", media(id).timelapseError)
 
         engine.failWith = null
-        make.request(id, media(id).timelapseLength)
+        make.retry(id)
         runCurrent()
         assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
         assertNull(media(id).timelapseError)
     }
 
     @Test
-    fun `picking another length while one is being made switches to the new length`() = runTest {
+    fun `asking for another length while one is being made switches to the new length`() = runTest {
         val make = maker().apply { onAppVisible() }
         val id = sessionWithVideo()
         engine.gate = CompletableDeferred()
@@ -136,11 +139,11 @@ class MakeTimelapseTest {
         make.ensure(id)
         runCurrent()
         engine.gate = null
-        make.request(id, TimelapseLength.S45)
+        make.request(id, 25)
         runCurrent()
 
-        assertEquals(listOf(30, 45), engine.calls.map { it.second })
-        assertEquals(TimelapseLength.S45, media(id).timelapseLength)
+        assertEquals(listOf(18, 25), engine.calls.map { it.second })
+        assertEquals(25, media(id).timelapseSeconds)
         assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
     }
 
@@ -185,5 +188,14 @@ class MakeTimelapseTest {
         assertTrue(engine.calls.isEmpty())
         assertEquals(TimelapseStatus.FAILED, media(id).timelapseStatus)
         assertEquals(MakeTimelapse.NO_VIDEO, media(id).timelapseError)
+    }
+
+    @Test
+    fun `the length grows with focus time between 15 and 30 seconds`() {
+        assertEquals(15, TimelapseLength.forFocus(0))
+        assertEquals(15, TimelapseLength.forFocus(59 * 60))
+        assertEquals(18, TimelapseLength.forFocus(72 * 60))
+        assertEquals(30, TimelapseLength.forFocus(2 * 3600))
+        assertEquals(30, TimelapseLength.forFocus(6 * 3600))
     }
 }

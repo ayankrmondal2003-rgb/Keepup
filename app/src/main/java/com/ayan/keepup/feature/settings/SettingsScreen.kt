@@ -110,7 +110,7 @@ private fun SettingsContent(
                 UsageRow("time-lapses", usage?.timelapsesBytes)
                 UsageRow("photos", usage?.photosBytes)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(FocusColors.Border))
-                UsageRow("Keepup in total", usage?.totalBytes, strong = true)
+                UsageRow("Stoic in total", usage?.totalBytes, strong = true)
                 UsageRow("free on your phone", usage?.freeBytes)
             }
             PillButton(

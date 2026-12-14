@@ -17,6 +17,8 @@
          apps unless they are listed here). Not a permission. -->
     <queries>
         <package android:name="com.instagram.android" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
     </queries>
 
     <application

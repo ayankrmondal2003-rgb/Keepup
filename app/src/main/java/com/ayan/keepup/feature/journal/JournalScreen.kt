@@ -106,7 +106,7 @@ private fun JournalEmpty(contentPadding: PaddingValues, onStartSession: () -> Un
         FocusCard(contentPadding = PaddingValues(vertical = 20.dp, horizontal = 18.dp)) {
             Text("nothing here yet", style = FocusType.CardTitle, color = FocusColors.Ink)
             Text(
-                "Study for a while with Keepup and your week, your month and your subjects will fill in here, one page at a time.",
+                "Study for a while with Stoic and your week, your month and your subjects will fill in here, one page at a time.",
                 style = FocusType.BodyRelaxed, color = FocusColors.Muted, modifier = Modifier.padding(top = 8.dp),
             )
             PillButton(

@@ -347,9 +347,11 @@ Working notes for the phone tests (so work can resume after a context reset):
 - adb: `~/AppData/Local/Android/Sdk/platform-tools/adb.exe -s RZ8R903LKWR`; in Git Bash set
   `MSYS_NO_PATHCONV=1`. App files: `adb exec-out run-as com.ayan.keepup cat <path>`; database
   `databases/focus.db` (+ -wal/-shm). Python (sqlite3, PIL, cv2) is available on the PC.
-- Tap targets (px, 1080×2400): Home start (540,1880), nav Home/Journal/Circle (210/603/866, 2136),
-  Setup Begin (540,2115), Recording stop (540,2062) after waking the dimmed screen with a tap at
-  (540,400), Recap trash (990,243), discard dialog Discard (741,1297) / Keep it (338,1297).
+- Tap targets (px, 1080×2400): nav Progress/Ranks/Record/Studio/Profile (150/345/540/735/933, 2175),
+  Record: Start (540,1870), Pause/Resume (396,1878) (Pause opens the break menu: 5 min (255,1605)), Stop
+  (684,1878), break "Resume now"/"Resume recording" (540,2020); wake a dimmed screen with a tap at (540,1200)
+  or (540,300) first; preferences: swipe 540,1500 → 540,900. Recap trash (990,243), discard dialog Discard
+  (741,1297) / Keep it (338,1297).
 - The phone's data: session 18 (physics, 17 s, 13 Dec) is the owner's own; keep it (session 16
   is gone; the owner removed it). Delete any test
   sessions you create (through the Recap trash). Back up the database before seeding test data.
@@ -454,9 +456,11 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
 19. Sunday wrap (last step of Part C): every Sunday a weekly summary card (group total vs goal, my hours,
     best day), shareable as a story with the existing export.
 
-## Redesign to "Stoic" (owner decisions, 14 Dec 2026; nothing applied yet, waiting for the owner's OK)
-New designs in Figma: https://www.figma.com/design/eFDQDFZSdLIUCTHEIiDv7p/Untitled (22 frames, read in
-Chrome as screenshots; exact values need the Figma MCP, which still needs `/mcp` → figma → Authenticate).
+## Redesign to "Stoic" (owner decisions, 14 Dec 2026)
+**Status (14 Dec 2026): R1–R5 done; R6 built (awaiting the owner's check).**
+New designs in Figma: https://www.figma.com/design/eFDQDFZSdLIUCTHEIiDv7p/Untitled (22 frames, one page).
+Read exact values with the claude.ai Figma connector (`get_design_context` per frame; signed in, no `/mcp`
+needed). The file has no Figma variables: the tokens below were taken from the frames' code.
 Frames: 00 Splash; Onboarding 01 Recording / 02 Time-lapses / 03 Leaderboards / 04 Progress; 01 Log in;
 01b Sign up; 02 Record; 02 Record — Preferences (sheet: Do Not Disturb, Lock mode, Dim screen);
 02 Record — In session; 02b Choose a break (5/10/15 min); 02c/02d Break countdown; 02e Break complete;
@@ -490,6 +494,251 @@ Follow-up answers (14 Dec 2026):
 11. The Studio tab is a list/grid of all sessions' time-lapses; tapping one opens its Time-lapse studio.
 12. Existing data: each old subject becomes that session's category; intentions and to-do items stay in
     the database unused (nothing deleted).
+Redesign order (owner approved 14 Dec 2026; one step at a time, stop for the owner's check, never commit):
+R1 design system (Stoic tokens, type, shapes, components, app name, logo) → R2 app shell (5-tab bar,
+splash; Home removed) → R3 Record + preferences sheet (timers, sounds) + in-session screen → R4 breaks →
+R5 Time-lapse studio (templates, category, automatic length, Creating screen, share sheet) → R6 photo
+posts → R7 Studio list + Productivity (+ Room migration subjects → categories) → R8 Profile, Settings,
+About → R9 onboarding (4 screens, replaces B8) → then A3/A4 (the DND/Lock switches), A6, Part B, Part C.
+Owner's additions:
+- Until Part C exists, the Ranks tab shows a friendly empty state ("sign in to compare with friends") in
+  the Figma style; never fake people.
+- Productivity uses real Room data from the start (reuse `JournalCalculator`), including Focus by
+  category, Activity days and the "Today · daily goal" row.
+- Log in / Sign up have a clear "Continue without an account"; the whole app works offline without one.
+- Record: Figma look while the camera is visible, then dim after 5 s as before.
+- Time-lapse template stats (focus time, pauses, break minutes) come from the real session events.
+- The Stoic wordmark in the templates replaces "made with Keepup".
+R1 (built 14 Dec 2026): the Stoic design system sits *next to* the old one until R2–R8 move each screen over
+(then `FocusColors/FocusType/FocusShapes`, the old components and `FocusTheme` are deleted).
+- Tokens: `theme/StoicColors.kt` (`StoicColors`, `StoicCameraColors` incl. the camera gradient),
+  `theme/StoicType.kt` (`StoicType`, `stoic(size, weight, lineHeight, letterSpacing)` with Figma line heights
+  centred via LineHeightStyle; `StoicType.wordmark(size)`), `theme/StoicShapes.kt` (`StoicShapes`,
+  `StoicSpacing`), `theme/StoicTheme.kt`, `icon/StoicIcons.kt` (Figma SVG paths, each at its Figma size).
+- Components in `component/stoic/`: `StoicLogo`/`StoicSymbol` (`StoicLogoSize` Large/Header/Template),
+  `StoicButton` (Dark/Green/Soft, optional icon), `SegmentedChips` (Soft = Week/Month, Solid = Video/Photo
+  post), `PillBadge`, `CloseButton`, `OptionTile` (break lengths), `HeroCard`, `ContentCard`, `Metric(sRow)`,
+  `SectionHeader`, `StoicDivider`, `SessionRow`, `LinkCard`, `StoicTextField` (password Show/Hide),
+  `UnderlineTabs`, `FormLink`, `StoicToggle`, `PreferenceRow` (whole row toggles), `StoicSheet` (grabber, title,
+  close), `StoicNavBar` + `StoicTabs`, camera: `CameraScrim`, `StartRecordingButton`, `PauseRecordingButton`,
+  `StopRecordingButton`, `RecordingPill`, `SwipeUpHint`. All have @Previews.
+- Showcase: `showcase/StoicShowcase.kt`, on the phone (debug builds only) with
+  `adb shell am start -n com.ayan.keepup/.debug.StoicShowcaseActivity`.
+- App name is now **Stoic** (launcher label, and "Keepup" in on-screen texts). Still "Keepup" for now: (the
+  gallery folder moved to Movies/Stoic in R6), "made with Keepup" in the story card (replaced in R5), the theme name
+  `Theme.Keepup`, log tags, package/applicationId (stay).
+R2 (built 14 Dec 2026): app shell.
+- Tabs (`navigation/TabScaffold.kt`, `StoicTab`): Figma's full-width `StoicNavBar` under the page, above the
+  system navigation bar. Progress (`ProgressRoute`) is the start and the bottom of the back stack; Back from
+  another tab returns to it. **Record is not a page**: its tab opens the full-screen camera flow on top
+  (Figma's Record frames have no bottom bar); Back returns to the tab it came from. The recap after a session
+  replaces Setup + Recording (`popUpTo<SetupRoute>`), so Back from it returns to that tab too.
+- Interim pages until their steps: Progress = the old Journal (R7), Record = Set the mood (R3), Studio = a
+  real list of sessions (`feature/studio`, newest first, "Evening session" / "Dec 14 · physics" / credited
+  time, tap → recap; R7 turns it into the time-lapse grid), Profile = title + a Settings card (R8).
+- Ranks (`feature/ranks/RanksScreen`): Figma's "Leaderboard" title/subtitle + a group-card-style "Sign in to
+  compare with friends" card (no people) + "Ranked by focus time. Resets every Monday." until Part C.
+- Home (`feature/home`, its to-do note and `HomeLogicTest`) and the fake Study circle (`feature/circle`) are
+  deleted. Old components only they used stay until the redesign cleanup.
+- Shared: `StoicTabPage` (scrolling tab page), `ScreenHeader` (35 sp title + subtitle), `StoicIcons.Settings`,
+  `StoicShapes.GroupCard` (15). The whole app now runs in `StoicTheme` (old screens still paint FocusColors).
+- Splash (`feature/splash/SplashScreen`, no library): Android 12+'s system splash gets the Stoic background
+  and an empty icon (`values-v31/themes.xml`, `drawable/splash_blank.xml`); then Compose plays Figma's
+  reveal (symbol 108 dp: opacity 0.42→1 over 0–31 %, scale 0.91→1 and 13 dp up over 0–39 %; wordmark 59.8 sp
+  waits until 9 %, then opacity 0.17→1 and 9 dp up until 46 % of a 2 s timeline, CSS ease-out), holds until
+  1.55 s and dissolves in 220 ms (Figma's prototype). Cold start only (not on recreation). The app is built
+  under the splash only after 0.95 s (`SPLASH_SETTLED_MS`): building it during the reveal dropped frames on
+  the F62. Window background is now #F8F8F2. Cold start before the first frame is ~1.3–1.5 s on the F62
+  (the blank system splash shows meanwhile); not investigated yet.
+R3 (built 14 Dec 2026): the Record screen (`feature/record`), replacing Set the mood + Recording (both deleted,
+with their subject/intention pickers, goal dots and the old window code moved here).
+- One route `RecordRoute`, one `RecordViewModel`. Figma's "02 · Record" over the live camera ("New session",
+  "Rear camera · 720p": tap switches camera when the phone has both, Start recording, "Swipe up for
+  preferences"); Start turns it into "In session" on the same screen. Stop → recap (`popUpTo<RecordRoute>`);
+  Back before recording leaves, Back during a session = Stop. Camera permission asked on opening (a notice
+  with Allow camera / Open settings on the camera frame); start problems (camera in use, low storage, session
+  ended by a kill) as a notice with Try again / Back.
+- Camera: `CameraSegmentRecorder.bind(owner, front, surfaceProvider)` binds Preview + VideoCapture together
+  (PreviewView PERFORMANCE = SurfaceView); `CameraPreviewBinder` is gone (`CameraTypes.kt` keeps
+  `CameraLenses`/`CameraProblem`). The tilt is read when Start is tapped (`lockRotationForNewSession`, sets
+  `VideoCapture.targetRotation`), so the recording follows how the phone stands on the desk; kept for the
+  session (`sessionRotation`) so a re-bind records the same way.
+- Owner's choice (14 Dec): the focus timer on its own line under the pill (Medium 22), then a line from
+  `recordHeading` (JVM-tested): "Time-lapse" (Stopwatch, Figma's text), "Countdown · 3 hours", "Round 2 of 4 ·
+  13 min left", break countdowns, "Recording is paused", "Paused while you were away", problems, "Saving
+  your session…". Pill: Recording / Paused (grey dot, Resume triangle) / On a break / Saving.
+- The session's subject is the last-used one (`lastSubject`, else "Study") until R5's category chips.
+- Sound pill centred above the controls (tap = off/on for the session). Preferences sheet
+  (`RecordPreferencesSheet`): Do Not Disturb + Lock mode faded "Coming soon" (A3/A4), Dim screen, Timer
+  (Stopwatch/Countdown/Pomodoro chips + number badges that step, hidden during a session), Sound; Done.
+  Opens on a drag up of ≥48 dp anywhere or a tap on the hint; scrim/Back/Done close it.
+- Dimming: 5 s after the last touch, only while recording (not paused, not with the sheet open): brightness
+  0.01 and a near-black cover with only pill + timer; the first tap only wakes. The camera preview keeps
+  running under the cover.
+- F62 (14 Dec): Ready → preferences → Start (rotation 0 from tilt, 24 fps) → dims at 5 s → tap wakes →
+  Pause/Resume → 1-min Pomodoro break ("On a break", counts down) → Stop → recap (59 s); Home + return →
+  "Paused while you were away" with Resume; Back from Ready → Progress. Test sessions discarded.
+R4 (built 14 Dec 2026): breaks (Figma 02b–02e, `feature/record/BreakUi.kt`, `BreakScreen.kt`).
+- Pause opens "Take a break" (Figma's prototype: Pause → OPEN_OVERLAY 02b): a floating menu over the
+  `ScrimMenu` scrim, 24 dp from the sides, its 15 dp pointer aimed at the Pause button (measured with
+  onGloballyPositioned). Tiles 5/10/15 min (`BREAK_CHOICES_MINUTES`); the last picked one is dark (default 5).
+  Scrim, ✕ or Back close it. There is no plain open-ended pause any more (Figma has none); leaving the app
+  and camera problems still pause with Resume.
+- Engine: `SessionManager.takeBreak(lengthMs)` = pause(BREAK) with `BreakKind.PICKED` and `breakEndsAt`;
+  the timer watch now runs for every session; when the time is up `TimerStatus.breakComplete` turns true,
+  `TimerCue.BREAK_ENDED` (soft vibration), and it waits for Resume (no auto-resume, also while away).
+  Pomodoro rounds don't move during it; Resume keeps the round. JVM-tested.
+- Screens: `BreakOverlay` = shade `#17231BA1` over the live camera, 60 dp `#E8EEE4` circle with the clock
+  (or check) icon at 252/846 of the height, "On a break" Medium 32, "05:00" SemiBold 64 in fixed 88 dp
+  digit boxes with a Medium colon, "Recording is paused." Regular 14; "Break complete" + "Resume whenever
+  you’re ready." + Soft "Resume recording" (52 tall, radius 13, 46 dp above the nav bar).
+  Not in Figma: the countdown has "Resume now" (Pomodoro long break: "Keep going") in that same place, to
+  end a break early. Pomodoro breaks use the same countdown ("Round 3 starts by itself." / "All 4 rounds
+  done. The session ends after this break.") and still resume by themselves.
+- Dimming also runs during a break countdown (only the countdown stays, no button); not on Break complete.
+- F62: menu → 5 min → countdown → dims → vibration + "Break complete" after 5:00 → Resume recording; a
+  1-min Pomodoro round → automatic short-break countdown. Test sessions discarded.
+R5 (built 14 Dec 2026): the Time-lapse studio (`feature/studio`, Figma 03 / 03a / 03c), replacing the old Recap
+(`feature/recap`, `StoryCardPainter`, `FramePaper`, `RecapStyle`/`RecapFrame` and the length chips are deleted).
+- Route `TimelapseStudioRoute(sessionId)` (after Stop, replacing Record; and from the Studio tab). One screen,
+  `TimelapseStudioViewModel`: while the time-lapse is MAKING → "Creating your time-lapse" (03a, real progress, note
+  "Keep Stoic open while it's made…"); FAILED → same layout with "Try again"; no video → "No video to share" + Done;
+  DONE → the studio. Back keeps the session (`ReviewSession.save`); "Discard session" link (not in Figma) + Stoic
+  confirm dialog (`component/stoic/StoicDialog.kt`) discards it.
+- Automatic length (decision 9): `TimelapseLength.forFocus` = 1 s per 4 min of focus, 15..30 s; stored in
+  `SessionMedia.timelapseSeconds` (column `timelapseLengthSeconds`). The pill shows the real length from
+  `TimelapsePlanner` ("15s clip" for a 20-s session: shorter sessions aren't sped up). Old time-lapses keep their 30 s.
+- Templates (`VideoTemplate` Halo/Film/Flip/Minimal, default Halo) stored in `SessionMedia.template`, written to the
+  old `recapStyle` column (old style names read as Halo; `recapFrame` no longer written): no Room migration.
+  `data/timelapse/TemplatePainter` draws each template in Figma's 188×334 units (positions from the hidden full
+  previews 39:45 / 39:79 / 39:100 and Halo 39:25), scaled to the canvas: the live preview (ExoPlayer TextureView +
+  Compose Canvas overlay), the 39.4×70 tiles (session thumbnail under the overlay) and the export all use it.
+  Template texts: `templateContent` (StudioText.kt, JVM-tested): "EVENING STUDY" = part of day + category,
+  "24 May", "2h 00m", "02:00:00", Flip "02"/"00". Pauses / break minutes from the events
+  (`SessionStatsCalculator`: PAUSED/APP_BACKGROUNDED without a BREAK reason = a pause; BREAK pause → resume/stop =
+  break time, rounded to minutes). The Stoic wordmark replaces "made with Keepup".
+- Export (`StoryExporter`): Presentation 720×1280 scale-to-fit-with-crop + one static OverlayEffect bitmap. F62:
+  30-s time-lapse → 720×1280, 24.0 fps, 720 frames, 16.9 MB. Note: Instagram's own UI covers the bottom ~220 px of
+  a story, where Figma puts the logo (y ≈ 1146).
+- Category (decision 8, not in Figma): "Category" chips under the templates (Study, Deep work, Reading, Other, the
+  session's own, then recent subjects, `categoryChoices`) + "+ Add" dialog (max 24 chars). Stored as the session's
+  `subject` (no migration) and as `lastSubject` (the next session starts with it): `ReviewSession.setCategory`.
+- Share sheet (03c): Instagram Story / Reel (Instagram's own share screen whose class name contains "story" /
+  "reel"/"clips", else its default share screen; no Meta app ID), WhatsApp Status (`com.whatsapp`, then w4b; its
+  share screen lists "My status"), More apps (share sheet), Save MP4 (gallery). Not installed → share sheet.
+  Manifest `<queries>` now also lists WhatsApp. Status line above "Share video": "Making your video… N% · keep
+  Stoic open" / "Saved to Movies/Keepup ✓". Photo post tab is shown but does nothing until R6.
+- Debug: `--es still spike/clip.mp4` writes `files/spike/still_<template>.png`; `--es story spike/clip.mp4 --es
+  template Film --es out x.mp4` exports one.
+- F62: Studio tab → session 908 studio (Halo live, stats 1m/0/0) → share sheet → Save MP4 (file checked, then
+  deleted from the gallery); Record 20 s → Stop → Creating → studio "15s clip" → Flip + Study stored (DB) → physics
+  restored → Discard (session, time-lapse and thumbnail gone). Instagram/WhatsApp not installed: not tested.
+R6 (built 14 Dec 2026): photo posts (Figma 03b / 03d).
+- The studio's Video / Photo post tabs work (`StudioTab`, kept in SavedStateHandle). Photo post: 256×320 preview
+  (radius 14) on the stage, "Post templates · 4 styles · 4:5" with 56×70 previews in the same 78×72 tiles
+  (`TemplateTile` is now generic), "Share post" + "PNG · 4:5 portrait".
+- `PostTemplate` Ledger/Split/Dial/Stamp (default Ledger), stored in `SessionMedia.postTemplate` = the old
+  `recapFrame` column (old colour names read as Ledger): no Room migration. `TemplatePainter.drawPost` draws them
+  in Figma's 256×320 units (positions from 39:268 / 39:290 / 39:307 / 39:346); new tokens `PostDialFill`,
+  `PostDialTick`, `StampFill`, `StampBorder`.
+- Photo = the time-lapse's middle frame (`PostRenderer.photo`, OPTION_CLOSEST), cropped to 4:5; the preview and the
+  PNG use the same frame and painter. PNG 1080×1350 (`PostRenderer.render`, ≈0.9 MB).
+- `StoryRequest.format` = `StoryFormat.Video(template)` / `Post(template)`; `SaveStoryVideo`/`ShareStoryVideo` are
+  now `SaveStory`/`ShareStory` (temp file `cache/stories/session_<id>.png`, shared `cache/shared/keepup_<…>.png`).
+  `Gallery.saveImage` → Pictures/Keepup (MediaStore.Images on 10+, file + scan on 8–9).
+- Share post sheet (03d): Instagram Post (Instagram activity whose class name contains "feed", else its default
+  share screen), Instagram Story ("story"), WhatsApp Status, More apps, Save PNG; `StoryShareIntents.forFile` sends
+  image/png or video/mp4 by extension. `StoicIcons.Photo`.
+- F62: Photo post tab on session 908 (all four templates match Figma), Save PNG → Pictures/Keepup 1080×1350 (same
+  as the preview; then deleted), More apps → chooser with the PNG. Instagram/WhatsApp not installed: not tested.
+- Owner (14 Dec): gallery saves now go to **Movies/Stoic** and **Pictures/Stoic**, named `stoic_<yyyyMMdd_HHmm>.mp4/.png`
+  (also the shared temp files). Files saved earlier stay in Movies/Keepup. Phase 2's notes above still say Keepup.
+
+### Stoic design tokens (read from Figma 14 Dec 2026; replace the "study aesthetic" tokens in R1)
+Frame node ids (for `get_design_context`): 00 Splash 38:2 · Onboarding 38:6 / 38:10 / 38:14 / 38:18 ·
+01 Log in 15:2 · 01b Sign up 38:280 · 02 Record 15:6 · In session 33:22 · Preferences 33:49 ·
+02b Choose a break 41:7 · 02c/02d Break countdown 41:22 / 41:41 · 02e Break complete 41:60 ·
+03 Templates 15:10 · 03b Photo posts 39:2 · 03a Creating 39:550 · 03c Share video 39:571 ·
+03d Share post 39:632 · 04 Leaderboard 15:14 · 05 Productivity 15:18 · 06 Profile 15:22 · Logo 32:2.
+Screenshots of 01/02/05/06 and the SVGs (logo, toggles, shutter, record/pause controls, nav icons, halo
+dial, check, share, close, next, film, group) are saved in `ui design/stoic/` and `ui design/stoic/assets/`.
+Mapping 1 Figma px = 1 dp (font px = sp), as before; frames are 390×846.
+
+Colours (light):
+| Role                                   | Hex        |
+|----------------------------------------|------------|
+| background (screens, sheets, nav)      | `#F8F8F2`  |
+| surface (cards, unselected chips)      | `#FEFEFA`  |
+| form sheet (Log in / Sign up)          | `#FCFCF7`  |
+| input field fill                       | `#F6F8F3`  |
+| ink (titles, values)                   | `#252D26`  |
+| muted text (labels, captions)          | `#59655A`  |
+| muted text on forms / studio           | `#526057`  |
+| primary dark (buttons, masthead, chips)| `#31463A`  |
+| primary (selected text, links, toggles, logo) | `#3E5846` |
+| link on forms ("Show", "Forgot password?", tab underline) | `#42614C` |
+| sage tint (selected chip/nav, hero cards, close buttons) | `#E8EEE4` |
+| sage tint 2 (template tiles / stage)   | `#E7EDE3` / `#E5EBE0` |
+| border (cards, chips)                  | `#DCE2D7`  |
+| border (frame)                         | `#D9DED4`  |
+| border (forms, inactive tab underline) | `#D7DFD5`  |
+| border (studio)                        | `#D2DDD0`  |
+| selected chip border                   | `#C8D6C8`  |
+| divider (preferences)                  | `#E1E7DE`  |
+| toggle off track                       | `#D1DAD0`  |
+| sheet grabber                          | `#9CA99B`  |
+| selected template outline              | `#4D6D52`  |
+| chart bars / guides                    | `#8AA48C` bars, `#3E5846` best day, `#CCD7CA` guides |
+| activity days (none → most)            | `#EDF0E9`, `#E3EBDF` (today, 1 dp `#76917A` border), `#D9E5D7`, `#CADBC9`, `#BFD2BD`, `#8BA68D` |
+| scrims                                 | sheet `#0B110D40`, break menu `#1017113D` |
+Camera / dark (Record, breaks, templates):
+| Role                                   | Hex        |
+|----------------------------------------|------------|
+| frame behind camera                    | `#262A24`  |
+| text on camera                         | `#FEFEFA` (secondary `#F0F3ED`) |
+| camera gradient (top→bottom)           | `#101711` at 67% → 5% (26%) → 2% (62%) → 87% (100%) |
+| record button fill / stop square       | `#AEC4AC` (shutter ring 2 dp `#FEFEFA`) |
+| pause control                          | `#27382D` at 91%, 1.5 dp `#D5E3D2` ring |
+| recording pill / dot                   | `#242E24` at 86% / dot `#BBD0B8` |
+| home indicator on camera               | `#FEFEFA` at 86% |
+| template dark / gradient base          | `#15221B`; small caps text `#DCEADA`; divider `#B6C8B7` at 68%; dial ring `#C2DEC0` |
+| flip tile / seam                       | `#263B2E` at 93% / `#79947E` at 63% |
+
+Typography: **Inter only** (Fraunces and Caveat go away in the Stoic look). Weights 400/500/600, plus
+**700 (Bold)** for the template small caps: the bundled variable `inter.ttf` already covers 100–900, so no
+new file. Its optical-size axis is pinned to 14 (text cut): Figma does *not* use the Display shapes at big
+sizes (checked on the F62). Sizes (sp / line height / letter spacing):
+- Screen title (Productivity, Profile) Medium 35/44, −1.225 (−3.5%). Studio title Medium 29/32, −1.16.
+  Log in hero Medium 42/46, −1.764. Sheet title Medium 25/31. Break menu title Medium 23/26.
+  Record heading Medium 22/28. Wordmark Medium, tracking ≈ −4.35% (23.46/25.5, −1.02 on Log in).
+- Hero number Medium 34/43, −1.19. Metric value Medium 20/25. Name SemiBold 21/27.
+- Section heading SemiBold 17/22 (Studio: 16/20). Row title SemiBold 13–14/17–18. Body Regular 12–13/15–17.
+- Small label Regular/Medium 11/14; caption 10/13; chart axis 9/11.
+- Small caps label SemiBold 10/13, tracking +1.45 ("FOCUS TIME").
+- Buttons SemiBold 14–15 (primary), chips SemiBold/Medium 12, nav labels 10/13 (SemiBold selected, Medium otherwise).
+
+Shapes and sizes:
+- Primary button: `#31463A` fill (Done in preferences: `#3E5846`), height 48–54, radius 12, text `#F8F8F2`/`#FEFEFA`.
+- Segmented chips (Week/Month/All time): height 43, radius 11, 1 dp border; selected `#E8EEE4` + `#C8D6C8`
+  border + `#3E5846` SemiBold text; others `#FEFEFA` + `#DCE2D7` border + `#59655A` Medium. Gap 7.
+- Studio tabs (Video/Photo post): height 41, radius 10; selected `#31463A` + white text; other `#FEFEFA` + `#D2DDD0`.
+- Hero card: `#E8EEE4`, radius 16–17, padding 14–16. Content card: `#FEFEFA`, 1 dp `#DCE2D7`, radius 12, padding 11–12.
+- Pill badge ("6 / 7", "Edit profile", "18s clip"): radius 18–20, padding 11×7 (clip 9×5), SemiBold 11 (10) `#3E5846`/`#31463A`.
+- Inputs: height 53, radius 11, `#F6F8F3` fill, 1 dp `#D7DFD5`, padding 15, Regular 14 placeholder `#526057`.
+- Tabs (Log in / Sign up): 47 tall, 2 dp underline (selected `#42614C`, other `#D7DFD5`).
+- Toggle: 43×26 track, radius 13, 9-radius `#FEFEFA` thumb; on `#3E5846`, off `#D1DAD0`; touch area 57×46 (→ 48).
+- Bottom sheet: `#F8F8F2`, top radius 26, grabber 40×4 `#9CA99B` radius 3; preference rows 62 tall, 24 side padding.
+- Floating menu (breaks): `#F8F8F2`, radius 20, 342 wide; option tiles 98×55 radius 10 (selected `#31463A`, others `#E8EEE4`).
+- Close button: 40 circle `#E8EEE4` (menu: 36), 18 (16) icon.
+- Bottom nav: not floating any more. Full width, 19 side padding, 10 top/bottom, background `#F8F8F2`; 5 equal items
+  with 3 gap, icon 18 + 4 gap + label; selected item gets a `#E8EEE4` box with radius 11 and padding 6.
+- Screen padding: 26 sides, 16 top under the status bar; vertical gaps 13 (Productivity) / 21 (Profile).
+- Record controls: shutter ring 72 (2 dp white), record button 58 `#AEC4AC`; in session a 34 square radius 8
+  stop and a 68 pause circle; labels SemiBold 13–14 white. "Swipe up for preferences" Medium 12 + 16 up icon.
+- Logo: the "hourglass S" symbol (two `#3E5846` shapes, `assets/stoic_symbol.svg`, viewBox 60×64, drawn at
+  66.7%×71.1% of a square box) + "Stoic" in Inter Medium; gap ≈ 0.19 × the symbol box.
+Figma vs our decisions: Figma's Record says "1080p": we show "Rear camera · 720p" (decision 5). Figma
+frames have 28-radius corners and a fake status bar: ignore both (device frame, not app UI).
 
 ## Decisions log
 - Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.

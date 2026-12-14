@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: a test screen for the time-lapse engine, started over adb. -->
+<!-- Debug builds only: a test screen for the time-lapse engine and the Stoic design-system
+     showcase, both started over adb. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
             android:name=".debug.TimelapseSpikeActivity"
             android:exported="true"
             android:screenOrientation="portrait" />
+        <activity
+            android:name=".debug.StoicShowcaseActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
     </application>
 </manifest>

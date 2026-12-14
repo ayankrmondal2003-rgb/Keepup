@@ -23,13 +23,15 @@ fun SessionPhoto(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     placeholderLabel: String? = null,
+    /** False: nothing is drawn until the thumbnail is loaded (the caller's background shows). */
+    showPlaceholder: Boolean = true,
 ) {
     val image by produceState(initialValue = path?.let(ThumbnailCache::get), path) {
         if (path != null && value == null) value = withContext(Dispatchers.IO) { ThumbnailCache.load(path) }
     }
     val loaded = image
     if (loaded == null) {
-        PhotoPlaceholder(modifier, placeholderLabel)
+        if (showPlaceholder) PhotoPlaceholder(modifier, placeholderLabel)
     } else {
         Image(loaded, contentDescription, modifier, contentScale = ContentScale.Crop)
     }

@@ -42,7 +42,7 @@ class RoomSessionRepository @Inject constructor(
     override suspend fun updateMedia(sessionId: Long, media: SessionMedia) = with(media) {
         sessionDao.updateMedia(
             sessionId, thumbnailPath, timelapseStatus.name, timelapsePath, timelapseError,
-            timelapseLength.seconds, style.name, frame.name, fullVideoDeletedAtMillis,
+            timelapseSeconds, template.name, postTemplate.name, fullVideoDeletedAtMillis,
         )
     }
 

@@ -1,0 +1,392 @@
+package com.ayan.keepup.feature.record
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
+import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
+import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
+import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicType
+import com.ayan.keepup.data.camera.CameraProblem
+import com.ayan.keepup.domain.model.AmbientSound
+import com.ayan.keepup.domain.recording.RecordingPhase
+import com.ayan.keepup.domain.recording.RecordingState
+import kotlinx.coroutines.delay
+
+/**
+ * The Record tab: Figma's "02 · Record" over the live camera. Start begins a session on
+ * this same screen ("In session"); Stop hands it to the recap ([onFinished]). Back before
+ * recording leaves ([onLeave]); Back during a session stops it (it is kept, never lost).
+ */
+@Composable
+fun RecordScreen(
+    onFinished: (sessionId: Long) -> Unit,
+    onLeave: () -> Unit,
+    viewModel: RecordViewModel = hiltViewModel(),
+) {
+    val permission = rememberCameraPermissionState()
+    val activity = LocalContext.current.findActivity()
+    KeepScreenOnWithLightBars(activity)
+
+    Box(Modifier.fillMaxSize().background(StoicCameraColors.Frame)) {
+        if (permission.isGranted) {
+            CameraSession(viewModel, activity, onFinished, onLeave)
+        } else {
+            BackHandler(onBack = onLeave)
+            Notice(
+                text = "Stoic films your desk while you focus, so it needs the camera. " +
+                    "The video stays on your phone.",
+                primary = if (permission.isPermanentlyDenied) "Open settings" else "Allow camera",
+                onPrimary = if (permission.isPermanentlyDenied) permission::openAppSettings else permission::request,
+                onBack = onLeave,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CameraSession(
+    viewModel: RecordViewModel,
+    activity: Activity?,
+    onFinished: (Long) -> Unit,
+    onLeave: () -> Unit,
+) {
+    val engine by viewModel.engine.collectAsStateWithLifecycle()
+    val settings by viewModel.userSettings.collectAsStateWithLifecycle()
+    val lenses by viewModel.lenses.collectAsStateWithLifecycle()
+    val startProblem by viewModel.startProblem.collectAsStateWithLifecycle()
+    val soundMuted by viewModel.soundMuted.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val active = engine as? RecordingState.Active
+
+    // ---- camera ----
+    val context = LocalContext.current
+    val previewView = remember {
+        PreviewView(context).apply {
+            // PERFORMANCE draws into a SurfaceView: the cheapest way to show the camera
+            // for a long session. Nothing here rotates or clips it, so it's safe.
+            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+    var retries by remember { mutableIntStateOf(0) }
+    // (Re-)bind when the screen opens, the camera is switched, or after "Try again".
+    LaunchedEffect(settings.useFrontCamera, retries) { viewModel.bindCamera(lifecycleOwner, previewView.surfaceProvider) }
+
+    // Leaving the app (home button, another app on top) pauses: the current segment is
+    // closed cleanly and Resume is offered on return. No foreground service yet.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) viewModel.onBackgrounded()
+            if (event == Lifecycle.Event.ON_START) viewModel.onForegrounded()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            // Keep the camera across an Activity re-creation; the screen comes straight back.
+            if (activity?.isChangingConfigurations != true) viewModel.releaseCamera()
+        }
+    }
+
+    // The session ended (Stop, the timer, or low storage): on to the recap.
+    val finished = engine as? RecordingState.Finished
+    if (finished != null) LaunchedEffect(finished.sessionId) { viewModel.openRecap(onFinished) }
+
+    // ---- preferences sheet and break menu ----
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var breakMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val lastBreakMinutes by viewModel.lastBreakMinutes.collectAsStateWithLifecycle()
+    // The menu only makes sense while recording (e.g. not after the camera stopped).
+    if (breakMenuOpen && active?.phase?.let { it == RecordingPhase.RECORDING || it == RecordingPhase.STARTING } != true) breakMenuOpen = false
+
+    // ---- dimming ----
+    // Every touch bumps this counter, which restarts the 5-second countdown.
+    var touches by remember { mutableIntStateOf(0) }
+    var dimmed by remember { mutableStateOf(false) }
+    // Re-read the clock 4× a second during a session; the engine only changes on events.
+    val now by produceState(viewModel.nowElapsedMs(), active != null) {
+        while (active != null) {
+            value = viewModel.nowElapsedMs()
+            delay(250)
+        }
+    }
+    val onBreak = active?.let { breakScreen(it, now) }
+
+    // While recording, and during a break's countdown (it may be long and nobody is
+    // watching). Not when paused otherwise (e.g. after coming back to the app: Resume must
+    // show), not on "Break complete", and not with a sheet or menu open.
+    val canDim = settings.dimScreenWhileRecording && !sheetOpen && !breakMenuOpen && startProblem == null &&
+        active != null && (!active.isPaused || onBreak is BreakScreen.Countdown)
+    LaunchedEffect(touches, canDim) {
+        dimmed = false
+        if (canDim) {
+            delay(DIM_AFTER_MS)
+            dimmed = true
+        }
+    }
+    ScreenBrightness(activity, dimmed)
+    val isDimmed by rememberUpdatedState(dimmed)
+
+    BackHandler {
+        when {
+            sheetOpen -> sheetOpen = false
+            breakMenuOpen -> breakMenuOpen = false
+            active != null -> viewModel.stop()
+            finished != null -> Unit // already on its way to the recap
+            else -> onLeave()
+        }
+    }
+
+    val ui = RecordUi(
+        phase = when {
+            active == null && finished == null -> RecordPhase.Ready
+            active?.isPaused == true -> RecordPhase.Paused
+            else -> RecordPhase.Recording
+        },
+        cameraLabel = "${if (settings.useFrontCamera) "Front" else "Rear"} camera · 720p",
+        canSwitchCamera = lenses?.canSwitch == true,
+        heading = when {
+            active != null -> recordHeading(active, now)
+            finished != null -> RecordHeading("Saving", false, clock(finished.creditedSeconds * 1000, roundUp = false), "Saving your session…")
+            else -> null
+        },
+        sound = settings.ambientSound.takeIf { it != AmbientSound.Silence }?.let { SoundPillUi(it, soundMuted) },
+        dimmed = dimmed,
+        breakScreen = onBreak,
+        breakMenuMinutes = lastBreakMinutes.takeIf { breakMenuOpen },
+    )
+    val actions = RecordActions(
+        onSwitchCamera = viewModel::switchCamera,
+        onStart = viewModel::start,
+        onPause = { breakMenuOpen = true },
+        onPickBreak = { minutes ->
+            breakMenuOpen = false
+            viewModel.takeBreak(minutes)
+        },
+        onCloseBreakMenu = { breakMenuOpen = false },
+        onResume = viewModel::resume,
+        onStop = viewModel::stop,
+        onToggleSound = viewModel::toggleSound,
+        onOpenPreferences = { sheetOpen = true },
+    )
+
+    val swipeDistance = with(LocalDensity.current) { SWIPE_UP_DP.dp.toPx() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Watch every touch before the buttons see it. If the screen was dimmed,
+            // swallow the whole gesture: it only wakes the screen.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val wasDimmed = isDimmed
+                    touches++
+                    if (wasDimmed) {
+                        down.consume()
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
+            }
+            // "Swipe up for preferences": a drag up anywhere on the camera opens the sheet.
+            .pointerInput(swipeDistance) {
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onVerticalDrag = { _, dy -> dragged += dy },
+                    onDragEnd = { if (dragged < -swipeDistance) sheetOpen = true },
+                )
+            },
+    ) {
+        RecordLayout(ui, actions) {
+            AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        }
+
+        startProblem?.let { problem ->
+            Box(Modifier.fillMaxSize().background(StoicCameraColors.Frame)) {
+                Notice(
+                    text = startProblemText(problem),
+                    primary = if (problem is StartProblem.SessionEnded) null else "Try again",
+                    onPrimary = {
+                        viewModel.dismissStartProblem()
+                        if (problem is StartProblem.LowStorage) viewModel.start() else retries++
+                    },
+                    onBack = onLeave,
+                )
+            }
+        }
+
+        // The preferences sheet over a scrim; tapping the scrim closes it.
+        AnimatedVisibility(sheetOpen, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(StoicColors.ScrimSheet)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sheetOpen = false },
+            )
+        }
+        AnimatedVisibility(
+            sheetOpen,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            RecordPreferencesSheet(
+                RecordPreferencesUi(
+                    dimScreen = settings.dimScreenWhileRecording,
+                    timer = settings.timer,
+                    sound = settings.ambientSound,
+                    timerEditable = active == null,
+                ),
+                RecordPreferencesActions(
+                    onDimScreen = viewModel::setDimScreen,
+                    onTimerMode = viewModel::selectTimer,
+                    onTimerField = viewModel::cycleTimerValue,
+                    onSound = viewModel::selectSound,
+                    onDone = { sheetOpen = false },
+                ),
+            )
+        }
+    }
+}
+
+/** A message on the dark camera frame with up to two buttons (permission, problems). */
+@Composable
+private fun Notice(text: String, primary: String?, onPrimary: () -> Unit, onBack: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text, style = StoicType.Body, color = StoicCameraColors.Text, textAlign = TextAlign.Center)
+        Box(Modifier.padding(top = 8.dp))
+        if (primary != null) StoicButton(primary, onPrimary, Modifier.fillMaxWidth(), color = StoicButtonColor.Green)
+        StoicButton("Back", onBack, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
+    }
+}
+
+private fun startProblemText(problem: StartProblem): String = when (problem) {
+    is StartProblem.Camera -> when (problem.problem) {
+        CameraProblem.IN_USE -> "Another app is using the camera. Close it, then try again."
+        CameraProblem.DISABLED -> "The camera is turned off on this phone right now."
+        CameraProblem.UNAVAILABLE -> "The camera couldn't be opened."
+    }
+    is StartProblem.LowStorage ->
+        "Only ${problem.freeMb} MB free. Free up some space so the recording has room, then try again."
+    StartProblem.SessionEnded -> "This session ended when the app closed. Its time is saved."
+}
+
+// ---- window helpers ----
+
+/**
+ * While this screen is open: screen kept awake (if it turned off, Android would close
+ * the camera) and light status/navigation bar icons on the dark camera. Both are put
+ * back when the screen closes. (Portrait is locked for the whole app in the manifest.)
+ */
+@Composable
+private fun KeepScreenOnWithLightBars(activity: Activity?) {
+    DisposableEffect(activity) {
+        if (activity == null) return@DisposableEffect onDispose { }
+        val window = activity.window
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        val lightStatus = bars.isAppearanceLightStatusBars
+        val lightNavigation = bars.isAppearanceLightNavigationBars
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+        onDispose {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            bars.isAppearanceLightStatusBars = lightStatus
+            bars.isAppearanceLightNavigationBars = lightNavigation
+        }
+    }
+}
+
+/**
+ * Sets this window's brightness to ~1 % while [dimmed] (only our app's window: the
+ * phone's own brightness setting is untouched) and restores it otherwise and on leaving.
+ */
+@Composable
+private fun ScreenBrightness(activity: Activity?, dimmed: Boolean) {
+    val original = remember(activity) { activity?.window?.attributes?.screenBrightness }
+    SideEffect {
+        val window = activity?.window ?: return@SideEffect
+        val target = if (dimmed) DIM_BRIGHTNESS else (original ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+        if (window.attributes.screenBrightness != target) {
+            window.attributes = window.attributes.apply { screenBrightness = target }
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            activity?.window?.let { window ->
+                window.attributes = window.attributes.apply {
+                    screenBrightness = original ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+            }
+        }
+    }
+}
+
+/** The Activity behind a Compose context (needed for window flags and brightness). */
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private const val DIM_AFTER_MS = 5_000L
+private const val DIM_BRIGHTNESS = 0.01f
+
+/** How far a drag up must go to open the preferences. */
+private const val SWIPE_UP_DP = 48

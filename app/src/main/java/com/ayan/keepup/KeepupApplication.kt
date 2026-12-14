@@ -6,7 +6,7 @@ import com.ayan.keepup.core.util.IoDispatcher
 import com.ayan.keepup.domain.recording.SessionManager
 import com.ayan.keepup.domain.usecase.CleanUpRecordings
 import com.ayan.keepup.domain.usecase.MakeThumbnails
-import com.ayan.keepup.domain.usecase.ShareStoryVideo
+import com.ayan.keepup.domain.usecase.ShareStory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -22,7 +22,7 @@ class KeepupApplication : Application() {
 
     @Inject lateinit var sessionManager: SessionManager
     @Inject lateinit var makeThumbnails: MakeThumbnails
-    @Inject lateinit var shareStory: ShareStoryVideo
+    @Inject lateinit var shareStory: ShareStory
     @Inject lateinit var cleanUpRecordings: CleanUpRecordings
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     @Inject @IoDispatcher lateinit var io: CoroutineDispatcher

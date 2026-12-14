@@ -60,10 +60,12 @@ data class TimerStatus(
     val plan: TimerPlan,
     /** Pomodoro: the round being worked on (1-based); during a break, the round just finished. */
     val round: Int = 1,
-    /** Pomodoro: the timed break running now, if any. */
+    /** The timed break running now, if any (a Pomodoro break, or one picked from the break menu). */
     val breakKind: BreakKind? = null,
     /** When that break ends (elapsedRealtime). */
     val breakEndsAtMs: Long? = null,
+    /** A picked break's time is up: the screen says "Break complete" and waits for Resume. */
+    val breakComplete: Boolean = false,
     /** Pomodoro: every round and the long break are done; the user chose to keep going. */
     val allRoundsDone: Boolean = false,
 ) {
@@ -81,14 +83,23 @@ data class TimerStatus(
     fun breakLeftMs(nowElapsedMs: Long): Long? = breakEndsAtMs?.let { (it - nowElapsedMs).coerceAtLeast(0) }
 }
 
-enum class BreakKind { SHORT, LONG }
+enum class BreakKind {
+    /** Pomodoro: between rounds. Ends by itself and recording carries on. */
+    SHORT,
+
+    /** Pomodoro: after the last round. When it ends, the session is complete. */
+    LONG,
+
+    /** Picked from the break menu (5/10/15 min). When it's up, waits for Resume. */
+    PICKED,
+}
 
 /** Moments the user should feel (a soft vibration), sent by the engine. */
 enum class TimerCue {
     /** A Pomodoro round is done: the break starts. */
     BREAK_STARTED,
 
-    /** The break is over: recording carries on. */
+    /** The break is over: recording carries on (Pomodoro), or the user can resume (picked break). */
     BREAK_ENDED,
 
     /** Countdown reached its time, or the Pomodoro's long break is over: the session ends. */
@@ -112,7 +123,7 @@ enum class PauseReason {
     /** The pause button. */
     USER,
 
-    /** The cup button: "on a break". */
+    /** A break: picked from the break menu, or a Pomodoro break. */
     BREAK,
 
     /** The app left the screen (home button, another app, screen off). */

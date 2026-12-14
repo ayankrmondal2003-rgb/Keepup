@@ -6,14 +6,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
-import com.ayan.keepup.feature.circle.CircleScreen
-import com.ayan.keepup.feature.home.HomeScreen
 import com.ayan.keepup.feature.journal.JournalScreen
-import com.ayan.keepup.feature.recap.RecapScreen
-import com.ayan.keepup.feature.recording.RecordingScreen
+import com.ayan.keepup.feature.profile.ProfileScreen
+import com.ayan.keepup.feature.ranks.RanksScreen
+import com.ayan.keepup.feature.record.RecordScreen
 import com.ayan.keepup.feature.settings.SettingsScreen
-import com.ayan.keepup.feature.setup.SetupScreen
+import com.ayan.keepup.feature.studio.StudioScreen
+import com.ayan.keepup.feature.studio.TimelapseStudioScreen
 import kotlinx.serialization.Serializable
 
 /*
@@ -21,80 +20,81 @@ import kotlinx.serialization.Serializable
  * back stack and restores them after the process is recreated, and a route's fields
  * are the screen's arguments (type-checked, no string URLs).
  */
-@Serializable object HomeRoute
-@Serializable object JournalRoute
-@Serializable object CircleRoute
-@Serializable object SetupRoute
-@Serializable data class RecordingRoute(val subject: String, val intention: String? = null)
-@Serializable data class RecapRoute(val sessionId: Long)
+@Serializable object ProgressRoute
+@Serializable object RanksRoute
+@Serializable object StudioRoute
+@Serializable object ProfileRoute
+@Serializable object RecordRoute
+/** The Time-lapse studio of one session (after Stop, or from the Studio tab). */
+@Serializable data class TimelapseStudioRoute(val sessionId: Long)
 @Serializable object SettingsRoute
 
+/**
+ * Progress is the first tab and the bottom of the back stack (Home is gone in the Stoic
+ * design). Until R7 the Progress tab shows the Journal. Record is a full-screen camera
+ * opened on top of the tab it was tapped from.
+ */
 @Composable
 fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(navController = navController, startDestination = HomeRoute) {
-        composable<HomeRoute> {
-            TabScaffold(KeepupTab.Home, navController::navigateToTab) { padding ->
-                HomeScreen(
-                    onStartSession = { navController.navigate(SetupRoute) },
-                    onOpenJournal = { navController.navigateToTab(KeepupTab.Journal) },
-                    onOpenCircle = { navController.navigateToTab(KeepupTab.Circle) },
-                    onOpenSession = { id -> navController.navigate(RecapRoute(id)) },
-                    contentPadding = padding,
-                )
-            }
-        }
-        composable<JournalRoute> {
-            TabScaffold(KeepupTab.Journal, navController::navigateToTab) { padding ->
+    val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab) }
+    NavHost(navController = navController, startDestination = ProgressRoute) {
+        composable<ProgressRoute> {
+            TabScaffold(StoicTab.Progress, onSelectTab) { padding ->
                 JournalScreen(
                     contentPadding = padding,
-                    onStartSession = { navController.navigate(SetupRoute) },
+                    onStartSession = { navController.navigate(RecordRoute) { launchSingleTop = true } },
                     onOpenSettings = { navController.navigate(SettingsRoute) },
                 )
             }
         }
-        composable<CircleRoute> {
-            TabScaffold(KeepupTab.Circle, navController::navigateToTab) { padding ->
-                CircleScreen(contentPadding = padding)
+        composable<RanksRoute> {
+            TabScaffold(StoicTab.Ranks, onSelectTab) { RanksScreen() }
+        }
+        composable<StudioRoute> {
+            TabScaffold(StoicTab.Studio, onSelectTab) {
+                StudioScreen(onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) })
             }
         }
-        composable<SetupRoute> {
-            SetupScreen(
-                onBack = { navController.popBackStackSafely() },
-                onBegin = { request -> navController.navigate(RecordingRoute(request.subject, request.intention)) },
-            )
+        composable<ProfileRoute> {
+            TabScaffold(StoicTab.Profile, onSelectTab) {
+                ProfileScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+            }
         }
-        composable<RecordingRoute> { entry ->
-            val route = entry.toRoute<RecordingRoute>()
-            RecordingScreen(
-                subject = route.subject,
-                intention = route.intention,
-                // The recap replaces Set the mood and Recording, so Back from it goes Home.
+        composable<RecordRoute> {
+            RecordScreen(
+                // The studio replaces the Record screen, so Back from it returns to the tab
+                // the session was started from.
                 onFinished = { sessionId ->
-                    navController.navigate(RecapRoute(sessionId)) { popUpTo(HomeRoute) }
+                    navController.navigate(TimelapseStudioRoute(sessionId)) { popUpTo<RecordRoute> { inclusive = true } }
                 },
-                onLeave = { navController.popBackStack(HomeRoute, inclusive = false) },
+                onLeave = { navController.popBackStack<RecordRoute>(inclusive = true) },
             )
         }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { navController.popBackStackSafely() })
         }
-        composable<RecapRoute> {
-            // RecapViewModel reads sessionId from the route itself.
-            RecapScreen(onLeave = { navController.popBackStack(HomeRoute, inclusive = false) })
+        composable<TimelapseStudioRoute> {
+            // TimelapseStudioViewModel reads sessionId from the route itself.
+            TimelapseStudioScreen(onLeave = { navController.popBackStackSafely() })
         }
     }
 }
 
 /**
- * Switches tabs the usual Android way: Home stays at the bottom of the back stack (so
- * Back from Journal returns Home), re-tapping a tab doesn't stack copies, and each
- * tab keeps its scroll position.
+ * Opens a tab the usual Android way: Progress stays at the bottom of the back stack (so
+ * Back from another tab returns to Progress), re-tapping a tab doesn't stack copies, and
+ * each tab keeps its scroll position. Record instead opens the camera on top.
  */
-private fun NavHostController.navigateToTab(tab: KeepupTab) {
+private fun NavHostController.openTab(tab: StoicTab) {
     val route: Any = when (tab) {
-        KeepupTab.Home -> HomeRoute
-        KeepupTab.Journal -> JournalRoute
-        KeepupTab.Circle -> CircleRoute
+        StoicTab.Progress -> ProgressRoute
+        StoicTab.Ranks -> RanksRoute
+        StoicTab.Studio -> StudioRoute
+        StoicTab.Profile -> ProfileRoute
+        StoicTab.Record -> {
+            navigate(RecordRoute) { launchSingleTop = true }
+            return
+        }
     }
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }

@@ -20,10 +20,4 @@ class KeepFullRecordingsTest {
         assertEquals(now - 7 * day, KeepFullRecordings.SEVEN_DAYS.cutoffMillis(now))
         assertNull(KeepFullRecordings.FOREVER.cutoffMillis(now))
     }
-
-    @Test
-    fun `time-lapse length falls back to the default for unknown values`() {
-        assertEquals(TimelapseLength.S45, TimelapseLength.fromSeconds(45))
-        assertEquals(TimelapseLength.S30, TimelapseLength.fromSeconds(31))
-    }
 }

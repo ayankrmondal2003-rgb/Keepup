@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -471,5 +472,52 @@ class SessionManagerTest {
 
         assertEquals(RecordingPhase.RECORDING, active.phase)
         assertTrue(active.timer.allRoundsDone)
+    }
+
+    @Test
+    fun `a picked break pauses, says when it's over, and waits for Resume`() = runHarness {
+        val cues = collectCues()
+        manager.start("chem", null)
+        settle()
+        test.advanceTimeBy(minute)
+        manager.takeBreak(5 * minute)
+        recorder.finish(minute)
+        settle()
+
+        assertEquals(RecordingPhase.PAUSED, active.phase)
+        assertEquals(PauseReason.BREAK, active.pauseReason)
+        assertEquals(BreakKind.PICKED, active.timer.breakKind)
+        assertEquals(5 * minute, active.timer.breakLeftMs(clock.elapsedRealtimeMs()))
+
+        test.advanceTimeBy(5 * minute + 1_000)
+        assertTrue(active.timer.breakComplete)
+        assertEquals(listOf(TimerCue.BREAK_ENDED), cues)
+        assertEquals(RecordingPhase.PAUSED, active.phase) // no automatic resume
+        test.advanceTimeBy(10 * minute)
+        assertEquals(1, recorder.startedPaths.size)
+
+        manager.resume()
+        settle()
+        assertEquals(RecordingPhase.RECORDING, active.phase)
+        assertNull(active.timer.breakKind)
+        assertFalse(active.timer.breakComplete)
+        assertEquals(minute, active.creditedMsBeforeCurrentSegment) // the break earned nothing
+    }
+
+    @Test
+    fun `a picked break holds the pomodoro round and resuming early keeps the round`() = runHarness {
+        manager.start("chem", null, pomodoro)
+        settle()
+        test.advanceTimeBy(minute)
+        manager.takeBreak(10 * minute)
+        recorder.finish(minute)
+        settle()
+        test.advanceTimeBy(2 * minute)
+        manager.resume()
+        settle()
+
+        assertEquals(1, active.timer.round)
+        assertNull(active.timer.breakKind)
+        assertEquals(RecordingPhase.RECORDING, active.phase)
     }
 }

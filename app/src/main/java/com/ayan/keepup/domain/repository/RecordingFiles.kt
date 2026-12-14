@@ -16,10 +16,10 @@ interface RecordingFiles {
     /** Absolute path for the session's time-lapse MP4. */
     fun timelapsePath(sessionId: Long): String
 
-    /** A temporary path for the session's story video (made for Save/Share, then deleted). */
-    fun storyPath(sessionId: Long): String
+    /** A temporary path for the session's video or post ("mp4"/"png"; made for Save, then deleted). */
+    fun storyPath(sessionId: Long, extension: String): String
 
-    /** A path for a story video handed to another app, named [fileName] (kept a while: see ShareStoryVideo). */
+    /** A path for a video or post handed to another app, named [fileName] (kept a while: see ShareStory). */
     fun sharedStoryPath(fileName: String): String
 
     /**

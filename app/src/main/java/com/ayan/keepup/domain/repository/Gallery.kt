@@ -6,9 +6,12 @@ interface Gallery {
     fun needsPermission(): Boolean
 
     /**
-     * Copies the video at [path] into Movies/Keepup as [fileName] (the gallery may add
-     * " (1)" if the name is taken). Returns where it went, e.g. "Movies/Keepup". Throws if it fails;
+     * Copies the video at [path] into Movies/Stoic as [fileName] (the gallery may add
+     * " (1)" if the name is taken). Returns where it went, e.g. "Movies/Stoic". Throws if it fails;
      * nothing half-written is left in the gallery then.
      */
     suspend fun saveVideo(path: String, fileName: String): String
+
+    /** The same for a PNG photo post, into Pictures/Stoic. */
+    suspend fun saveImage(path: String, fileName: String): String
 }

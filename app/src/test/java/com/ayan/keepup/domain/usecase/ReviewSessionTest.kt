@@ -6,6 +6,8 @@ import com.ayan.keepup.domain.model.SessionEventType
 import com.ayan.keepup.domain.model.SessionStatus
 import com.ayan.keepup.testing.FakeRecordingFiles
 import com.ayan.keepup.testing.FakeSessionRepository
+import com.ayan.keepup.testing.FakeSettingsRepository
+import kotlinx.coroutines.flow.first
 import com.ayan.keepup.testing.FakeTimeSource
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -17,7 +19,8 @@ import org.junit.Test
 class ReviewSessionTest {
     private val repo = FakeSessionRepository()
     private val files = FakeRecordingFiles()
-    private val review = ReviewSession(repo, files, FakeTimeSource(wallClockMs = 5_000))
+    private val settings = FakeSettingsRepository()
+    private val review = ReviewSession(repo, files, FakeTimeSource(wallClockMs = 5_000), settings)
 
     private suspend fun session(status: SessionStatus) =
         repo.createSession(ProductivitySession(subject = "chem", startTimeMillis = 0, status = status, creditedSeconds = 600))
@@ -53,5 +56,16 @@ class ReviewSessionTest {
         assertFalse(review.discard(id))
         assertEquals(SessionStatus.ACTIVE, repo.getSession(id)!!.status)
         assertTrue(files.deletedSessions.isEmpty())
+    }
+
+    @Test
+    fun `a category is stored as the subject and remembered for the next session`() = runTest {
+        val id = session(SessionStatus.PENDING_REVIEW)
+        review.setCategory(id, "  Deep work ")
+        assertEquals("Deep work", repo.getSession(id)!!.subject)
+        assertEquals("Deep work", settings.settings.first().lastSubject)
+
+        review.setCategory(id, "   ") // blank: ignored
+        assertEquals("Deep work", repo.getSession(id)!!.subject)
     }
 }

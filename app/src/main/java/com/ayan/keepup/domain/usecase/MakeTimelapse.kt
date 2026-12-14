@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Makes sessions' time-lapses, only while Keepup is on screen (the owner's choice: no
+ * Makes sessions' time-lapses, only while Stoic is on screen (the owner's choice: no
  * background service). The state lives in the database (`SessionMedia.timelapseStatus`):
  *
  * - MAKING: wanted and not finished. If the app is left (or killed) halfway, the half-made
@@ -62,25 +62,34 @@ class MakeTimelapse @Inject constructor(
         synchronized(jobs) { jobs.keys.toList() }.forEach(::cancel)
     }
 
-    /** A recap opened: start the session's first time-lapse if it never had one. */
+    /**
+     * The Time-lapse studio opened: start the session's time-lapse if it never had one. Its
+     * length is automatic: it grows with the session's focus time ([TimelapseLength.forFocus]).
+     */
     suspend fun ensure(sessionId: Long) {
         val session = sessions.getSession(sessionId) ?: return
         when (session.media.timelapseStatus) {
-            TimelapseStatus.NONE -> if (session.media.hasFullVideo) request(sessionId, session.media.timelapseLength)
+            TimelapseStatus.NONE -> if (session.media.hasFullVideo) request(sessionId, TimelapseLength.forFocus(session.creditedSeconds))
             TimelapseStatus.MAKING -> launchIfVisible(sessionId)
             TimelapseStatus.DONE, TimelapseStatus.FAILED -> Unit
         }
     }
 
-    /** A length chip or Retry was tapped. Re-makes the time-lapse unless that one is already done. */
-    suspend fun request(sessionId: Long, length: TimelapseLength) {
+    /** "Try again" after a failure: makes the time-lapse again at its length. */
+    suspend fun retry(sessionId: Long) {
+        val session = sessions.getSession(sessionId) ?: return
+        request(sessionId, session.media.timelapseSeconds)
+    }
+
+    /** Makes a time-lapse of [seconds], unless that one is already done or being made. */
+    suspend fun request(sessionId: Long, seconds: Int) {
         val session = sessions.getSession(sessionId) ?: return
         val media = session.media
-        if (media.timelapseLength == length && media.timelapseStatus == TimelapseStatus.DONE) return
-        if (media.timelapseLength == length && media.timelapseStatus == TimelapseStatus.MAKING && isRunning(sessionId)) return
+        if (media.timelapseSeconds == seconds && media.timelapseStatus == TimelapseStatus.DONE) return
+        if (media.timelapseSeconds == seconds && media.timelapseStatus == TimelapseStatus.MAKING && isRunning(sessionId)) return
         if (!media.hasFullVideo) return // the full video was cleaned up: nothing to make it from
         cancel(sessionId)
-        sessions.updateMedia(sessionId, media.copy(timelapseStatus = TimelapseStatus.MAKING, timelapseLength = length, timelapseError = null))
+        sessions.updateMedia(sessionId, media.copy(timelapseStatus = TimelapseStatus.MAKING, timelapseSeconds = seconds, timelapseError = null))
         launchIfVisible(sessionId)
     }
 
@@ -117,7 +126,7 @@ class MakeTimelapse @Inject constructor(
     private suspend fun make(sessionId: Long) {
         val session = sessions.getSession(sessionId) ?: return
         if (session.media.timelapseStatus != TimelapseStatus.MAKING) return
-        val length = session.media.timelapseLength
+        val length = session.media.timelapseSeconds
         val paths = sessions.getSegments(sessionId)
             .filter { it.finalized && it.validDurationMs > 0 }
             .sortedWith(compareBy({ it.startElapsedMs }, { it.id }))
@@ -128,7 +137,7 @@ class MakeTimelapse @Inject constructor(
         _progress.update { it + (sessionId to 0f) }
         val out = files.timelapsePath(sessionId)
         try {
-            engine.render(paths, length.seconds, out) { p -> _progress.update { it + (sessionId to p) } }
+            engine.render(paths, length, out) { p -> _progress.update { it + (sessionId to p) } }
         } catch (e: CancellationException) {
             throw e // left the app or picked another length: stays MAKING
         } catch (e: Exception) {
@@ -142,9 +151,9 @@ class MakeTimelapse @Inject constructor(
             files.deleteSessionFiles(sessionId)
             return
         }
-        if (fresh.media.timelapseStatus != TimelapseStatus.MAKING || fresh.media.timelapseLength != length) return
+        if (fresh.media.timelapseStatus != TimelapseStatus.MAKING || fresh.media.timelapseSeconds != length) return
         sessions.updateMedia(sessionId, fresh.media.copy(timelapseStatus = TimelapseStatus.DONE, timelapsePath = out, timelapseError = null))
-        logger.info(TAG, "time-lapse for session $sessionId done (${length.seconds}s)")
+        logger.info(TAG, "time-lapse for session $sessionId done (${length}s)")
     }
 
     private suspend fun fail(sessionId: Long, error: String) {
@@ -158,7 +167,7 @@ class MakeTimelapse @Inject constructor(
         /** Room for the temporary keyframe file (up to ~110 MB for an hour) plus the result. */
         const val MIN_FREE_BYTES = 300L * 1024 * 1024
 
-        /** Stored in `timelapseError` so the Recap can say something more helpful. */
+        /** Stored in `timelapseError` so the studio can say something more helpful. */
         const val LOW_STORAGE = "low storage"
         const val NO_VIDEO = "no video"
     }

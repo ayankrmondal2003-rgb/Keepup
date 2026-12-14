@@ -160,7 +160,7 @@ class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.a
     override fun segmentPath(sessionId: Long, index: Int) = "/rec/session_$sessionId/segment_$index.mp4"
     override fun thumbnailPath(sessionId: Long) = "/thumbs/session_$sessionId.jpg"
     override fun timelapsePath(sessionId: Long) = "/timelapses/session_$sessionId.mp4"
-    override fun storyPath(sessionId: Long) = "/cache/stories/session_$sessionId.mp4"
+    override fun storyPath(sessionId: Long, extension: String) = "/cache/stories/session_$sessionId.$extension"
     override fun sharedStoryPath(fileName: String) = "/cache/shared/$fileName"
     val sharedCleanups = mutableListOf<Long>()
     override fun deleteTemporaryStoriesOlderThan(cutoffMillis: Long) {

@@ -33,7 +33,11 @@ interface SessionDao {
         interruptionReason: String?, creditedSeconds: Long, intention: String?, note: String?,
     )
 
-    /** Updates only the media columns (thumbnail, time-lapse, recap look, full-video deletion). */
+    /**
+     * Updates only the media columns (thumbnail, time-lapse, template, full-video deletion).
+     * `recapStyle` now holds the video template's name, `recapFrame` (once the polaroid
+     * colour) the photo post template's.
+     */
     @Query(
         """
         UPDATE sessions SET thumbnailPath = :thumbnailPath, timelapseStatus = :timelapseStatus,

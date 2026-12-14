@@ -3,11 +3,10 @@ package com.ayan.keepup.data.db
 import android.util.Log
 import com.ayan.keepup.domain.model.InterruptionReason
 import com.ayan.keepup.domain.model.ProductivitySession
-import com.ayan.keepup.domain.model.RecapFrame
-import com.ayan.keepup.domain.model.RecapStyle
 import com.ayan.keepup.domain.model.SessionMedia
-import com.ayan.keepup.domain.model.TimelapseLength
 import com.ayan.keepup.domain.model.TimelapseStatus
+import com.ayan.keepup.domain.model.VideoTemplate
+import com.ayan.keepup.domain.model.PostTemplate
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEvent
 import com.ayan.keepup.domain.model.SessionEventType
@@ -34,9 +33,11 @@ fun SessionEntity.toDomain() = ProductivitySession(
         timelapseStatus = enumOrNull<TimelapseStatus>(timelapseStatus) ?: TimelapseStatus.NONE,
         timelapsePath = timelapsePath,
         timelapseError = timelapseError,
-        timelapseLength = TimelapseLength.fromSeconds(timelapseLengthSeconds),
-        style = enumOrNull<RecapStyle>(recapStyle) ?: RecapStyle.DEFAULT,
-        frame = enumOrNull<RecapFrame>(recapFrame) ?: RecapFrame.DEFAULT,
+        timelapseSeconds = timelapseLengthSeconds,
+        // The column held the old Recap's style names; those (and unknown ones) fall back to the default template.
+        template = enumOrNull<VideoTemplate>(recapStyle) ?: VideoTemplate.DEFAULT,
+        // The old polaroid colour column now holds the photo post template ("White" etc. → default).
+        postTemplate = enumOrNull<PostTemplate>(recapFrame) ?: PostTemplate.DEFAULT,
         fullVideoDeletedAtMillis = fullVideoDeletedAtMillis,
     ),
 )
@@ -55,9 +56,9 @@ fun ProductivitySession.toEntity() = SessionEntity(
     timelapseStatus = media.timelapseStatus.name,
     timelapsePath = media.timelapsePath,
     timelapseError = media.timelapseError,
-    timelapseLengthSeconds = media.timelapseLength.seconds,
-    recapStyle = media.style.name,
-    recapFrame = media.frame.name,
+    timelapseLengthSeconds = media.timelapseSeconds,
+    recapStyle = media.template.name,
+    recapFrame = media.postTemplate.name,
     fullVideoDeletedAtMillis = media.fullVideoDeletedAtMillis,
 )
 

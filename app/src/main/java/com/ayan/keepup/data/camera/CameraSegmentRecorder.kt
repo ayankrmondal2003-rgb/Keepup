@@ -8,6 +8,7 @@ import android.util.Range
 import android.view.Surface
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.video.FallbackStrategy
@@ -41,8 +42,9 @@ import javax.inject.Singleton
  * one MP4 file per segment. 720p, **no audio** (we never call `withAudioEnabled()`,
  * so no microphone permission is involved).
  *
- * The recording screen calls [bind] with its lifecycle: CameraX then opens the camera
- * while the screen is visible and closes it when the app goes to the background.
+ * The Record screen calls [bind] with its lifecycle and its PreviewView: CameraX then
+ * opens the camera while the screen is visible (showing the live picture and ready to
+ * record) and closes it when the app goes to the background.
  * A recording running at that moment ends with ERROR_SOURCE_INACTIVE, which the
  * [com.ayan.keepup.domain.recording.SessionManager] treats as a pause.
  */
@@ -54,19 +56,37 @@ class CameraSegmentRecorder @Inject constructor(
 
     private var provider: ProcessCameraProvider? = null
     private var videoCapture: VideoCapture<Recorder>? = null
+    private var preview: Preview? = null
     private var observedState: LiveData<CameraState>? = null
     private var activeRecording: Recording? = null
+
+    /**
+     * Which way up this session records (Surface.ROTATION_*), read from the phone's tilt
+     * when Start is tapped ([lockRotationForNewSession]). Kept so a re-bind during the
+     * session (the Activity re-created) records the same way, and every segment matches.
+     */
+    private var sessionRotation: Int = Surface.ROTATION_0
 
     private val _cameraProblem = MutableStateFlow<CameraProblem?>(null)
 
     /** Problems reported by the camera itself (in use by another app…); null when it is fine. */
     val cameraProblem: StateFlow<CameraProblem?> = _cameraProblem.asStateFlow()
 
+    /** Which cameras this phone has (for the camera switch). */
+    suspend fun lenses(): CameraLenses {
+        val p = provider ?: ProcessCameraProvider.awaitInstance(context).also { provider = it }
+        return CameraLenses(
+            hasFront = p.hasCameraSafely(CameraSelector.DEFAULT_FRONT_CAMERA),
+            hasBack = p.hasCameraSafely(CameraSelector.DEFAULT_BACK_CAMERA),
+        )
+    }
+
     /**
-     * Sets up the camera for recording, tied to [lifecycleOwner]. Returns a problem if
-     * the camera can't be used at all. Must run on the main thread.
+     * Sets up the camera, tied to [lifecycleOwner]: the live picture goes to
+     * [surfaceProvider] (a PreviewView), and video capture is ready for [startSegment].
+     * Returns a problem if the camera can't be used at all. Must run on the main thread.
      */
-    suspend fun bind(lifecycleOwner: LifecycleOwner, useFrontCamera: Boolean): CameraProblem? {
+    suspend fun bind(lifecycleOwner: LifecycleOwner, useFrontCamera: Boolean, surfaceProvider: Preview.SurfaceProvider): CameraProblem? {
         val p = provider ?: ProcessCameraProvider.awaitInstance(context).also { provider = it }
         val hasFront = p.hasCameraSafely(CameraSelector.DEFAULT_FRONT_CAMERA)
         val hasBack = p.hasCameraSafely(CameraSelector.DEFAULT_BACK_CAMERA)
@@ -77,12 +97,8 @@ class CameraSegmentRecorder @Inject constructor(
         }
         if (!hasFront && !hasBack) return CameraProblem.UNAVAILABLE.also { _cameraProblem.value = it }
 
-        // Which way up to record: the screen is locked to portrait, so read the phone's
-        // tilt ourselves (the first reading takes a moment). It's fixed for the whole
-        // session, so every segment has the same orientation; flat or unknown = upright.
+        // Start reading the phone's tilt now, so a reading is ready when Start is tapped.
         tilt.start()
-        val rotation = withTimeoutOrNull(TILT_WAIT_MS) { tilt.quarterTurns.filterNotNull().first() } ?: Surface.ROTATION_0
-        Log.i(TAG, "Recording rotation: $rotation (Surface.ROTATION_*; ${if (tilt.quarterTurns.value == null) "no tilt reading" else "from tilt"})")
 
         val recorder = Recorder.Builder()
             // 720p, or the closest the camera offers.
@@ -94,16 +110,20 @@ class CameraSegmentRecorder @Inject constructor(
         val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val capture = VideoCapture.Builder(recorder).apply {
             // CameraX writes this into each file as a "rotate by" tag, so players show it upright.
-            setTargetRotation(rotation)
+            setTargetRotation(sessionRotation)
             // 24 fps (or 15) when the camera supports it: fewer, sharper frames.
             // The encoder follows this frame rate too.
             chooseFrameRate(p, selector)?.let { setTargetFrameRate(it) }
         }.build()
 
+        // The live picture. It doesn't affect the recording, which has its own rotation.
+        val preview = Preview.Builder().build().also { it.surfaceProvider = surfaceProvider }
+
         return try {
-            unbind()
+            unbindUseCases()
             observedState?.removeObservers(lifecycleOwner)
-            val camera = p.bindToLifecycle(lifecycleOwner, selector, capture)
+            val camera = p.bindToLifecycle(lifecycleOwner, selector, preview, capture)
+            this.preview = preview
             videoCapture = capture
             _cameraProblem.value = null
             observedState = camera.cameraInfo.cameraState
@@ -132,10 +152,29 @@ class CameraSegmentRecorder @Inject constructor(
         null
     }
 
-    /** Releases the camera (when leaving the recording screen). A running segment finishes. */
+    /**
+     * Reads which way up the phone is standing and records this session that way. The
+     * screen is locked to portrait, so we read the tilt ourselves. Fixed for the whole
+     * session, so every segment has the same orientation; flat or unknown = upright.
+     * Call when Start is tapped, before the first segment.
+     */
+    suspend fun lockRotationForNewSession() {
+        val rotation = withTimeoutOrNull(TILT_WAIT_MS) { tilt.quarterTurns.filterNotNull().first() } ?: Surface.ROTATION_0
+        Log.i(TAG, "Recording rotation: $rotation (Surface.ROTATION_*; ${if (tilt.quarterTurns.value == null) "no tilt reading" else "from tilt"})")
+        sessionRotation = rotation
+        // Applies to the recordings started from now on.
+        videoCapture?.targetRotation = rotation
+    }
+
+    /** Releases the camera (when leaving the Record screen). A running segment finishes. */
     fun unbind() {
         tilt.stop()
-        videoCapture?.let { provider?.unbind(it) }
+        unbindUseCases()
+    }
+
+    private fun unbindUseCases() {
+        listOfNotNull(preview, videoCapture).forEach { provider?.unbind(it) }
+        preview = null
         videoCapture = null
     }
 

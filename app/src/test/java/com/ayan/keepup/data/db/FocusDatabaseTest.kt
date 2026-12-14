@@ -9,12 +9,11 @@ import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEvent
 import com.ayan.keepup.domain.model.SessionEventType
-import com.ayan.keepup.domain.model.RecapFrame
-import com.ayan.keepup.domain.model.RecapStyle
 import com.ayan.keepup.domain.model.SessionMedia
 import com.ayan.keepup.domain.model.SessionStatus
-import com.ayan.keepup.domain.model.TimelapseLength
 import com.ayan.keepup.domain.model.TimelapseStatus
+import com.ayan.keepup.domain.model.PostTemplate
+import com.ayan.keepup.domain.model.VideoTemplate
 import com.ayan.keepup.testing.FakeTimeSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -223,7 +222,7 @@ class FocusDatabaseTest {
 
         val media = SessionMedia(
             thumbnailPath = "/thumbs/1.jpg", timelapseStatus = TimelapseStatus.DONE, timelapsePath = "/tl/1.mp4",
-            timelapseLength = TimelapseLength.S60, style = RecapStyle.Clock, frame = RecapFrame.Lilac,
+            timelapseSeconds = 18, template = VideoTemplate.Flip, postTemplate = PostTemplate.Stamp,
             fullVideoDeletedAtMillis = 9_000,
         )
         sessions.updateMedia(id, media)
@@ -265,5 +264,13 @@ class FocusDatabaseTest {
         assertEquals(listOf(making), sessions.getSessionsMissingThumbnail().map { it.id })
         assertEquals(listOf(making), sessions.getSessionsWithFullVideoEndedBefore(cutoffMillis = 2_000).map { it.id })
         assertEquals(listOf(making, done), sessions.getSessionsWithFullVideoEndedBefore(cutoffMillis = 6_000).map { it.id })
+    }
+
+    @Test
+    fun `old recap styles and frame colours read as the default templates`() = runTest {
+        val id = sessions.createSession(session(start = 100))
+        db.openHelper.writableDatabase.execSQL("UPDATE sessions SET recapStyle = 'Journal', recapFrame = 'Lilac' WHERE id = $id")
+        assertEquals(VideoTemplate.Halo, sessions.getSession(id)!!.media.template)
+        assertEquals(PostTemplate.Ledger, sessions.getSession(id)!!.media.postTemplate)
     }
 }

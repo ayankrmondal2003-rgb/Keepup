@@ -99,6 +99,7 @@ class SessionManager @Inject constructor(
         var round = 1
         var breakKind: BreakKind? = null
         var breakEndsAt: Long? = null
+        var breakComplete = false
         var allRoundsDone = false
 
         /** The app is in the background: a break that ends now waits for the user instead. */
@@ -164,7 +165,8 @@ class SessionManager @Inject constructor(
             logEvent(id, SessionEventType.SESSION_STARTED, "free=${free / MB}MB timer=$timer")
             live = LiveSession(id, subject, intention, timer)
             startStorageWatch(id)
-            if (timer != TimerPlan.Stopwatch) startTimerWatch(id)
+            // Every session can have timed breaks (the break menu), so the timer always runs.
+            startTimerWatch(id)
             startSegmentLocked()
             StartResult.Started(id)
         }
@@ -187,6 +189,20 @@ class SessionManager @Inject constructor(
         logEvent(s.sessionId, type, reason.name + (detail?.let { " ($it)" } ?: ""))
         publish()
         recorder.stopSegment()
+    }
+
+    /**
+     * A break picked from the break menu: recording pauses (nothing recorded, no credit)
+     * for [lengthMs]. When the time is up the user feels a soft vibration and the screen
+     * shows "Break complete"; recording carries on only when they tap Resume.
+     */
+    suspend fun takeBreak(lengthMs: Long) = mutex.withLock {
+        val s = live ?: return@withLock
+        if (s.phase != RecordingPhase.STARTING && s.phase != RecordingPhase.RECORDING) return@withLock
+        s.breakKind = BreakKind.PICKED
+        s.breakEndsAt = time.elapsedRealtimeMs() + lengthMs
+        s.breakComplete = false
+        pauseLocked(s, PauseReason.BREAK, "picked ${lengthMs / 60_000} min")
     }
 
     /** The recording screen is visible again (the user still resumes by tapping). */
@@ -219,6 +235,7 @@ class SessionManager @Inject constructor(
         if (s.breakKind == BreakKind.SHORT) s.round++
         s.breakKind = null
         s.breakEndsAt = null
+        s.breakComplete = false
     }
 
     /** Ends the session. The state becomes [RecordingState.Finished] once the last segment is saved. */
@@ -492,6 +509,17 @@ class SessionManager @Inject constructor(
      */
     private suspend fun checkTimerLocked(s: LiveSession) {
         val now = time.elapsedRealtimeMs()
+        // A picked break: when its time is up (and its segment has closed), say so once
+        // and wait for the user. The Pomodoro rounds don't move meanwhile (no focus time).
+        if (s.breakKind == BreakKind.PICKED) {
+            val end = s.breakEndsAt
+            if (!s.breakComplete && end != null && s.phase == RecordingPhase.PAUSED && now >= end) {
+                s.breakComplete = true
+                _cues.tryEmit(TimerCue.BREAK_ENDED)
+                publish()
+            }
+            return
+        }
         when (val plan = s.timer) {
             TimerPlan.Stopwatch -> Unit
             is TimerPlan.Countdown ->
@@ -552,7 +580,7 @@ class SessionManager @Inject constructor(
             pauseReason = s.pauseReason,
             problem = s.problem,
             segmentCount = s.segmentCount,
-            timer = TimerStatus(s.timer, s.round, s.breakKind, s.breakEndsAt, s.allRoundsDone),
+            timer = TimerStatus(s.timer, s.round, s.breakKind, s.breakEndsAt, s.breakComplete, s.allRoundsDone),
         )
     }
 
