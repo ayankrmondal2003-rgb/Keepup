@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview as ComposePreview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -86,6 +88,9 @@ import com.ayan.keepup.core.designsystem.theme.FocusSpacing
 import com.ayan.keepup.core.designsystem.theme.FocusTheme
 import com.ayan.keepup.core.designsystem.theme.FocusType
 import com.ayan.keepup.data.camera.CameraProblem
+import com.ayan.keepup.domain.model.AmbientSound
+import com.ayan.keepup.domain.model.TimerMode
+import com.ayan.keepup.domain.model.TimerSettings
 import kotlinx.coroutines.launch
 
 /** "Set the mood" (02_SetTheMood.html): frame the desk, pick a subject, begin. */
@@ -107,6 +112,7 @@ fun SetupScreen(
             onSelectSubject = viewModel::selectSubject,
             onAddSubject = viewModel::addSubject,
             onSelectTimer = viewModel::selectTimer,
+            onCycleTimerValue = viewModel::cycleTimerValue,
             onSelectSound = viewModel::selectSound,
             onToggleHush = viewModel::toggleHush,
             onToggleLock = viewModel::toggleLock,
@@ -138,6 +144,7 @@ data class SetupActions(
     val onSelectSubject: (String) -> Unit = {},
     val onAddSubject: (String) -> Unit = {},
     val onSelectTimer: (TimerMode) -> Unit = {},
+    val onCycleTimerValue: (TimerField) -> Unit = {},
     val onSelectSound: (AmbientSound) -> Unit = {},
     val onToggleHush: () -> Unit = {},
     val onToggleLock: () -> Unit = {},
@@ -204,14 +211,10 @@ private fun SetupContent(
                 FieldLabel("timer", Modifier.padding(bottom = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TimerMode.entries.forEach { mode ->
-                        ChipToggle(mode.label, selected = mode == TimerMode.Stopwatch, onClick = { actions.onSelectTimer(mode) })
+                        ChipToggle(mode.label, selected = mode == state.timer.mode, onClick = { actions.onSelectTimer(mode) })
                     }
                 }
-                val detail = when (state.unavailableTimer) {
-                    null -> "open-ended, stop when you feel done"
-                    else -> "${state.unavailableTimer.label.lowercase()} is coming soon, stopwatch for now"
-                }
-                Text(detail, style = FocusType.TimerDetail, color = FocusColors.SageCardInk, modifier = Modifier.padding(top = 8.dp))
+                TimerDetailLine(state.timer, actions.onCycleTimerValue)
             }
 
             Column {
@@ -272,6 +275,36 @@ private fun SetupContent(
 }
 
 /** The polaroid caption doubles as the intention: Caveat 20, centred, editable. */
+/**
+ * The mockup's line under the timer chips. Its numbers are underlined and step to the next
+ * choice when tapped (no mockup for changing them; the owner can adjust this). The row is
+ * 48 dp tall so each number is a comfortable tap target.
+ */
+@Composable
+private fun TimerDetailLine(timer: TimerSettings, onCycle: (TimerField) -> Unit) {
+    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        timerDetailParts(timer).forEach { part ->
+            val field = part.field
+            if (field == null) {
+                Text(part.text, style = FocusType.TimerDetail, color = FocusColors.SageCardInk)
+            } else {
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = "change") { onCycle(field) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        part.text,
+                        style = FocusType.TimerDetail.copy(textDecoration = TextDecoration.Underline),
+                        color = FocusColors.SageDark,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun IntentionField(state: TextFieldState, inputLimit: InputTransformation?, doneTyping: () -> Unit) {
     BasicTextField(

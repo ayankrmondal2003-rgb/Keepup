@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -46,7 +47,13 @@ fun RecordingIndicator(text: String, modifier: Modifier = Modifier) {
  * - with icon: "rain sounds" (6/12 padding, 14 dp icon, 6 dp gap).
  */
 @Composable
-fun StatusChip(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun StatusChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    /** Secondary normally; Muted for something switched off ("sound off"). */
+    contentColor: Color = RecordingColors.Secondary,
+) {
     Row(
         modifier
             .clip(FocusShapes.Pill)
@@ -58,8 +65,8 @@ fun StatusChip(text: String, modifier: Modifier = Modifier, icon: ImageVector? =
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = RecordingColors.Secondary, modifier = Modifier.size(14.dp))
-        Text(text, style = FocusType.StatusPill, color = RecordingColors.Secondary)
+        if (icon != null) Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(14.dp))
+        Text(text, style = FocusType.StatusPill, color = contentColor)
     }
 }
 

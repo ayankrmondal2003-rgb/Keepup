@@ -200,4 +200,10 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
     override suspend fun setKeepFullRecordings(keep: com.ayan.keepup.domain.model.KeepFullRecordings) {
         state.value = state.value.copy(keepFullRecordings = keep)
     }
+    override suspend fun setAmbientSound(sound: com.ayan.keepup.domain.model.AmbientSound) {
+        state.value = state.value.copy(ambientSound = sound)
+    }
+    override suspend fun setTimer(timer: com.ayan.keepup.domain.model.TimerSettings) {
+        state.value = state.value.copy(timer = timer)
+    }
 }

@@ -18,3 +18,6 @@ local.properties
 # Keys
 *.jks
 *.keystore
+
+# Original sound downloads (large; the app ships small converted copies in res/raw)
+/sound effects/

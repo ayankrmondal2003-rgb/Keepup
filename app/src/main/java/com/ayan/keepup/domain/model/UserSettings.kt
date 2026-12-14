@@ -12,6 +12,10 @@ data class UserSettings(
     val lastSubject: String? = null,
     /** How long the original recordings stay after the time-lapse is made. */
     val keepFullRecordings: KeepFullRecordings = KeepFullRecordings.DEFAULT,
+    /** The timer picked on Setup last time (mode and its minutes). */
+    val timer: TimerSettings = TimerSettings(),
+    /** The background sound picked on Setup last time. */
+    val ambientSound: AmbientSound = AmbientSound.Silence,
 ) {
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 6 * 60

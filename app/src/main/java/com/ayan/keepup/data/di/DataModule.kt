@@ -6,8 +6,12 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.ayan.keepup.core.util.AmbientPlayer
+import com.ayan.keepup.core.util.AndroidHaptics
+import com.ayan.keepup.data.sound.ExoAmbientPlayer
 import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.core.util.ApplicationScope
+import com.ayan.keepup.core.util.Haptics
 import com.ayan.keepup.core.util.IoDispatcher
 import com.ayan.keepup.core.util.LogcatLogger
 import com.ayan.keepup.core.util.SystemTimeSource
@@ -127,4 +131,10 @@ abstract class BindingsModule {
 
     @Binds
     abstract fun bindGallery(impl: AndroidGallery): Gallery
+
+    @Binds
+    abstract fun bindHaptics(impl: AndroidHaptics): Haptics
+
+    @Binds
+    abstract fun bindAmbientPlayer(impl: ExoAmbientPlayer): AmbientPlayer
 }

@@ -1,6 +1,7 @@
 package com.ayan.keepup.domain.recording
 
 import com.ayan.keepup.domain.model.InterruptionReason
+import com.ayan.keepup.domain.model.TimerPlan
 
 /** What the recording engine is doing right now. Screens observe this. */
 sealed interface RecordingState {
@@ -24,6 +25,8 @@ sealed interface RecordingState {
         /** Something went wrong and the user should be told (the session is paused). */
         val problem: RecordingProblem?,
         val segmentCount: Int,
+        /** The timer (Stopwatch, Countdown or Pomodoro) and where it is. */
+        val timer: TimerStatus = TimerStatus(TimerPlan.Stopwatch),
     ) : RecordingState {
         /**
          * The live study timer: closed segments plus the one being written. When the
@@ -47,6 +50,49 @@ sealed interface RecordingState {
         /** Set when the app ended the session itself (e.g. low storage). */
         val interruption: InterruptionReason?,
     ) : RecordingState
+}
+
+/**
+ * Where the session's timer is. Focus time is the credited time, so a pause or a break
+ * moves nothing on.
+ */
+data class TimerStatus(
+    val plan: TimerPlan,
+    /** Pomodoro: the round being worked on (1-based); during a break, the round just finished. */
+    val round: Int = 1,
+    /** Pomodoro: the timed break running now, if any. */
+    val breakKind: BreakKind? = null,
+    /** When that break ends (elapsedRealtime). */
+    val breakEndsAtMs: Long? = null,
+    /** Pomodoro: every round and the long break are done; the user chose to keep going. */
+    val allRoundsDone: Boolean = false,
+) {
+    /** Countdown: focus time still to go, given the focus time so far. */
+    fun countdownLeftMs(focusMs: Long): Long? =
+        (plan as? TimerPlan.Countdown)?.let { (it.focusMs - focusMs).coerceAtLeast(0) }
+
+    /** Pomodoro: focus time left in the current round. */
+    fun roundLeftMs(focusMs: Long): Long? {
+        val p = plan as? TimerPlan.Pomodoro ?: return null
+        if (allRoundsDone || breakKind != null) return null
+        return (round * p.focusMs - focusMs).coerceAtLeast(0)
+    }
+
+    fun breakLeftMs(nowElapsedMs: Long): Long? = breakEndsAtMs?.let { (it - nowElapsedMs).coerceAtLeast(0) }
+}
+
+enum class BreakKind { SHORT, LONG }
+
+/** Moments the user should feel (a soft vibration), sent by the engine. */
+enum class TimerCue {
+    /** A Pomodoro round is done: the break starts. */
+    BREAK_STARTED,
+
+    /** The break is over: recording carries on. */
+    BREAK_ENDED,
+
+    /** Countdown reached its time, or the Pomodoro's long break is over: the session ends. */
+    SESSION_COMPLETE,
 }
 
 enum class RecordingPhase {

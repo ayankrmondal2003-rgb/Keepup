@@ -4,9 +4,12 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ayan.keepup.core.util.AmbientPlayer
+import com.ayan.keepup.core.util.Haptics
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.data.camera.CameraProblem
 import com.ayan.keepup.data.camera.CameraSegmentRecorder
+import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.CountedSessionStatuses
 import com.ayan.keepup.domain.recording.PauseReason
 import com.ayan.keepup.domain.usecase.DailyCredit
@@ -21,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,6 +67,8 @@ class RecordingViewModel @Inject constructor(
     private val settings: SettingsRepository,
     sessions: SessionRepository,
     private val time: TimeSource,
+    haptics: Haptics,
+    private val ambientPlayer: AmbientPlayer,
 ) : ViewModel() {
 
     val engine: StateFlow<RecordingState> = manager.state
@@ -93,6 +100,16 @@ class RecordingViewModel @Inject constructor(
     val dimScreen: StateFlow<Boolean> = settings.settings.map { it.dimScreenWhileRecording }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    /** Tapping the sound pill turns the sound off (and on) for this session. */
+    private val soundMuted = MutableStateFlow(false)
+
+    /** The background sound picked on Set the mood; null = Silence (no pill). */
+    val soundPill: StateFlow<SoundPill?> = combine(settings.settings.map { it.ambientSound }, soundMuted) { sound, muted ->
+        if (sound == AmbientSound.Silence) null else SoundPill(sound, muted)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun toggleSound() = soundMuted.update { !it }
+
     private val _setupProblem = MutableStateFlow<SetupProblem?>(null)
     val setupProblem: StateFlow<SetupProblem?> = _setupProblem.asStateFlow()
 
@@ -108,6 +125,18 @@ class RecordingViewModel @Inject constructor(
                 )
             }
         }
+        // A soft vibration when a break starts or ends, or the timer completes the session.
+        viewModelScope.launch { manager.cues.collect { haptics.softNudge() } }
+        // The background sound plays only while the camera records (see ambientSoundNow).
+        viewModelScope.launch {
+            combine(manager.state, settings.settings.map { it.ambientSound }, soundMuted, ::ambientSoundNow)
+                .distinctUntilChanged()
+                .collect { sound -> if (sound == AmbientSound.Silence) ambientPlayer.pause() else ambientPlayer.play(sound) }
+        }
+    }
+
+    override fun onCleared() {
+        ambientPlayer.release()
     }
 
     fun nowElapsedMs(): Long = time.elapsedRealtimeMs()
@@ -138,7 +167,9 @@ class RecordingViewModel @Inject constructor(
                 _setupProblem.value = SetupProblem.SessionEnded
                 return@launch
             }
-            when (val result = manager.start(subject, intention)) {
+            // The timer picked on Set the mood (saved there as it was chosen).
+            val timer = settings.settings.first().timer.toPlan()
+            when (val result = manager.start(subject, intention, timer)) {
                 is StartResult.Started -> savedState[KEY_STARTED] = true
                 is StartResult.AlreadyRunning -> Unit
                 is StartResult.LowStorage -> _setupProblem.value = SetupProblem.LowStorage(result.freeBytes / (1024 * 1024))
@@ -162,6 +193,11 @@ class RecordingViewModel @Inject constructor(
     /** The screen went to the background: close the current segment, offer Resume on return. */
     fun onBackgrounded() {
         viewModelScope.launch { manager.pause(PauseReason.BACKGROUND) }
+    }
+
+    /** The screen is visible again (a break that ends from now on carries on by itself). */
+    fun onForegrounded() {
+        viewModelScope.launch { manager.appVisible() }
     }
 
     /**

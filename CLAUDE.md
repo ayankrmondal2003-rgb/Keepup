@@ -359,6 +359,138 @@ Working notes for the phone tests (so work can resume after a context reset):
   --es in spike/<dir> --ei length 30 --es method KEYFRAMES --es out x.mp4`; inputs are the .mp4
   files in `files/spike/<dir>`; results in logcat tag KeepupSpike and `files/spike/results.txt`.
 
+## Phase 3 plan: all remaining features (owner approved 13 Dec 2026; one step at a time)
+**Status (14 Dec 2026): A1 done; A2 built (awaiting the owner's listening check). Paused for the Stoic redesign (see below).** Phase 1 = v0.1, Phase 2 = v0.2 (tagged by
+the owner). Part A → v0.3, Part B → v0.4 (first build for friends). Same rules: ask before any new
+dependency or permission; screens without a mockup get a still/description first; after each step
+build + tests, check on the F62, stop for the owner's "next"; never commit.
+
+Part A: offline features
+1. Timers: Countdown and Pomodoro work. Pomodoro 25/5 × 4 by default (adjustable), a 15-min long break
+   after round 4, then the session ends. Breaks pause capture like Pause (segment closes; the camera stays
+   bound so recording restarts at once), earn no credit, and end by themselves with a soft vibration.
+   Recording dots = rounds ("round 2 of 4"). Countdown counts focus time (pauses/breaks extend it) and ends
+   the session gently (vibration → Recap). Credit rules unchanged. Permission: VIBRATE (approved). (done)
+   Built: `domain/model/TimerSettings` (mode + minutes, stored in DataStore, `toPlan()` → `TimerPlan`
+   Stopwatch / Countdown / Pomodoro). `SessionManager.start(…, timer)` checks the timer once a second
+   (`TIMER_TICK_MS`) on focus time (closed segments + the open one): Countdown done → `stop()`; a round
+   done → `pause(BREAK)` with `breakEndsAt` (short, or long after the last round); break over → resume and
+   next round, or after the long break → `stop()`. Resume during a break ends it early (after the long one:
+   keep going, no more rounds, `allRoundsDone`). A break that ends while the app is in the background
+   waits for the user (`away`, cleared by `appVisible()` on ON_START). `RecordingState.Active.timer:
+   TimerStatus`; `SessionManager.cues` (BREAK_STARTED/BREAK_ENDED/SESSION_COMPLETE) → `core/util/Haptics`
+   (two soft 60 ms taps, amplitude 90, VibrationAttributes usage MEDIA by default).
+   Set the mood (no mockup for adjusting): the mockup's detail line, with its numbers underlined in sage
+   dark; tapping one steps it (countdown 30/45/60/90/120/180/240 min, focus 15/20/25/30/45/50, rest
+   3/5/10, rounds 2–6; debug builds add a 1-min choice first, via `BuildConfig.DEBUG`, now enabled).
+   Recording: Caveat line "round 2 of 4 · 13 min left" / "short break · round 3 next" / "long break · all 4
+   rounds done"; the big timer shows focus time, but counts down during a break and in Countdown (rounded
+   up); `feature/recording/TimerDisplay`. F62: 1-min × 2 Pomodoro with 1-min rest → break, auto-resume,
+   long break, three vibrations, 120 s credited; 1-min Countdown ended by itself into the Recap (60 s).
+2. Background sounds Silence / Rain / Lo-fi / Café on Set the mood, quiet fixed volume, played only while
+   recording (ExoPlayer, `res/raw`, not recorded: no microphone). "rain sounds" chip on Recording.
+   Files: Claude finds Freesound CC0 candidates and gives links; the owner downloads them. Pixabay
+   licence is fine for lo-fi. Keep a credits list in the About screen and here. (done)
+   Credits (also `AmbientSound.credit`, for the About screen in B9):
+   - Rain: "Soft Rain Loop" by _lynks, https://freesound.org/people/_lynks/sounds/595717/ (CC0)
+   - Café: "coffee shop ambience" by waweee, https://freesound.org/people/waweee/sounds/370973/ (CC0)
+   - Lo-fi: "Lofi Study" by Sub_Clair, https://pixabay.com/music/ambient-lofi-study-628178/ (Pixabay Content License)
+   Originals in `sound effects/` (gitignored). Converted with ffmpeg (installed on the PC as a dev tool via
+   winget, Gyan.FFmpeg; not part of the app) + a numpy script: equal-power blend of the last 4 s (café) /
+   3 s (lo-fi, after trimming its fade-out) into the start; rain was already a loop. All evened out to
+   -24 LUFS (rain -26, its peaks would clip), Ogg Vorbis (exact sample counts, gapless):
+   `res/raw/ambient_rain.ogg` 22.5 s 0.25 MB, `ambient_cafe.ogg` 240 s mono 32 kHz 1.79 MB,
+   `ambient_lofi.ogg` 171 s 1.26 MB.
+   Code: `domain/model/AmbientSound` (label, pill label, credit), stored in DataStore (`UserSettings.ambientSound`,
+   picked on Set the mood). `core/util/AmbientPlayer` → `data/sound/ExoAmbientPlayer` (ExoPlayer, REPEAT_MODE_ONE,
+   volume 0.5 of media volume, USAGE_MEDIA with audio focus, pauses when headphones unplug; made on first
+   play, released with the recording screen). `feature/recording/AmbientSoundRule.ambientSoundNow`: plays only
+   while the phase is RECORDING (not in pauses, breaks, away, stopping). Recording screen: the mockup's pill top
+   right ("rain sounds" / "lo-fi" / "café sounds" with the tile's icon); tapping it turns the sound off for the
+   session ("sound off" in muted grey) and on again. F62: all three play (`dumpsys audio` state started),
+   paused during Pause and when leaving the app, back on Resume; mute/unmute works.
+3. Hush notifications: Do Not Disturb via an `AutomaticZenRule` ("Keepup session"); own explanation sheet
+   before Android's DND-access screen; restored at the end and by launch recovery; if not granted, the
+   chip stays off with a gentle note. Permission: ACCESS_NOTIFICATION_POLICY (approved).
+4. Lock phone: screen pinning (`startLockTask`) during a session, unpinned on Stop/Recap; explain limits
+   (Android's own confirmation, Back+Recents exits, calls still ring, Samsung "Pin windows" setting).
+5. Journal thumbnails: layout (a), a "this week's pages" polaroid strip under the week card, tap → Recap.
+   Show the owner a still first.
+6. Home-screen widget (Jetpack Glance, approved): today's focus time, streak, "Start session"; system
+   fonts (widgets can't use bundled fonts).
+
+Part B: ready for friends
+7. App icon (2–3 adaptive-icon options with a monochrome layer, previews first) and splash
+   (`core-splashscreen`, approved).
+8. First-launch onboarding: 3 screens (what Keepup does; privacy; daily goal). Stills first.
+9. Privacy policy (hosted on GitHub Pages; covers what stays on the phone, what Part C syncs, Crashlytics)
+   and an About screen (version, policy link, sound credits). **Contact email still needed from the
+   owner** (they wrote the placeholder "[YOUR EMAIL HERE]"; never fill it in without asking).
+10. Release build: R8 + keep rules (whole release build tested on the F62), signing from
+    `keystore.properties` (gitignored), versionCode/versionName, `.aab`; step-by-step Play Console guide
+    (internal testing; note the 12-testers/14-days closed test needed later for production).
+11. Android 9 (API 28) emulator: gallery saving with the storage permission + main flow (system image
+    download approved).
+12. Firebase Crashlytics: on by default, switch in Settings, stated in the policy. The owner creates the
+    Firebase project at this step (Claude writes the steps).
+
+Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for now)
+13. Google sign-in (Firebase Auth + Credential Manager), only for the Study circle; the app stays fully
+    usable offline without an account. `google-services.json` is NOT committed (gitignored); Claude says
+    where to put it.
+14. Sync session metadata only (never video): deterministic session IDs (idempotent retries), one
+    document per user per day; security rules check each write adds one valid session, raises the total
+    by exactly its credit, total ≤ 24 h, no overlap (starts after the day's last end). Room v4 sync state.
+    Past sessions are synced too on first sign-in.
+15. Study circle as designed: invite by App Link (Firebase Hosting) or username, group weekly goal +
+    contributions, "in the library now" (heartbeat, ~10-min expiry), cheers, nudges. Comments
+    ("3 notes") not now: hide that button.
+16. Cheers/nudges: in-app banners + a background check every 15+ min with local notifications (no Blaze);
+    keep a seam to switch to Cloud Functions + FCM later. POST_NOTIFICATIONS asked only when joining a
+    circle. INTERNET approved.
+17. Firestore security rules + tests on the emulator (Firebase CLI + `@firebase/rules-unit-testing`,
+    development only, approved).
+18. Privacy controls: private profile, leave group, delete account and all synced data.
+19. Sunday wrap (last step of Part C): every Sunday a weekly summary card (group total vs goal, my hours,
+    best day), shareable as a story with the existing export.
+
+## Redesign to "Stoic" (owner decisions, 14 Dec 2026; nothing applied yet, waiting for the owner's OK)
+New designs in Figma: https://www.figma.com/design/eFDQDFZSdLIUCTHEIiDv7p/Untitled (22 frames, read in
+Chrome as screenshots; exact values need the Figma MCP, which still needs `/mcp` → figma → Authenticate).
+Frames: 00 Splash; Onboarding 01 Recording / 02 Time-lapses / 03 Leaderboards / 04 Progress; 01 Log in;
+01b Sign up; 02 Record; 02 Record — Preferences (sheet: Do Not Disturb, Lock mode, Dim screen);
+02 Record — In session; 02b Choose a break (5/10/15 min); 02c/02d Break countdown; 02e Break complete;
+03 Templates (Time-lapse studio, video templates Halo/Film/Flip/Minimal); 03b Photo posts (4:5 PNG,
+Ledger/Split/Dial/Stamp); 03a Creating your time-lapse; 03c Share time-lapse sheet; 03d Share post sheet;
+04 Leaderboard (My groups / Global); 05 Productivity (Week/Month/All time); 06 Profile; Stoic logo.
+Bottom nav: Progress · Ranks · Record · Studio · Profile. Frames 390×846, background #F8F8F2, border #D9DED4.
+1. Rename to **Stoic** and restyle everything to the Figma look; Figma replaces `ui design/` as the source
+   of truth. Package / applicationId stay `com.ayan.keepup`.
+2. Accounts: Figma's email + password screens plus "Continue with Google"; optional ("Not now"):
+   recording, time-lapses and stats work without an account; needed only for Leaderboard/groups.
+3. Recording screen: Figma's live-camera look + a small focus timer added + automatic dimming kept
+   (screen brightness ~1% after a few seconds, tap to wake).
+4. Breaks: both. Figma's manual breaks (5/10/15 min picker → countdown → "Break complete", tap Resume;
+   soft vibration when the time is up) and A1's Countdown/Pomodoro (their breaks use the same countdown
+   screen and resume by themselves).
+5. Video stays 720p; the Record screen says "Rear camera · 720p".
+6. New features wanted: photo posts (4:5 PNG templates), Profile + Week/Month/All time stats, a Global
+   leaderboard (needs opt-in and anti-cheat checks in Part C), Instagram Reel/Post + WhatsApp Status
+   share targets (share intents, still no Meta app ID).
+7. Kept from our app (no Figma design, restyled, still shown first): timers + sounds (A1, A2) in the
+   Record preferences sheet, and the sound pill. Dropped: subject + intention pickers, time-lapse length
+   choice + full-video switch, Home screen + to-do note.
+Follow-up answers (14 Dec 2026):
+8. Category is picked after recording, in the Time-lapse studio: chips Study, Deep work, Reading, Other +
+   own ones; defaults to the last used. Feeds "Focus by category" and the session labels.
+9. Time-lapse length is automatic, scaled with the session (about 15 s for short sessions up to 30 s,
+   e.g. 1 s per 4 min of focus); the studio pill shows the real length ("18s clip").
+10. Settings (keep full recordings, storage, daily goal, crash reports) with About (version, privacy
+    policy, sound credits) at the bottom: opened by a gear at the top right of Profile, in the Figma style.
+11. The Studio tab is a list/grid of all sessions' time-lapses; tapping one opens its Time-lapse studio.
+12. Existing data: each old subject becomes that session's category; intentions and to-do items stay in
+    the database unused (nothing deleted).
+
 ## Decisions log
 - Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.
 - Room 2.8.x rather than Room 3 (Room 3 is a multiplatform rewrite; migrate later).
@@ -423,14 +555,14 @@ Working notes for the phone tests (so work can resume after a context reset):
     DataStore) with a real streak, today's sessions as polaroids, a tickable to-do sticky
     note stored in Room (add/delete), "in the library" card with fake data, start button,
     floating nav bar.
-  - Set the mood: polaroid-framed live preview, camera switch. Timer chips are shown but only
-    Stopwatch works. A **subject** chip row under "timer" (not in the mockup, same style).
+  - Set the mood: polaroid-framed live preview, camera switch. Timer chips work (Stopwatch, Countdown,
+    Pomodoro; Phase 3 A1). A **subject** chip row under "timer" (not in the mockup, same style).
     The intention is the editable polaroid caption, with the placeholder "frame your desk, then
-    breathe". Sound tiles are UI only. Of the toggle chips only Dim screen works. "Begin quietly".
+    breathe". Sound tiles pick the background sound (A2). Of the toggle chips only Dim screen works. "Begin quietly".
   - Recording (portrait-locked): the Caveat line shows the subject; the dark sticky note shows
     the intention. The round dots show quarters of today's goal (filled = reached, faded =
-    current). Status chips only state true things ("screen resting · battery 64%"), so there
-    is no "notifications hushed" text and no rain pill. The cup button pauses like Pause but
+    current), or the Pomodoro rounds. Status chips only state true things ("screen resting · battery 64%"), so there
+    is no "notifications hushed" text; the sound pill shows only when a sound is picked (A2). The cup button pauses like Pause but
     shows "on a break".
   - Recap: video playback in the polaroid (the time-lapse once made; a time-lapse / full video
     switch while both exist), warning card, time-lapse length chips, style/frame pickers stored with
@@ -439,7 +571,7 @@ Working notes for the phone tests (so work can resume after a context reset):
   - Journal and Study circle: exactly as designed, with fake data.
 
 ## Out of scope (do NOT build yet)
-Accounts / backend, real social data (Study circle stays fake), Pomodoro, ambient sounds,
+Accounts / backend, real social data (Study circle stays fake),
 widgets, foreground service / background export, audio recording, Journal thumbnails.
 (Time-lapse, exported overlays, saving and sharing moved into Phase 2.)
 

@@ -8,6 +8,9 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
+    <!-- A soft vibration when a Pomodoro break starts/ends or a countdown completes.
+         A normal permission: granted without asking. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
 
     <!-- "Share to story" checks whether Instagram is installed (Android 11+ hides other

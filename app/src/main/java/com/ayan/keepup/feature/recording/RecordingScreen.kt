@@ -44,6 +44,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ayan.keepup.domain.model.AmbientSound
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.clickable
 import com.ayan.keepup.core.designsystem.component.PillButton
 import com.ayan.keepup.core.designsystem.component.PillButtonSize
 import com.ayan.keepup.core.designsystem.component.PillButtonVariant
@@ -99,6 +103,7 @@ fun RecordingScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) viewModel.onBackgrounded()
+            if (event == Lifecycle.Event.ON_START) viewModel.onForegrounded()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
@@ -185,25 +190,51 @@ private fun ActiveLayout(state: RecordingState.Active, goal: GoalProgress, dimme
         }
     }
     val sessionMs = state.creditedMsAt(now)
-    val totalSeconds = sessionMs / 1000
+    // Stopwatch: time studied. Countdown: time to go. Pomodoro: rounds, and the break countdown.
+    val display = timerDisplay(state.subject, state.timer, sessionMs, now)
+    // Counting down rounds up, so 0:00:00 shows only when the time is really up.
+    val totalSeconds = if (display.countsDown) (display.bigMs + 999) / 1000 else display.bigMs / 1000
     val battery = rememberBatteryPercent()
+    val soundPill by viewModel.soundPill.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             if (state.phase == RecordingPhase.RECORDING) {
                 RecordingIndicator("recording softly")
             } else {
                 Text(phaseLabel(state), style = FocusType.StatusPill, color = RecordingColors.Secondary)
             }
+            // The mockup's "rain sounds" pill, shown when a sound was picked; tap = off/on.
+            soundPill?.let { pill ->
+                StatusChip(
+                    pill.text,
+                    icon = when (pill.sound) {
+                        AmbientSound.LoFi -> FocusIcons.LoFi
+                        AmbientSound.Cafe -> FocusIcons.Cafe
+                        else -> FocusIcons.Rain
+                    },
+                    contentColor = if (pill.muted) RecordingColors.Muted else RecordingColors.Secondary,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize() // a 48 dp touch target around the small pill
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                            role = Role.Switch,
+                            onClickLabel = if (pill.muted) "turn the sound on" else "turn the sound off",
+                            onClick = viewModel::toggleSound,
+                        ),
+                )
+            }
         }
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(state.subject, style = FocusType.HandRecording, color = RecordingColors.Accent, textAlign = TextAlign.Center)
+            Text(display.line, style = FocusType.HandRecording, color = RecordingColors.Accent, textAlign = TextAlign.Center)
             RecordingTimerText(
                 "%d:%02d".format(totalSeconds / 3600, (totalSeconds / 60) % 60),
                 ":%02d".format(totalSeconds % 60),
             )
-            ProgressDots(goalDots(goal.progressWith(sessionMs)), Modifier.padding(top = 4.dp))
+            // Pomodoro: one dot per round. Otherwise: quarters of today's goal.
+            ProgressDots(display.roundDots ?: goalDots(goal.progressWith(sessionMs)), Modifier.padding(top = 4.dp))
             state.intention?.let {
                 StickyNote(
                     color = RecordingColors.Surface,

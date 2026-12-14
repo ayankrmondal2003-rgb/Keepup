@@ -46,6 +46,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG: debug builds offer 1-minute timer choices for quick phone tests.
+        buildConfig = true
     }
 
     testOptions {

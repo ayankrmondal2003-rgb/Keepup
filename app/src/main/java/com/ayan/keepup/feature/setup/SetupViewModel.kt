@@ -7,14 +7,16 @@ import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ayan.keepup.BuildConfig
 import com.ayan.keepup.data.camera.CameraLenses
 import com.ayan.keepup.data.camera.CameraPreviewBinder
 import com.ayan.keepup.data.camera.CameraProblem
+import com.ayan.keepup.domain.model.AmbientSound
+import com.ayan.keepup.domain.model.TimerMode
+import com.ayan.keepup.domain.model.TimerSettings
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,17 +26,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class TimerMode(val label: String) { Stopwatch("Stopwatch"), Countdown("Countdown"), Pomodoro("Pomodoro") }
-
-/** Background sounds are shown but don't play yet (later phase). */
-enum class AmbientSound(val label: String) { Silence("Silence"), Rain("Rain"), LoFi("Lo-fi"), Cafe("Café") }
-
 /** Everything the "Set the mood" screen shows. */
 data class SetupUiState(
     val subjects: List<String> = emptyList(),
     val selectedSubject: String? = null,
-    /** Set briefly after tapping Countdown/Pomodoro, which aren't available yet. */
-    val unavailableTimer: TimerMode? = null,
+    /** The chosen timer and its minutes (remembered for next time). */
+    val timer: TimerSettings = TimerSettings(),
     val sound: AmbientSound = AmbientSound.Silence,
     val hushNotifications: Boolean = false,
     val lockPhone: Boolean = false,
@@ -58,8 +55,6 @@ class SetupViewModel @Inject constructor(
     private data class ScreenChoices(
         val selectedSubject: String? = null,
         val addedSubjects: List<String> = emptyList(),
-        val unavailableTimer: TimerMode? = null,
-        val sound: AmbientSound = AmbientSound.Silence,
         val hush: Boolean = false,
         val lock: Boolean = false,
         val lenses: CameraLenses? = null,
@@ -76,7 +71,6 @@ class SetupViewModel @Inject constructor(
 
     /** Limits what can be typed into [intention]. */
     val intentionInputLimit = InputTransformation.maxLengthTrim(MAX_INTENTION_LENGTH)
-    private var timerNoticeJob: Job? = null
 
     val uiState: StateFlow<SetupUiState> = combine(
         settingsRepository.settings,
@@ -87,8 +81,8 @@ class SetupViewModel @Inject constructor(
         SetupUiState(
             subjects = subjects,
             selectedSubject = c.selectedSubject ?: settings.lastSubject?.takeIf { it in subjects } ?: subjects.firstOrNull(),
-            unavailableTimer = c.unavailableTimer,
-            sound = c.sound,
+            timer = settings.timer,
+            sound = settings.ambientSound,
             hushNotifications = c.hush,
             lockPhone = c.lock,
             dimScreen = settings.dimScreenWhileRecording,
@@ -112,21 +106,31 @@ class SetupViewModel @Inject constructor(
         }
     }
 
-    /** Only Stopwatch works in this version; the others show a short "coming soon" line. */
-    fun selectTimer(mode: TimerMode) {
-        if (mode == TimerMode.Stopwatch) {
-            choices.update { it.copy(unavailableTimer = null) }
-            return
-        }
-        choices.update { it.copy(unavailableTimer = mode) }
-        timerNoticeJob?.cancel()
-        timerNoticeJob = viewModelScope.launch {
-            delay(3_000)
-            choices.update { it.copy(unavailableTimer = null) }
+    // The timer is saved as soon as it's picked, so it's remembered next time and the
+    // recording screen reads it from the settings when the session starts.
+    fun selectTimer(mode: TimerMode) = updateTimer { it.copy(mode = mode) }
+
+    /** Tapping a number in the timer line steps it to the next choice. */
+    fun cycleTimerValue(field: TimerField) = updateTimer { t ->
+        when (field) {
+            TimerField.COUNTDOWN -> t.copy(countdownMinutes = TimerSettings.next(withTestMinute(TimerSettings.COUNTDOWN_CHOICES), t.countdownMinutes))
+            TimerField.FOCUS -> t.copy(focusMinutes = TimerSettings.next(withTestMinute(TimerSettings.FOCUS_CHOICES), t.focusMinutes))
+            TimerField.REST -> t.copy(restMinutes = TimerSettings.next(withTestMinute(TimerSettings.REST_CHOICES), t.restMinutes))
+            TimerField.ROUNDS -> t.copy(rounds = TimerSettings.next(TimerSettings.ROUND_CHOICES, t.rounds))
         }
     }
 
-    fun selectSound(sound: AmbientSound) = choices.update { it.copy(sound = sound) }
+    /** Debug builds only: a 1-minute choice first, so timers can be tried on the phone quickly. */
+    private fun withTestMinute(choices: List<Int>) = if (BuildConfig.DEBUG) listOf(1) + choices else choices
+
+    private fun updateTimer(change: (TimerSettings) -> TimerSettings) {
+        viewModelScope.launch { settingsRepository.setTimer(change(uiState.value.timer)) }
+    }
+
+    /** Saved at once, like the timer: the recording screen plays it from the settings. */
+    fun selectSound(sound: AmbientSound) {
+        viewModelScope.launch { settingsRepository.setAmbientSound(sound) }
+    }
     fun toggleHush() = choices.update { it.copy(hush = !it.hush) }
     fun toggleLock() = choices.update { it.copy(lock = !it.lock) }
 

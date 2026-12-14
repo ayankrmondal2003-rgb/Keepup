@@ -6,7 +6,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.KeepFullRecordings
+import com.ayan.keepup.domain.model.TimerMode
+import com.ayan.keepup.domain.model.TimerSettings
 import com.ayan.keepup.domain.model.UserSettings
 import com.ayan.keepup.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +27,12 @@ class DataStoreSettingsRepository @Inject constructor(
         val FrontCamera = booleanPreferencesKey("use_front_camera")
         val LastSubject = stringPreferencesKey("last_subject")
         val KeepFullRecordings = stringPreferencesKey("keep_full_recordings")
+        val TimerMode = stringPreferencesKey("timer_mode")
+        val CountdownMinutes = intPreferencesKey("timer_countdown_minutes")
+        val FocusMinutes = intPreferencesKey("timer_focus_minutes")
+        val RestMinutes = intPreferencesKey("timer_rest_minutes")
+        val Rounds = intPreferencesKey("timer_rounds")
+        val AmbientSound = stringPreferencesKey("ambient_sound")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -35,7 +44,31 @@ class DataStoreSettingsRepository @Inject constructor(
             keepFullRecordings = prefs[Keys.KeepFullRecordings]
                 ?.let { name -> KeepFullRecordings.entries.firstOrNull { it.name == name } }
                 ?: KeepFullRecordings.DEFAULT,
+            timer = TimerSettings(
+                mode = prefs[Keys.TimerMode]?.let { name -> TimerMode.entries.firstOrNull { it.name == name } } ?: TimerMode.Stopwatch,
+                countdownMinutes = prefs[Keys.CountdownMinutes] ?: TimerSettings.DEFAULT_COUNTDOWN_MINUTES,
+                focusMinutes = prefs[Keys.FocusMinutes] ?: TimerSettings.DEFAULT_FOCUS_MINUTES,
+                restMinutes = prefs[Keys.RestMinutes] ?: TimerSettings.DEFAULT_REST_MINUTES,
+                rounds = prefs[Keys.Rounds] ?: TimerSettings.DEFAULT_ROUNDS,
+            ),
+            ambientSound = prefs[Keys.AmbientSound]
+                ?.let { name -> AmbientSound.entries.firstOrNull { it.name == name } }
+                ?: AmbientSound.Silence,
         )
+    }
+
+    override suspend fun setAmbientSound(sound: AmbientSound) {
+        dataStore.edit { it[Keys.AmbientSound] = sound.name }
+    }
+
+    override suspend fun setTimer(timer: TimerSettings) {
+        dataStore.edit {
+            it[Keys.TimerMode] = timer.mode.name
+            it[Keys.CountdownMinutes] = timer.countdownMinutes
+            it[Keys.FocusMinutes] = timer.focusMinutes
+            it[Keys.RestMinutes] = timer.restMinutes
+            it[Keys.Rounds] = timer.rounds
+        }
     }
 
     override suspend fun setDailyGoalMinutes(minutes: Int) {

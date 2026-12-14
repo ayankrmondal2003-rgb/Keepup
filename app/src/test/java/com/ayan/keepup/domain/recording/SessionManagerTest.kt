@@ -6,6 +6,7 @@ import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEventType
 import com.ayan.keepup.domain.model.SessionStatus
+import com.ayan.keepup.domain.model.TimerPlan
 import com.ayan.keepup.domain.repository.SegmentFileState
 import com.ayan.keepup.domain.usecase.CreditCalculator
 import com.ayan.keepup.domain.usecase.RecoverUnfinishedSessionsUseCase
@@ -15,8 +16,11 @@ import com.ayan.keepup.testing.FakeSegmentRecorder
 import com.ayan.keepup.testing.FakeSessionRepository
 import com.ayan.keepup.testing.SilentLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -324,5 +328,148 @@ class SessionManagerTest {
         assertEquals(SessionStatus.PENDING_REVIEW, session().status)
         assertEquals(RecordingState.Idle, state)
         assertEquals(null, manager.handOffFinished()) // nothing left to hand off
+    }
+
+    // ---- timers ----
+
+    /** 2-min rounds, 1-min short break, 2 rounds, 1-min long break (short, for tests). */
+    private val pomodoro = TimerPlan.Pomodoro(focusMs = 2 * minute, shortBreakMs = minute, rounds = 2, longBreakMs = minute)
+
+    /** Collects the engine's vibration cues. */
+    private fun Harness.collectCues(): List<TimerCue> {
+        val cues = mutableListOf<TimerCue>()
+        test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) { manager.cues.toList(cues) }
+        return cues
+    }
+
+    @Test
+    fun `countdown ends the session once enough focus time is recorded, pauses extend it`() = runHarness {
+        val cues = collectCues()
+        manager.start("chem", null, TimerPlan.Countdown(focusMs = 3 * minute))
+        settle()
+        test.advanceTimeBy(minute)
+        manager.pause(PauseReason.USER)
+        recorder.finish(minute)
+        settle()
+        test.advanceTimeBy(10 * minute) // a pause: the countdown waits
+        assertTrue(state is RecordingState.Active)
+        manager.resume()
+        settle()
+        test.advanceTimeBy(2 * minute + 1_500)
+
+        assertEquals(RecordingPhase.STOPPING, active.phase)
+        assertEquals(listOf(TimerCue.SESSION_COMPLETE), cues)
+        recorder.finish(2 * minute)
+        settle()
+        assertEquals(3 * 60L, (state as RecordingState.Finished).creditedSeconds)
+        assertNull(session().interruptionReason) // a normal, complete session
+    }
+
+    @Test
+    fun `pomodoro runs rounds with breaks, then the long break ends the session`() = runHarness {
+        val cues = collectCues()
+        manager.start("chem", null, pomodoro)
+        settle()
+        assertEquals(1, active.timer.round)
+
+        // Round 1 done → short break: recording stops, nothing is credited during it.
+        test.advanceTimeBy(2 * minute + 500)
+        assertEquals(BreakKind.SHORT, active.timer.breakKind)
+        assertEquals(PauseReason.BREAK, active.pauseReason)
+        recorder.finish(2 * minute)
+        settle()
+        assertEquals(RecordingPhase.PAUSED, active.phase)
+
+        // The break ends by itself and round 2 starts recording.
+        test.advanceTimeBy(minute + 1_000)
+        assertEquals(RecordingPhase.RECORDING, active.phase)
+        assertEquals(2, active.timer.round)
+        assertNull(active.timer.breakKind)
+        assertEquals(2, recorder.startedPaths.size)
+
+        // Round 2 (the last) done → long break → the session ends by itself.
+        test.advanceTimeBy(2 * minute + 1_000)
+        assertEquals(BreakKind.LONG, active.timer.breakKind)
+        recorder.finish(2 * minute)
+        settle()
+        test.advanceTimeBy(minute + 1_000)
+
+        val finished = state as RecordingState.Finished
+        assertEquals(4 * 60L, finished.creditedSeconds)
+        assertEquals(
+            listOf(TimerCue.BREAK_STARTED, TimerCue.BREAK_ENDED, TimerCue.BREAK_STARTED, TimerCue.SESSION_COMPLETE),
+            cues,
+        )
+    }
+
+    @Test
+    fun `rounds count focus time, so a pause holds the round`() = runHarness {
+        manager.start("chem", null, pomodoro)
+        settle()
+        test.advanceTimeBy(minute)
+        manager.pause(PauseReason.USER)
+        recorder.finish(minute)
+        settle()
+        test.advanceTimeBy(5 * minute)
+        manager.resume()
+        settle()
+        test.advanceTimeBy(minute - 2_000)
+        assertNull(active.timer.breakKind) // only 1:58 of focus so far
+        test.advanceTimeBy(3_000)
+        assertEquals(BreakKind.SHORT, active.timer.breakKind)
+    }
+
+    @Test
+    fun `resuming during a short break starts the next round early`() = runHarness {
+        manager.start("chem", null, pomodoro)
+        settle()
+        test.advanceTimeBy(2 * minute + 500)
+        recorder.finish(2 * minute)
+        settle()
+        test.advanceTimeBy(10_000)
+        manager.resume()
+        settle()
+
+        assertEquals(RecordingPhase.RECORDING, active.phase)
+        assertEquals(2, active.timer.round)
+        assertNull(active.timer.breakEndsAtMs)
+    }
+
+    @Test
+    fun `a break that ends while the app is away waits for the user`() = runHarness {
+        manager.start("chem", null, pomodoro)
+        settle()
+        test.advanceTimeBy(2 * minute + 500)
+        recorder.finish(2 * minute)
+        settle()
+        manager.pause(PauseReason.BACKGROUND) // left the app during the break
+        test.advanceTimeBy(minute + 1_000)
+
+        assertEquals(RecordingPhase.PAUSED, active.phase)
+        assertEquals(PauseReason.BACKGROUND, active.pauseReason)
+        assertEquals(2, active.timer.round)
+        assertEquals(1, recorder.startedPaths.size) // nothing recorded in the background
+
+        manager.appVisible()
+        manager.resume()
+        settle()
+        assertEquals(2, recorder.startedPaths.size)
+        assertEquals(2, active.timer.round)
+    }
+
+    @Test
+    fun `resuming during the long break keeps going without more rounds`() = runHarness {
+        manager.start("chem", null, pomodoro.copy(rounds = 1))
+        settle()
+        test.advanceTimeBy(2 * minute + 500)
+        assertEquals(BreakKind.LONG, active.timer.breakKind)
+        recorder.finish(2 * minute)
+        settle()
+        manager.resume()
+        settle()
+        test.advanceTimeBy(10 * minute) // no more breaks, no automatic end
+
+        assertEquals(RecordingPhase.RECORDING, active.phase)
+        assertTrue(active.timer.allRoundsDone)
     }
 }
