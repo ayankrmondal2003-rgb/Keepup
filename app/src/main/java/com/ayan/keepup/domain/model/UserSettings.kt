@@ -34,6 +34,10 @@ data class UserSettings(
     val lockMode: Boolean = false,
     /** Send crash reports (Part B step 12): on by default, Settings → Crash reports; release builds only. */
     val crashReports: Boolean = true,
+    /** Study groups see "focusing now" while this phone records (Part C step 15b): on by default, Settings → Study groups. */
+    val showFocusing: Boolean = true,
+    /** Cheers and nudges sent up to this server time (epoch ms) were closed on Ranks (step 15b). */
+    val notesSeenAt: Long = 0L,
 ) {
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 6 * 60

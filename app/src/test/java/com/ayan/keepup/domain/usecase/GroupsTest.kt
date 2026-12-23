@@ -149,7 +149,8 @@ class StudyGroupsTest {
         val made = groups().create("  Night   Owls ", zone)
         val group = (made as GroupResult.Ok).value
         assertEquals("Night Owls", group.name)
-        assertEquals(MemberStats("Ayan", 20261221, 5_400), server.line(group.id, "me"))
+        // Today (Dec 23) has nothing synced yet.
+        assertEquals(MemberStats("Ayan", 20261221, 5_400, 20261223, 0), server.line(group.id, "me"))
         // Saved as the Profile name, so Profile shows what the group sees.
         assertEquals("Ayan", settings.settings.first().displayName)
     }

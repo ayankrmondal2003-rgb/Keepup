@@ -21,6 +21,10 @@ local.properties
 keystore.properties
 # Firebase project details (Part B step 12): the owner keeps their own copy, see docs/firebase-setup.md
 google-services.json
+# Firebase CLI's deploy cache and logs (Part C step 15b)
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
 
 # Original sound downloads (large; the app ships small converted copies in res/raw)
 /sound effects/

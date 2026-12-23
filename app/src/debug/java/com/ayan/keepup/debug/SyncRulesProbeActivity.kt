@@ -31,7 +31,9 @@ import kotlinx.coroutines.launch
  *     week numbers. No names.
  *   adb shell am start -n com.ayan.keepup/.debug.SyncRulesProbeActivity --es mode groupprobe --es group <id>
  *     with [group] a group the user is in: reads that must work, then writes the group rules must
- *     refuse (another user's line, counts that don't add up, codes, lists…), all "denied (ok)".
+ *     refuse (another user's line, counts that don't add up, codes, lists…), all "denied (ok)"; then
+ *     step 15b (run as the group's only member): goal, focusing and note lists allowed (4), bad goals,
+ *     heartbeats, today's totals and notes refused (12); goal and focusing are put back.
  *
  * Valid writes are checked by the real app (sync; making, joining and leaving groups).
  */
@@ -159,7 +161,11 @@ class SyncRulesProbeActivity : ComponentActivity() {
             Log.i(
                 TAG,
                 "${entry.id}: memberCount ${group.getLong("memberCount")}, ${lines.size} member lines, " +
-                    "my line week ${me?.getLong("weekStart")} ${me?.getLong("weekSeconds")}s, code ${if (group.getString("code").isNullOrEmpty()) "missing" else "set"}",
+                    "my line week ${me?.getLong("weekStart")} ${me?.getLong("weekSeconds")}s, " +
+                    "today ${me?.getLong("todayDate")} ${me?.getLong("todaySeconds")}s, " +
+                    "focusing ${if (me?.getTimestamp("focusingSince") == null) "no" else "yes"}, " +
+                    "last beat ${me?.getTimestamp("beatAt")?.let { (System.currentTimeMillis() - it.toDate().time) / 1000 }?.let { "${it}s ago" } ?: "never"}, " +
+                    "goal ${group.getLong("weeklyGoalHours") ?: 0}h, code ${if (group.getString("code").isNullOrEmpty()) "missing" else "set"}",
             )
         }
     }
@@ -248,6 +254,72 @@ class SyncRulesProbeActivity : ComponentActivity() {
         outcome("a second code for my group") {
             db.collection("inviteCodes").document("PRBQZ3").set(mapOf("groupId" to groupId, "name" to "Probe")).awaitResult()
         }
+
+        probeGroupsLive(uid, group, myLine, line)
+    }
+
+    /**
+     * Step 15b: the weekly goal, today's time and "focusing now" on my line, cheers and nudges. Run
+     * by the only member of a group, so notes can only go to people who aren't members (refused).
+     * Allowed writes are put back at the end (goal and focusing cleared).
+     */
+    private suspend fun probeGroupsLive(uid: String, group: DocumentReference, myLine: DocumentReference, line: com.google.firebase.firestore.DocumentSnapshot) {
+        val myName = line.getString("name")!!
+        val notes = group.collection("notes")
+        val today = java.time.LocalDate.now().let { it.year * 10_000L + it.monthValue * 100L + it.dayOfMonth }
+
+        // Allowed for a member.
+        group.update(mapOf("weeklyGoalHours" to 40L, "goalSetBy" to uid)).awaitResult()
+        Log.i(TAG, "setting the group goal: allowed (ok)")
+        myLine.update(
+            mapOf(
+                "todayDate" to today,
+                "todaySeconds" to (line.getLong("todaySeconds") ?: 0L),
+                "focusingSince" to Timestamp.now(),
+                "beatAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            ),
+        ).awaitResult()
+        Log.i(TAG, "my line: focusing with a heartbeat: allowed (ok)")
+        notes.whereEqualTo("to", uid).get().awaitResult()
+        Log.i(TAG, "listing notes to me: allowed (ok)")
+        notes.whereEqualTo("from", uid).whereEqualTo("day", today).get().awaitResult()
+        Log.i(TAG, "listing my notes today: allowed (ok)")
+
+        // Refused.
+        outcome("goal: 501 hours") { group.update(mapOf("weeklyGoalHours" to 501L, "goalSetBy" to uid)).awaitResult() }
+        outcome("goal: signed as someone else") { group.update(mapOf("weeklyGoalHours" to 20L, "goalSetBy" to "not-$uid")).awaitResult() }
+        outcome("goal: signed with a name") { group.update(mapOf("weeklyGoalHours" to 20L, "goalSetBy" to myName)).awaitResult() }
+        outcome("goal: with a new group name") {
+            group.update(mapOf("weeklyGoalHours" to 20L, "goalSetBy" to uid, "name" to "Renamed")).awaitResult()
+        }
+        outcome("my line: a heartbeat from the phone's clock") {
+            myLine.update(mapOf("beatAt" to Timestamp.now(), "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
+        }
+        outcome("my line: over 24 h today") {
+            myLine.update(mapOf("todaySeconds" to 90_000L, "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
+        }
+        outcome("my line: focusing from tomorrow") {
+            val tomorrow = Timestamp(java.util.Date(System.currentTimeMillis() + 24 * 3600 * 1000L))
+            myLine.update(mapOf("focusingSince" to tomorrow, "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
+        }
+        fun note(type: String, to: String, day: Long = today, name: String = myName) = mapOf(
+            "type" to type, "from" to uid, "fromName" to name, "to" to to, "day" to day, "at" to FieldValue.serverTimestamp(),
+        )
+        outcome("note: a cheer to myself") { notes.document("cheer_${uid}_${uid}_$today").set(note("cheer", uid)).awaitResult() }
+        outcome("note: a cheer to someone not in the group") {
+            notes.document("cheer_${uid}_nobody_$today").set(note("cheer", "nobody")).awaitResult()
+        }
+        outcome("note: a nudge to someone not in the group") {
+            notes.document("nudge_${uid}_nobody_$today").set(note("nudge", "nobody")).awaitResult()
+        }
+        outcome("note: an ID that doesn't match") { notes.document("cheer_anything").set(note("cheer", "nobody")).awaitResult() }
+        outcome("note: last year") { notes.document("cheer_${uid}_nobody_20251224").set(note("cheer", "nobody", 20251224L)).awaitResult() }
+
+        // Put back: no goal, not focusing.
+        group.update(mapOf("weeklyGoalHours" to 0L, "goalSetBy" to uid)).awaitResult()
+        myLine.update(mapOf("focusingSince" to null, "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
+        Log.i(TAG, "put back: no goal, not focusing")
     }
 
     private fun memberLine(code: String) = mapOf(

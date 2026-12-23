@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ayan.keepup",
+      "sha256_cert_fingerprints": [
+        "1F:A8:91:43:3E:B0:5B:97:4B:8B:15:AB:0D:FD:62:E3:B8:48:25:AF:B8:E5:15:8E:5A:C7:AE:D4:9C:56:39:7B"
+      ]
+    }
+  }
+]

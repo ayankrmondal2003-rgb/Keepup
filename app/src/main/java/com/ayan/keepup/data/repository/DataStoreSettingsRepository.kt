@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.KeepFullRecordings
@@ -41,6 +42,8 @@ class DataStoreSettingsRepository @Inject constructor(
         val DoNotDisturb = booleanPreferencesKey("do_not_disturb")
         val LockMode = booleanPreferencesKey("lock_mode")
         val CrashReports = booleanPreferencesKey("crash_reports")
+        val ShowFocusing = booleanPreferencesKey("show_focusing")
+        val NotesSeenAt = longPreferencesKey("notes_seen_at")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -72,6 +75,8 @@ class DataStoreSettingsRepository @Inject constructor(
             doNotDisturb = prefs[Keys.DoNotDisturb] ?: false,
             lockMode = prefs[Keys.LockMode] ?: false,
             crashReports = prefs[Keys.CrashReports] ?: true,
+            showFocusing = prefs[Keys.ShowFocusing] ?: true,
+            notesSeenAt = prefs[Keys.NotesSeenAt] ?: 0L,
         )
     }
 
@@ -97,6 +102,14 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setLockMode(enabled: Boolean) {
         dataStore.edit { it[Keys.LockMode] = enabled }
+    }
+
+    override suspend fun setShowFocusing(enabled: Boolean) {
+        dataStore.edit { it[Keys.ShowFocusing] = enabled }
+    }
+
+    override suspend fun setNotesSeenAt(millis: Long) {
+        dataStore.edit { it[Keys.NotesSeenAt] = maxOf(it[Keys.NotesSeenAt] ?: 0L, millis) }
     }
 
     override suspend fun setCrashReports(enabled: Boolean) {

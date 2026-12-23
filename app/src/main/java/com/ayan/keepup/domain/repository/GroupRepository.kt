@@ -2,6 +2,7 @@ package com.ayan.keepup.domain.repository
 
 import com.ayan.keepup.domain.model.Group
 import com.ayan.keepup.domain.model.GroupMember
+import com.ayan.keepup.domain.model.GroupNote
 import com.ayan.keepup.domain.model.GroupResult
 import com.ayan.keepup.domain.model.JoinPreview
 import com.ayan.keepup.domain.model.Live
@@ -35,6 +36,24 @@ interface GroupRepository {
     /** The ids of the groups [uid] is in, read once (for publishing their week total). */
     suspend fun myGroupIds(uid: String): GroupResult<List<String>>
 
-    /** Updates [uid]'s name and week total in one group. */
+    /**
+     * Updates [uid]'s line in one group: name, week and today's totals, and whether they're
+     * focusing now (a heartbeat while [MemberStats.focusingSince] is set).
+     */
     suspend fun publish(uid: String, groupId: String, me: MemberStats): GroupResult<Unit>
+
+    /** Sets the group's weekly goal (0 removes it), signed with the member's user ID. */
+    suspend fun setGoal(groupId: String, hours: Int, byUid: String): GroupResult<Unit>
+
+    /** Cheers and nudges sent to [uid] in one group. */
+    fun notesTo(uid: String, groupId: String): Flow<Live<List<GroupNote>>>
+
+    /** What [uid] sent in one group on [day] (to show "Cheered today"). */
+    fun notesSent(uid: String, groupId: String, day: Int): Flow<Live<List<GroupNote>>>
+
+    /** Sends a cheer or nudge; one of each kind per person per day (a second is NOT_ALLOWED). */
+    suspend fun send(note: GroupNote): GroupResult<Unit>
+
+    /** Deletes notes sent to the user (dismissed). */
+    suspend fun deleteNotes(groupId: String, ids: List<String>): GroupResult<Unit>
 }

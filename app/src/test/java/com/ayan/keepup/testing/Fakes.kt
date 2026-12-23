@@ -232,6 +232,14 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
     override suspend fun setCrashReports(enabled: Boolean) {
         state.value = state.value.copy(crashReports = enabled)
     }
+
+    override suspend fun setShowFocusing(enabled: Boolean) {
+        state.value = state.value.copy(showFocusing = enabled)
+    }
+
+    override suspend fun setNotesSeenAt(millis: Long) {
+        state.value = state.value.copy(notesSeenAt = maxOf(state.value.notesSeenAt, millis))
+    }
 }
 
 /** The achievements table in memory (T6). */
@@ -367,7 +375,7 @@ class FakeDayServer(override val available: Boolean = true) : com.ayan.keepup.do
  * list, kept consistent as the security rules demand. [down] makes every call fail with that problem.
  */
 class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.domain.repository.GroupRepository {
-    data class Stored(val group: com.ayan.keepup.domain.model.Group, val members: MutableMap<String, com.ayan.keepup.domain.model.MemberStats>)
+    data class Stored(var group: com.ayan.keepup.domain.model.Group, val members: MutableMap<String, com.ayan.keepup.domain.model.MemberStats>)
 
     val groups = mutableMapOf<String, Stored>()
     val codes = mutableMapOf<String, String>()
@@ -375,6 +383,10 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
     var down: com.ayan.keepup.domain.model.GroupProblem? = null
     var nextCodes = ArrayDeque<String>()
     var publishes = 0
+    /** Server time for heartbeats ("beatAt" of a line published while focusing). */
+    var clock = 0L
+    private val beats = mutableMapOf<String, Long>()
+    val notes = mutableMapOf<String, com.ayan.keepup.domain.model.GroupNote>()
     private val changes = MutableStateFlow(0)
     private var nextId = 1
 
@@ -386,7 +398,11 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
 
     override fun members(groupId: String) = kotlinx.coroutines.flow.flow<com.ayan.keepup.domain.model.Live<List<com.ayan.keepup.domain.model.GroupMember>>> {
         changes.collect {
-            val lines = groups[groupId]?.members.orEmpty().map { (uid, s) -> com.ayan.keepup.domain.model.GroupMember(uid, s.name, s.weekStart, s.weekSeconds) }
+            val lines = groups[groupId]?.members.orEmpty().map { (uid, s) ->
+                com.ayan.keepup.domain.model.GroupMember(
+                    uid, s.name, s.weekStart, s.weekSeconds, s.todayDate, s.todaySeconds, s.focusingSince, beats["$groupId/$uid"],
+                )
+            }
             emit(com.ayan.keepup.domain.model.Live.Ready(lines))
         }
     }
@@ -445,7 +461,40 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
 
     override suspend fun publish(uid: String, groupId: String, me: com.ayan.keepup.domain.model.MemberStats) = answer {
         groups.getValue(groupId).members[uid] = me
+        if (me.focusingSince != null) beats["$groupId/$uid"] = clock
         publishes++
+        com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+    }
+
+    override suspend fun setGoal(groupId: String, hours: Int, byUid: String) = answer {
+        val stored = groups.getValue(groupId)
+        stored.group = stored.group.copy(weeklyGoalHours = hours, goalSetBy = byUid)
+        com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+    }
+
+    private fun noteList(groupId: String, keep: (com.ayan.keepup.domain.model.GroupNote) -> Boolean) =
+        kotlinx.coroutines.flow.flow<com.ayan.keepup.domain.model.Live<List<com.ayan.keepup.domain.model.GroupNote>>> {
+            changes.collect { emit(com.ayan.keepup.domain.model.Live.Ready(notes.values.filter { it.groupId == groupId && keep(it) })) }
+        }
+
+    override fun notesTo(uid: String, groupId: String) = noteList(groupId) { it.to == uid }
+
+    override fun notesSent(uid: String, groupId: String, day: Int) = noteList(groupId) { it.from == uid && it.day == day }
+
+    /** As the rules: one of each kind a day; a nudge only to someone with under a minute that day. */
+    override suspend fun send(note: com.ayan.keepup.domain.model.GroupNote) = answer {
+        val target = groups[note.groupId]?.members?.get(note.to)
+        val focused = target != null && target.todayDate == note.day && target.todaySeconds >= 60
+        if (note.id in notes || target == null || (note.type == com.ayan.keepup.domain.model.NoteType.NUDGE && focused)) {
+            com.ayan.keepup.domain.model.GroupResult.Problem(com.ayan.keepup.domain.model.GroupProblem.NOT_ALLOWED)
+        } else {
+            notes[note.id] = note.copy(atMillis = clock)
+            com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+        }
+    }
+
+    override suspend fun deleteNotes(groupId: String, ids: List<String>) = answer {
+        ids.forEach { notes.remove(it) }
         com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
     }
 

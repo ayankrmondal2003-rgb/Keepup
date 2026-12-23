@@ -9,10 +9,18 @@ data class Group(
     val name: String,
     val code: String,
     val memberCount: Int,
+    /** The group's weekly goal in hours (step 15b); 0 = none. Any member can change it. */
+    val weeklyGoalHours: Int = 0,
+    /**
+     * The user ID of the member who set the goal last (never their name: the app shows the name
+     * they have now, and nothing once they leave).
+     */
+    val goalSetBy: String? = null,
 ) {
     companion object {
         const val MAX_MEMBERS = 50
         const val MAX_NAME_LENGTH = 30
+        const val MAX_GOAL_HOURS = 500
 
         /** Groups one person can be in (checked by the app; plenty for friends, class, exam batch). */
         const val MAX_GROUPS_PER_PERSON = 10
@@ -21,17 +29,60 @@ data class Group(
 
 /**
  * One member's line on the leaderboard: `groups/{id}/members/{uid}`. Each member's own phone
- * writes their name and this week's focus time ([weekStart] = that Monday as yyyymmdd).
+ * writes their name and this week's focus time ([weekStart] = that Monday as yyyymmdd), today's
+ * ([todayDate] yyyymmdd in their zone) and, while they record, when they started ([focusingSince])
+ * with a heartbeat ([beatAt], server time) every few minutes (step 15b).
  */
 data class GroupMember(
     val uid: String,
     val name: String,
     val weekStart: Int,
     val weekSeconds: Long,
+    val todayDate: Int = 0,
+    val todaySeconds: Long = 0,
+    val focusingSince: Long? = null,
+    val beatAt: Long? = null,
 )
 
 /** What this phone publishes about its user to each of their groups. */
-data class MemberStats(val name: String, val weekStart: Int, val weekSeconds: Long)
+data class MemberStats(
+    val name: String,
+    val weekStart: Int,
+    val weekSeconds: Long,
+    val todayDate: Int = 0,
+    val todaySeconds: Long = 0,
+    /** When the session being recorded started (epoch ms); null when not recording or hidden. */
+    val focusingSince: Long? = null,
+)
+
+/** A cheer or nudge for the user, with the name of the group it came in. */
+data class InboxNote(val note: GroupNote, val groupName: String)
+
+enum class NoteType(val key: String) {
+    CHEER("cheer"),
+    NUDGE("nudge"),
+}
+
+/**
+ * A cheer or a nudge (step 15b): `groups/{gid}/notes/{type_from_to_day}`, so one of each kind per
+ * person per day. Only the sender and the receiver can read it; the receiver deletes it.
+ */
+data class GroupNote(
+    val id: String,
+    val groupId: String,
+    val type: NoteType,
+    val from: String,
+    val fromName: String,
+    val to: String,
+    /** The sender's day (yyyymmdd). */
+    val day: Int,
+    /** Server time it was sent; null while not confirmed. */
+    val atMillis: Long?,
+) {
+    companion object {
+        fun id(type: NoteType, from: String, to: String, day: Int) = "${type.key}_${from}_${to}_$day"
+    }
+}
 
 /** A group found by its invite code, before joining. */
 data class JoinPreview(val groupId: String, val name: String, val code: String)

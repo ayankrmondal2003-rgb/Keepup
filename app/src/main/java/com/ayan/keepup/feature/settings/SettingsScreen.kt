@@ -52,6 +52,7 @@ import com.ayan.keepup.feature.signin.syncStatusText
  * - Full recordings: how long a session's full video stays (1 / 3 / 7 days / forever). A full
  *   video only goes once its time-lapse is made; a new choice applies at once.
  * - Storage: what Stoic takes up, free space, and "Clean up now".
+ * - Study groups (Part C step 15b, signed in): "Show when I'm focusing", on by default.
  * - Crash reports (B12): on by default; the privacy policy points here ("Profile → Settings → Crash reports").
  * - About Stoic (version, privacy, sound credits).
  */
@@ -61,7 +62,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
     BackHandler(onBack = onBack)
     SettingsContent(
         state, onBack, onSignIn, viewModel::signOut, viewModel::pickDailyGoal, viewModel::pickWeeklyTarget, viewModel::pickKeep,
-        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout,
+        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, viewModel::setShowFocusing,
     )
 }
 
@@ -77,6 +78,7 @@ private fun SettingsContent(
     onCleanUp: () -> Unit,
     onCrashReports: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
+    onShowFocusing: (Boolean) -> Unit = {},
 ) {
     StoicPushedPage("Settings", onBack) {
         // Part C step 13: the optional account. Signing in opens the sign-in screen; signing out
@@ -92,6 +94,12 @@ private fun SettingsContent(
                     StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, enabled = !state.signingOut)
                 state.accountAvailable -> StoicButton("Sign in", onSignIn, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
                 else -> accountNote(available = false)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+            }
+        }
+
+        if (state.account != null) {
+            SectionCard {
+                SwitchRow("Show when I'm focusing", SHOW_FOCUSING_BODY, state.showFocusing, onShowFocusing)
             }
         }
 
@@ -143,22 +151,29 @@ private fun SettingsContent(
         }
 
         SectionCard {
-            // The whole row is the switch (one tap target, read as a switch by TalkBack), like the
-            // Record preferences; the toggle only draws the state.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = state.crashReports, role = Role.Switch, onValueChange = onCrashReports),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.weight(1f)) { CardHeading("Crash reports", CRASH_REPORTS_BODY) }
-                StoicToggle(checked = state.crashReports, onCheckedChange = null)
-            }
+            SwitchRow("Crash reports", CRASH_REPORTS_BODY, state.crashReports, onCrashReports)
             crashReportsNote(state.crashReportsAvailable)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
         }
 
         LinkCard("About Stoic", "Version, privacy and sound credits", onClick = onOpenAbout, icon = StoicIcons.StoicSymbol, iconSize = 19.dp)
+    }
+}
+
+/**
+ * A card heading with a switch: the whole row is the switch (one tap target, read as a switch by
+ * TalkBack), like the Record preferences; the toggle only draws the state.
+ */
+@Composable
+private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.weight(1f)) { CardHeading(title, body) }
+        StoicToggle(checked = checked, onCheckedChange = null)
     }
 }
 

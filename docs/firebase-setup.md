@@ -138,6 +138,32 @@ session rules are unchanged; the group rules are added below them). About 2 minu
 Nothing else to set up: no indexes. Groups show under **Data** as `groups` (each with its `members`),
 `inviteCodes` and `users` (each user's list of groups).
 
+## 8. Study groups, part two: rules again + the invite link site (Part C step 15b)
+
+Step 15b adds "focusing now", today's focus time, the group goal, cheers and nudges. They need the
+rules once more, and the tappable invite link (`https://stoic-9a515.web.app/join/K7P2QM`) needs a
+small website on Firebase Hosting (free on the Spark plan).
+
+1. **Rules**: as in section 7, paste the whole of `F:\Stoic\firestore.rules` → **Publish**. Do this
+   before installing the 15b build: the app writes the new fields, and the old rules refuse them.
+2. **Log in the Firebase CLI** (once per PC; Node.js and `firebase-tools` are installed): in Claude
+   Code type `! firebase login`, pick your Google account in the browser, allow the access. Claude
+   never picks the account.
+3. **The site** (Claude runs it after you approve): `firebase deploy --only hosting` from `F:\Stoic`.
+   It publishes `hosting/public`: the invite page (`join.html` + `join.js`, shows the code, "Open in
+   Stoic"), a short home page, a 404 page and `.well-known/assetlinks.json`. `firebase.json` and
+   `.firebaserc` (project `stoic-9a515`) are at the repo root; only hosting is in `firebase.json`, so
+   a deploy never touches the rules.
+4. **assetlinks.json** lists the SHA-256 of each key that signs Stoic, so Android opens invite links
+   in the app without asking. Now: the debug key. Add, then deploy again:
+   - the **upload key**'s SHA-256 (`keytool -list -v -keystore <your .jks> -alias <alias>`), once it
+     exists (Part B step 10's guide);
+   - **Play's app signing key** (Play Console → your app → Test and release → App integrity → App
+     signing → SHA-256), because Play re-signs the app: without it, the Play build opens invite
+     links in the browser page instead.
+   Check on a phone: `adb shell pm get-app-links com.ayan.keepup` should say `stoic-9a515.web.app:
+   verified`.
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
@@ -148,11 +174,17 @@ focus time, its category and the phone's time zone offset, plus each day's total
 journeys, goals, videos and photos stay on the phone.
 
 For study groups (Firestore, from step 15a): each group's name, invite code, who made it and when,
-and its member count; for each member, the name they show in groups (their Profile name), the
-group's code, when they joined, and this week's focus time (with the week it belongs to). Only
+its member count and (15b) its weekly goal with the user ID of who set it (shown by their current name; nothing once they leave); for each member, the name
+they show in groups (their Profile name), the group's code, when they joined, this week's focus time
+(with the week it belongs to), (15b) today's focus time (with the date), and while recording when
+the session started and the last heartbeat (every 5 minutes; "focusing now" ends 10 minutes after
+it; off in Settings → "Show when I'm focusing"). Cheers and nudges (15b): type, sender (ID and name
+in groups), receiver ID, the sender's day and the time; only the two of them can read one. Only
 members can read a group and its members; anyone signed in who knows a code can see which group it
 opens and that group's name. Each user's list of their groups is readable only by them. Leaving a
-group deletes the member's line; the last member leaving deletes the group and its code.
+group deletes the member's line and the cheers and nudges they sent or got there; the last member
+leaving deletes the group, its code and all its notes. Invite link pages (Hosting) have no cookies
+or trackers; Hosting keeps the usual web request logs.
 
 For crash reports, see the privacy policy's "Crash reports" section. In short:
 - what crashed and where in the code;

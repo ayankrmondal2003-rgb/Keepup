@@ -5,13 +5,16 @@ import com.ayan.keepup.data.account.awaitResult
 import com.ayan.keepup.data.sync.FirestoreProvider
 import com.ayan.keepup.domain.model.Group
 import com.ayan.keepup.domain.model.GroupMember
+import com.ayan.keepup.domain.model.GroupNote
 import com.ayan.keepup.domain.model.GroupProblem
 import com.ayan.keepup.domain.model.GroupResult
 import com.ayan.keepup.domain.model.JoinPreview
 import com.ayan.keepup.domain.model.Live
 import com.ayan.keepup.domain.model.MemberStats
+import com.ayan.keepup.domain.model.NoteType
 import com.ayan.keepup.domain.repository.GroupRepository
 import com.ayan.keepup.domain.usecase.InviteCodes
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -21,6 +24,7 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Transaction
+import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -149,6 +153,18 @@ class FirestoreGroupRepository @Inject constructor(
 
     override suspend fun leave(uid: String, groupId: String): GroupResult<Unit> = call("leave") { db ->
         val ref = db.collection("groups").document(groupId)
+        // Cheers and nudges go first, while the rules still see a member: the last member takes all
+        // of the group's with it (Firestore doesn't delete a document's subcollections with it),
+        // anyone else the ones they sent and got.
+        val notes = ref.collection("notes")
+        val old = if ((ref.get().awaitResult().getLong("memberCount") ?: 1L) <= 1L) {
+            notes.get().awaitResult().documents
+        } else {
+            notes.whereEqualTo("to", uid).get().awaitResult().documents + notes.whereEqualTo("from", uid).get().awaitResult().documents
+        }
+        old.distinctBy { it.id }.chunked(BATCH_LIMIT).forEach { chunk ->
+            db.batch().apply { chunk.forEach { delete(it.reference) } }.commit().awaitResult()
+        }
         // A transaction, so two people leaving at once can't both think someone else stays.
         db.runTransaction(
             Transaction.Function { tx ->
@@ -169,18 +185,66 @@ class FirestoreGroupRepository @Inject constructor(
     }
 
     override suspend fun publish(uid: String, groupId: String, me: MemberStats): GroupResult<Unit> = call("publish") { db ->
-        db.collection("groups").document(groupId).collection("members").document(uid)
-            .update(
+        val line = mutableMapOf<String, Any?>(
+            "name" to me.name,
+            "weekStart" to me.weekStart.toLong(),
+            "weekSeconds" to me.weekSeconds,
+            "todayDate" to me.todayDate.toLong(),
+            "todaySeconds" to me.todaySeconds,
+            "focusingSince" to me.focusingSince?.let { Timestamp(Date(it)) },
+            "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        // The heartbeat: only while focusing, so it never tells the group when the app was last open.
+        if (me.focusingSince != null) line["beatAt"] = FieldValue.serverTimestamp()
+        db.collection("groups").document(groupId).collection("members").document(uid).update(line).awaitResult()
+        GroupResult.Ok(Unit)
+    }
+
+    override suspend fun setGoal(groupId: String, hours: Int, byUid: String): GroupResult<Unit> = call("goal") { db ->
+        db.collection("groups").document(groupId)
+            .update(mapOf("weeklyGoalHours" to hours.toLong(), "goalSetBy" to byUid))
+            .awaitResult()
+        GroupResult.Ok(Unit)
+    }
+
+    override fun notesTo(uid: String, groupId: String): Flow<Live<List<GroupNote>>> {
+        val db = provider.firestore ?: return flowOf(Live.Failed(GroupProblem.FAILED))
+        return liveQuery(notes(db, groupId).whereEqualTo("to", uid)) { snapshot ->
+            snapshot.documents.mapNotNull { it.toNote(groupId) }
+        }
+    }
+
+    override fun notesSent(uid: String, groupId: String, day: Int): Flow<Live<List<GroupNote>>> {
+        val db = provider.firestore ?: return flowOf(Live.Failed(GroupProblem.FAILED))
+        return liveQuery(notes(db, groupId).whereEqualTo("from", uid).whereEqualTo("day", day.toLong())) { snapshot ->
+            snapshot.documents.mapNotNull { it.toNote(groupId) }
+        }
+    }
+
+    override suspend fun send(note: GroupNote): GroupResult<Unit> = call("send") { db ->
+        notes(db, note.groupId).document(note.id)
+            .set(
                 mapOf(
-                    "name" to me.name,
-                    "weekStart" to me.weekStart.toLong(),
-                    "weekSeconds" to me.weekSeconds,
-                    "updatedAt" to FieldValue.serverTimestamp(),
+                    "type" to note.type.key,
+                    "from" to note.from,
+                    "fromName" to note.fromName,
+                    "to" to note.to,
+                    "day" to note.day.toLong(),
+                    "at" to FieldValue.serverTimestamp(),
                 ),
             )
             .awaitResult()
         GroupResult.Ok(Unit)
     }
+
+    override suspend fun deleteNotes(groupId: String, ids: List<String>): GroupResult<Unit> = call("dismiss") { db ->
+        ids.chunked(BATCH_LIMIT).forEach { chunk ->
+            db.batch().apply { chunk.forEach { delete(notes(db, groupId).document(it)) } }.commit().awaitResult()
+        }
+        GroupResult.Ok(Unit)
+    }
+
+    private fun notes(db: FirebaseFirestore, groupId: String) = db.collection("groups").document(groupId).collection("notes")
 
     override suspend fun myGroupIds(uid: String): GroupResult<List<String>> = call("list") { db ->
         val snapshot = db.collection("users").document(uid).collection("groups").get().awaitResult()
@@ -193,6 +257,8 @@ class FirestoreGroupRepository @Inject constructor(
         "joinedAt" to FieldValue.serverTimestamp(),
         "weekStart" to me.weekStart.toLong(),
         "weekSeconds" to me.weekSeconds,
+        "todayDate" to me.todayDate.toLong(),
+        "todaySeconds" to me.todaySeconds,
         "updatedAt" to FieldValue.serverTimestamp(),
     )
 
@@ -248,6 +314,8 @@ class FirestoreGroupRepository @Inject constructor(
             name = getString("name").orEmpty(),
             code = getString("code").orEmpty(),
             memberCount = (getLong("memberCount") ?: 0L).toInt(),
+            weeklyGoalHours = (getLong("weeklyGoalHours") ?: 0L).toInt(),
+            goalSetBy = getString("goalSetBy"),
         )
     }
 
@@ -258,11 +326,30 @@ class FirestoreGroupRepository @Inject constructor(
             name = name,
             weekStart = (getLong("weekStart") ?: 0L).toInt(),
             weekSeconds = getLong("weekSeconds") ?: 0L,
+            todayDate = (getLong("todayDate") ?: 0L).toInt(),
+            todaySeconds = getLong("todaySeconds") ?: 0L,
+            focusingSince = getTimestamp("focusingSince")?.toDate()?.time,
+            beatAt = getTimestamp("beatAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time,
+        )
+    }
+
+    private fun DocumentSnapshot.toNote(groupId: String): GroupNote? {
+        val type = NoteType.entries.firstOrNull { it.key == getString("type") } ?: return null
+        return GroupNote(
+            id = id,
+            groupId = groupId,
+            type = type,
+            from = getString("from") ?: return null,
+            fromName = getString("fromName").orEmpty(),
+            to = getString("to") ?: return null,
+            day = (getLong("day") ?: 0L).toInt(),
+            atMillis = getTimestamp("at", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time,
         )
     }
 
     private companion object {
         const val TAG = "KeepupGroups"
         const val CODE_ATTEMPTS = 5
+        const val BATCH_LIMIT = 400
     }
 }

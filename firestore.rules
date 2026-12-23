@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Stoic's Cloud Firestore security rules (Part C steps 14 and 15a).
+// Stoic's Cloud Firestore security rules (Part C steps 14, 15a and 15b).
 // To publish: Firebase console → Firestore Database → Rules → replace everything with this file → Publish.
 // (Part C step 17 adds emulator tests for these rules.)
 //
@@ -120,10 +120,15 @@ service cloud.firestore {
         && after.lastEnd == before.lastEnd;
     }
 
-    // ---- Study groups (Part C step 15a) ----
-    //   groups/{gid}               = { name, code, createdBy, createdAt, memberCount }          its members read it
-    //   groups/{gid}/members/{uid} = { name, code, joinedAt, weekStart, weekSeconds, updatedAt } its members read them;
-    //                                each member writes only their own line (name, this week's focus time)
+    // ---- Study groups (Part C steps 15a and 15b) ----
+    //   groups/{gid}               = { name, code, createdBy, createdAt, memberCount,
+    //                                  weeklyGoalHours?, goalSetBy? (a uid) }                     its members read it
+    //   groups/{gid}/members/{uid} = { name, code, joinedAt, weekStart, weekSeconds, updatedAt,
+    //                                  todayDate?, todaySeconds?, focusingSince?, beatAt? }       its members read them;
+    //                                each member writes only their own line (name, this week's and today's focus
+    //                                time, and while recording when they started + a heartbeat at server time)
+    //   groups/{gid}/notes/{type_from_to_day} = { type, from, fromName, to, day, at }  a cheer or nudge; only its
+    //                                sender and receiver read it, either deletes it, one of each kind a day
     //   inviteCodes/{code}         = { groupId, name }  anyone signed in who knows a code can read it; nobody can list them
     //   users/{uid}/groups/{gid}   = { joinedAt }       the user's own list of their groups
     // Making, joining and leaving a group write several of these in one batch; each rule checks the
@@ -159,14 +164,50 @@ service cloud.firestore {
     }
 
     function validMember(d) {
-      return d.keys().hasOnly(['name', 'code', 'joinedAt', 'weekStart', 'weekSeconds', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'code', 'joinedAt', 'weekStart', 'weekSeconds', 'updatedAt',
+                               'todayDate', 'todaySeconds', 'focusingSince', 'beatAt'])
         && d.keys().hasAll(['name', 'code', 'joinedAt', 'weekStart', 'weekSeconds', 'updatedAt'])
         && validName(d.name)
         && d.code is string
         && d.joinedAt is timestamp
         && d.weekStart is int && d.weekStart >= 0 && d.weekStart <= 99991231
         && d.weekSeconds is int && d.weekSeconds >= 0 && d.weekSeconds <= 604800
+        && d.get('todayDate', 0) is int && d.get('todayDate', 0) >= 0 && d.get('todayDate', 0) <= 99991231
+        && d.get('todaySeconds', 0) is int && d.get('todaySeconds', 0) >= 0 && d.get('todaySeconds', 0) <= 86400
+        && (d.get('focusingSince', null) == null
+          || (d.focusingSince is timestamp && d.focusingSince <= request.time + duration.value(10, 'm')))
+        && (d.get('beatAt', null) == null || d.beatAt is timestamp)
         && d.updatedAt == request.time;
+    }
+
+    // yyyymmdd of a moment, in UTC.
+    function dayNumber(t) {
+      return t.year() * 10000 + t.month() * 100 + t.day();
+    }
+
+    // A day that is "today" somewhere on Earth right now (UTC-12 … UTC+14).
+    function isTodaySomewhere(day) {
+      return day == dayNumber(request.time - duration.value(12, 'h'))
+        || day == dayNumber(request.time)
+        || day == dayNumber(request.time + duration.value(14, 'h'));
+    }
+
+    // A cheer to anyone, or a nudge to someone with under a minute of focus on that day; signed with
+    // the sender's own name in the group; the document's ID makes it one of each kind per day.
+    function validNote(gid, noteId, n) {
+      return n.keys().hasOnly(['type', 'from', 'fromName', 'to', 'day', 'at'])
+        && n.keys().hasAll(['type', 'from', 'fromName', 'to', 'day', 'at'])
+        && n.type in ['cheer', 'nudge']
+        && n.from == request.auth.uid
+        && n.to is string && n.to != n.from
+        && n.day is int && isTodaySomewhere(n.day)
+        && noteId == n.type + '_' + n.from + '_' + n.to + '_' + string(n.day)
+        && n.at == request.time
+        && exists(memberPath(gid, n.to))
+        && n.fromName == get(memberPath(gid, request.auth.uid)).data.name
+        && (n.type == 'cheer'
+          || get(memberPath(gid, n.to)).data.get('todayDate', 0) != n.day
+          || get(memberPath(gid, n.to)).data.get('todaySeconds', 0) < 60);
     }
 
     match /groups/{gid} {
@@ -183,6 +224,14 @@ service cloud.firestore {
         && request.resource.data.memberCount == 1
         && getAfter(codePath(request.resource.data.code)).data.groupId == gid
         && existsAfter(memberPath(gid, request.auth.uid));
+
+      // The weekly goal: any member, 0 (none) … 500 hours, signed with their user ID (the app shows
+      // that member's current name, so nothing is left behind when they leave).
+      allow update: if isMember(gid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weeklyGoalHours', 'goalSetBy'])
+        && request.resource.data.weeklyGoalHours is int
+        && request.resource.data.weeklyGoalHours >= 0 && request.resource.data.weeklyGoalHours <= 500
+        && request.resource.data.goalSetBy == request.auth.uid;
 
       // Only memberCount changes, by one, as the requester's own member line appears or goes.
       allow update: if signedIn()
@@ -210,22 +259,43 @@ service cloud.firestore {
         allow create: if isOwner(uid)
           && validMember(request.resource.data)
           && request.resource.data.joinedAt == request.time
+          && request.resource.data.get('beatAt', request.time) == request.time
           && request.resource.data.code == getAfter(groupPath(gid)).data.code
           && existsAfter(myGroupPath(uid, gid))
           && ((!exists(groupPath(gid)) && getAfter(groupPath(gid)).data.memberCount == 1)
             || (exists(groupPath(gid))
               && getAfter(groupPath(gid)).data.memberCount == get(groupPath(gid)).data.memberCount + 1));
 
-        // A member updates only their own name and this week's focus time.
+        // A member updates only their own name, focus times and "focusing now"; a heartbeat is server time.
         allow update: if isOwner(uid)
           && validMember(request.resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'weekStart', 'weekSeconds', 'updatedAt']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['name', 'weekStart', 'weekSeconds', 'todayDate', 'todaySeconds', 'focusingSince', 'beatAt', 'updatedAt'])
+          && (!('beatAt' in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.beatAt == request.time);
 
         // Leaving: the user's list loses the group, and memberCount drops by one (or the group goes).
         allow delete: if isOwner(uid)
           && !existsAfter(myGroupPath(uid, gid))
           && (!existsAfter(groupPath(gid))
             || getAfter(groupPath(gid)).data.memberCount == get(groupPath(gid)).data.memberCount - 1);
+      }
+
+      match /notes/{noteId} {
+        // Reading a note that doesn't exist (yet) tells nothing; others' notes stay private.
+        allow get: if isMember(gid)
+          && (resource == null || resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+        allow list: if isMember(gid) && resource.data.to == request.auth.uid;
+        allow list: if isMember(gid) && resource.data.from == request.auth.uid;
+        // The last member, leaving, deletes every note with the group.
+        allow list: if isMember(gid) && get(groupPath(gid)).data.memberCount == 1;
+        allow create: if isMember(gid) && validNote(gid, noteId, request.resource.data);
+        allow update: if false;
+        // The receiver closes old ones; anyone leaving takes the ones they sent and got; the last
+        // member takes all of them.
+        allow delete: if isMember(gid)
+          && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid
+            || get(groupPath(gid)).data.memberCount == 1);
       }
     }
 

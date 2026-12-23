@@ -147,6 +147,10 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
     **No**: other members see them only after the user joins a group, which Play's form treats as a
     transfer the user starts and expects (re-read the form's "sharing" help when filling it in). Add
     **App functionality** as a purpose for Name if it isn't ticked yet.
+  - **From step 15b:** still no new data type: today's focus time, "focusing now", the group goal and
+    cheers/nudges are all **App activity → Other actions** (and Name). Before the Play build, add Play's
+    app signing key SHA-256 to `hosting/public/.well-known/assetlinks.json` and deploy (see
+    `docs/firebase-setup.md` section 8), or invite links open the web page instead of the app.
   These answers were checked against Play's Data safety help and Firebase's data disclosure page on
   23 Dec 2026; Play changes the form's wording now and then, so match by meaning.
 - **App category:** Productivity. **Contact details:** the email above.

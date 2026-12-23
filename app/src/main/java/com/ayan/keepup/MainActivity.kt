@@ -27,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
+import com.ayan.keepup.domain.usecase.InviteLinks
 import com.ayan.keepup.domain.usecase.MakeTimelapse
+import com.ayan.keepup.domain.usecase.PendingInvite
 import com.ayan.keepup.domain.repository.AccountRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.feature.onboarding.OnboardingScreen
@@ -50,16 +52,22 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var timelapses: MakeTimelapse
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var accounts: AccountRepository
+    @Inject lateinit var pendingInvite: PendingInvite
 
     /** "Start session" taps on the home-screen widget (A6), each handled once by the nav host. */
     private val recordRequests = Channel<Unit>(Channel.CONFLATED)
     private val openRecord = recordRequests.receiveAsFlow()
+
+    /** Invite links (Part C step 15b): open Ranks, where the waiting code is shown. */
+    private val ranksRequests = Channel<Unit>(Channel.CONFLATED)
+    private val openRanks = ranksRequests.receiveAsFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Opened from the widget's button (not on a re-creation, which would open Record again).
         val fromWidget = savedInstanceState == null && intent?.action == ACTION_RECORD
         if (fromWidget) recordRequests.trySend(Unit)
+        if (savedInstanceState == null) takeInviteLink(intent)
         // Time-lapses are only made while the app is on screen (started = visible). This is
         // the only activity, so its start/stop is the whole app's.
         lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -107,7 +115,7 @@ class MainActivity : ComponentActivity() {
                     // Ready before the splash dissolves (Figma: dissolve, 220 ms, ease-out).
                     if (appReady) {
                         when (onboardingDone == true || finishedOnboarding) {
-                            true -> KeepupNavHost(openRecord = openRecord)
+                            true -> KeepupNavHost(openRecord = openRecord, openRanks = openRanks)
                             false -> when {
                                 onboardingDone != false -> Unit
                                 showingSignIn -> SignInScreen(
@@ -146,6 +154,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == ACTION_RECORD) recordRequests.trySend(Unit)
+        takeInviteLink(intent)
+    }
+
+    /** An invite link (https://stoic-9a515.web.app/join/K7P2QM): its code waits for Ranks. */
+    private fun takeInviteLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val data = intent.data ?: return
+        val code = InviteLinks.codeIn(data.host, data.path) ?: return
+        pendingInvite.offer(code)
+        ranksRequests.trySend(Unit)
     }
 
     companion object {

@@ -5,11 +5,14 @@ import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.Account
 import com.ayan.keepup.domain.model.Group
 import com.ayan.keepup.domain.model.GroupMember
+import com.ayan.keepup.domain.model.GroupNote
 import com.ayan.keepup.domain.model.GroupProblem
+import com.ayan.keepup.domain.model.InboxNote
 import com.ayan.keepup.domain.model.GroupResult
 import com.ayan.keepup.domain.model.JoinPreview
 import com.ayan.keepup.domain.model.Live
 import com.ayan.keepup.domain.model.MemberStats
+import com.ayan.keepup.domain.model.NoteType
 import com.ayan.keepup.domain.model.SyncRecord
 import com.ayan.keepup.domain.repository.AccountRepository
 import com.ayan.keepup.domain.repository.GroupRepository
@@ -27,8 +30,13 @@ import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -54,6 +62,8 @@ object InviteCodes {
         if (squeezed.length == LENGTH && squeezed.all { it in ALPHABET }) return squeezed
         return TOKEN.findAll(upper).lastOrNull()?.value
     }
+
+    fun isValid(code: String): Boolean = code.length == LENGTH && code.all { it in ALPHABET }
 }
 
 /** Weeks for the leaderboard: Monday to Sunday, in the phone's time zone (as Productivity). */
@@ -102,6 +112,131 @@ object GroupLeaderboard {
     }
 }
 
+/**
+ * Invite links (step 15b): https://stoic-9a515.web.app/join/K7P2QM opens Stoic on Ranks with the
+ * code (an Android App Link, verified through the site's assetlinks.json); without Stoic the page
+ * shows the code.
+ */
+object InviteLinks {
+    const val HOST = "stoic-9a515.web.app"
+    const val PATH_PREFIX = "/join/"
+
+    fun link(code: String): String = "https://$HOST$PATH_PREFIX$code"
+
+    /** The code in a link's path ("/join/K7P2QM", any case, an ending "/" allowed), or null. */
+    fun codeIn(host: String?, path: String?): String? {
+        if (!host.equals(HOST, ignoreCase = true) || path == null || !path.startsWith(PATH_PREFIX)) return null
+        val code = path.removePrefix(PATH_PREFIX).trimEnd('/').uppercase(Locale.ROOT)
+        return code.takeIf { InviteCodes.isValid(it) }
+    }
+}
+
+/**
+ * An invite link the app was opened with, waiting until Ranks can show it (after sign-in, if
+ * needed). Only the newest one is kept.
+ */
+@Singleton
+class PendingInvite @Inject constructor() {
+    private val pending = MutableStateFlow<String?>(null)
+    val code: StateFlow<String?> = pending.asStateFlow()
+
+    fun offer(code: String) {
+        pending.value = code
+    }
+
+    /** The waiting code, once: null afterwards. */
+    fun take(): String? = pending.getAndUpdate { null }
+}
+
+/** "Focusing now" (step 15b): a member is focusing while their heartbeat is fresh. */
+object GroupPresence {
+    /** How often a recording phone refreshes its "focusing" mark. */
+    const val BEAT_MS = 5 * 60_000L
+
+    /** A mark older than this is stale (the app was closed or crashed mid-session). */
+    const val EXPIRY_MS = 10 * 60_000L
+
+    fun isFocusing(member: GroupMember, nowMillis: Long): Boolean {
+        val beat = member.beatAt ?: return false
+        return member.focusingSince != null && nowMillis - beat <= EXPIRY_MS
+    }
+
+    /** Who is focusing now, longest first. */
+    fun focusing(members: List<GroupMember>, nowMillis: Long): List<GroupMember> =
+        members.filter { isFocusing(it, nowMillis) }.sortedBy { it.focusingSince }
+
+    /** A running session counts at most this long (a mark left by a phone with a wrong clock). */
+    const val MAX_SESSION_MS = 24L * 3600 * 1000
+
+    /** Today's focus time as the member's line has it; a line from another day counts 0. */
+    fun todaySeconds(member: GroupMember, today: Int): Long = if (member.todayDate == today) member.todaySeconds else 0L
+
+    /**
+     * Today's time including the session they are recording now: a running session is synced only
+     * once it ends, so the line's today leaves it out. Shown on the faces and the member card alike.
+     */
+    fun todaySecondsNow(member: GroupMember, today: Int, nowMillis: Long): Long {
+        val since = member.focusingSince?.takeIf { isFocusing(member, nowMillis) } ?: return todaySeconds(member, today)
+        return todaySeconds(member, today) + (nowMillis - since).coerceIn(0, MAX_SESSION_MS) / 1000
+    }
+}
+
+/** One part of the group goal's bar: a member's share, or "3 others" together ([uid] null). */
+data class GoalShare(val uid: String?, val name: String, val seconds: Long, val isMe: Boolean)
+
+data class GroupGoalProgress(
+    val goalSeconds: Long,
+    val totalSeconds: Long,
+    /** Biggest first, at most [GroupGoals.SHARES_SHOWN] members plus "others". */
+    val shares: List<GoalShare>,
+    /** Who set the goal: their user ID, and their name while they are a member. */
+    val setByUid: String?,
+    val setByName: String?,
+) {
+    val reached: Boolean get() = totalSeconds >= goalSeconds
+    val leftSeconds: Long get() = (goalSeconds - totalSeconds).coerceAtLeast(0)
+}
+
+/** The group's weekly goal (step 15b): everyone's week totals added up against it. */
+object GroupGoals {
+    const val STEP_HOURS = 5
+    const val SHARES_SHOWN = 4
+
+    /** A first suggestion: 10 hours a member, in steps of 5, 5..500. */
+    fun suggested(memberCount: Int): Int = (memberCount * 10).coerceIn(STEP_HOURS, Group.MAX_GOAL_HOURS)
+
+    fun progress(group: Group, members: List<GroupMember>, myUid: String, monday: LocalDate): GroupGoalProgress? {
+        if (group.weeklyGoalHours <= 0) return null
+        val week = GroupWeeks.number(monday)
+        val sorted = members
+            .map { it to if (it.weekStart == week) it.weekSeconds else 0L }
+            .filter { it.second > 0 }
+            .sortedWith(compareByDescending<Pair<GroupMember, Long>> { it.second }.thenBy { it.first.name.lowercase(Locale.ROOT) })
+        val shown = sorted.take(SHARES_SHOWN).map { (m, s) -> GoalShare(m.uid, m.name, s, m.uid == myUid) }
+        val rest = sorted.drop(SHARES_SHOWN)
+        val others = if (rest.isEmpty()) emptyList() else listOf(GoalShare(null, if (rest.size == 1) "1 other" else "${rest.size} others", rest.sumOf { it.second }, false))
+        val setter = members.firstOrNull { it.uid == group.goalSetBy }
+        return GroupGoalProgress(group.weeklyGoalHours * 3600L, sorted.sumOf { it.second }, shown + others, group.goalSetBy, setter?.name)
+    }
+}
+
+/** Who a nudge can go to (step 15b): another member with no focus today, not focusing, not nudged by you today. */
+object Nudges {
+    /** Under a minute today counts as nothing, as everywhere in Stoic. */
+    const val SOME_FOCUS_SECONDS = 60L
+
+    fun canNudge(member: GroupMember, myUid: String, today: Int, nowMillis: Long): Boolean =
+        member.uid != myUid &&
+            GroupPresence.todaySeconds(member, today) < SOME_FOCUS_SECONDS &&
+            !GroupPresence.isFocusing(member, nowMillis)
+
+    /** The member the nudge card offers: the first by name who can be nudged and hasn't been today. */
+    fun candidate(members: List<GroupMember>, myUid: String, today: Int, nowMillis: Long, nudgedToday: Set<String>): GroupMember? =
+        members
+            .filter { canNudge(it, myUid, today, nowMillis) && it.uid !in nudgedToday }
+            .minByOrNull { it.name.lowercase(Locale.ROOT) }
+}
+
 object GroupNames {
     /** A group or member name as stored: trimmed, single spaces, at most 30 characters. */
     fun tidy(input: String): String =
@@ -143,12 +278,77 @@ class StudyGroups @Inject constructor(
 
     fun members(groupId: String): Flow<Live<List<GroupMember>>> = groups.members(groupId)
 
-    /** What the user's member lines say: their name and this week's synced focus time. */
-    suspend fun myStats(account: Account, zone: ZoneId): MemberStats {
+    /**
+     * What the user's member lines say: their name, this week's and today's synced focus time, and
+     * [focusingSince] (the session being recorded; null when not recording or hidden in Settings).
+     */
+    suspend fun myStats(account: Account, zone: ZoneId, focusingSince: Long? = null): MemberStats {
         val name = GroupNames.shown(settings.settings.first().displayName, account)
-        val monday = GroupWeeks.monday(today(zone))
-        val seconds = GroupWeeks.weekSeconds(records.records(account.uid), monday).coerceIn(0, MAX_WEEK_SECONDS)
-        return MemberStats(name, GroupWeeks.number(monday), seconds)
+        val today = today(zone)
+        val monday = GroupWeeks.monday(today)
+        val synced = records.records(account.uid).filter { it.refused == null }
+        val week = GroupWeeks.weekSeconds(synced, monday).coerceIn(0, MAX_WEEK_SECONDS)
+        val todayNumber = GroupWeeks.number(today)
+        val todaySeconds = synced.filter { it.day == todayNumber }.sumOf { it.credited }.coerceIn(0, MAX_DAY_SECONDS)
+        return MemberStats(name, GroupWeeks.number(monday), week, todayNumber, todaySeconds, focusingSince)
+    }
+
+    /** Sets the group's weekly goal in hours (0 removes it). */
+    suspend fun setGoal(group: Group, hours: Int): GroupResult<Unit> {
+        val account = accounts.account.value ?: return GroupResult.Problem(GroupProblem.FAILED)
+        return groups.setGoal(group.id, hours.coerceIn(0, Group.MAX_GOAL_HOURS), account.uid)
+    }
+
+    /** Cheers or nudges [to] (one of each kind a day). */
+    suspend fun send(type: NoteType, groupId: String, to: GroupMember, zone: ZoneId): GroupResult<Unit> {
+        val account = accounts.account.value ?: return GroupResult.Problem(GroupProblem.FAILED)
+        if (to.uid == account.uid) return GroupResult.Problem(GroupProblem.FAILED)
+        val day = GroupWeeks.number(today(zone))
+        val name = GroupNames.shown(settings.settings.first().displayName, account)
+        return groups.send(GroupNote(GroupNote.id(type, account.uid, to.uid, day), groupId, type, account.uid, name, to.uid, day, null))
+    }
+
+    /**
+     * Cheers and nudges sent to the user in any of their groups that weren't closed yet (newer than
+     * [com.ayan.keepup.domain.model.UserSettings.notesSeenAt]), newest first.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val inbox: Flow<List<InboxNote>> = combine(
+        accounts.account.map { it?.uid }.distinctUntilChanged(),
+        mine.map { live -> (live as? Live.Ready)?.value.orEmpty().map { it.id to it.name } }.distinctUntilChanged(),
+    ) { uid, list -> uid to list }
+        .flatMapLatest { (uid, list) ->
+            if (uid == null || list.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(
+                    list.map { (id, name) ->
+                        groups.notesTo(uid, id).map { live -> (live as? Live.Ready)?.value.orEmpty().map { InboxNote(it, name) } }
+                    },
+                ) { parts -> parts.flatMap { it } }
+            }
+        }
+        .combine(settings.settings.map { it.notesSeenAt }.distinctUntilChanged()) { notes, seen ->
+            notes.filter { (it.note.atMillis ?: Long.MAX_VALUE) > seen }.sortedByDescending { it.note.atMillis ?: Long.MAX_VALUE }
+        }
+
+    /** What the user sent in one group on [day]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun sent(groupId: String, day: Int): Flow<Live<List<GroupNote>>> = accounts.account.map { it?.uid }.distinctUntilChanged().flatMapLatest { uid ->
+        if (uid == null) flowOf(Live.Ready(emptyList())) else groups.notesSent(uid, groupId, day)
+    }
+
+    /**
+     * Closes the shown cheers and nudges: remembered as seen; the ones from before yesterday are
+     * deleted too (today's stay, so their sender can't send the same kind twice in a day).
+     */
+    suspend fun markSeen(notes: List<InboxNote>, zone: ZoneId) {
+        val newest = notes.mapNotNull { it.note.atMillis }.maxOrNull() ?: return
+        settings.setNotesSeenAt(newest)
+        val keepFrom = GroupWeeks.number(today(zone).minusDays(1))
+        notes.map { it.note }.filter { it.day < keepFrom }.groupBy { it.groupId }.forEach { (groupId, old) ->
+            groups.deleteNotes(groupId, old.map { it.id })
+        }
     }
 
     /** The group an invite code (or a pasted invite message) is for. */
@@ -205,5 +405,6 @@ class StudyGroups @Inject constructor(
     companion object {
         /** The rules' cap on a member line's week total (7 × 24 h). */
         const val MAX_WEEK_SECONDS = 7L * 24 * 3600
+        const val MAX_DAY_SECONDS = 24L * 3600
     }
 }

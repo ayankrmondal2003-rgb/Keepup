@@ -92,6 +92,17 @@ object StoicColors {
     // ---- Time-lapse studio (03a Creating, 03c Share sheet) ------------------------------
     val ProgressTrack = Color(0xFFD9E4D8)
     val ProgressFill = Color(0xFF719178)
+
+    // ---- Study groups (Part C step 15b) ----------------------------------------------------
+    /** Figma's "Active status" dot before "3 focusing now" (32:227). */
+    val LiveDot = Color(0xFF76917A)
+    /** The same dot when nobody is focusing (the toggle's off track). */
+    val LiveDotIdle = Color(0xFFD1DAD0)
+    /**
+     * The group goal's bar (not in Figma, the chart greens): the user's share in [Primary], other
+     * members in these in turn, "3 others" in [ChartGuide], on a [Tint] track.
+     */
+    val GoalShares = listOf(Color(0xFF719178), Color(0xFF8AA48C), Color(0xFFBFD2BD))
     /** Dims the studio behind the share sheet (30%). */
     val ScrimShare = Color(0x4D19241D)
 

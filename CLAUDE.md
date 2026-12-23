@@ -806,7 +806,9 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
     (Firebase Hosting; Node.js + Firebase CLI on this PC) in C15b. Names: **the Profile name**, defaulting to the Google
     first name; no usernames, no search (people join only by code). Global tab: **"coming later"** until App Check (S6).
     Joining another person's group is tested **on the emulator in C17** (only one account on the F62).
-    C15a built (24 Dec 2026), no Figma frames for the new parts: phone stills shown for approval.
+    C15a done (24 Dec 2026, approved with "next"; Claude's six choices kept: synced sessions by start day count, the first
+    group saves the Google first name as the Profile name, the group list as a dialog, the invite code on the card until
+    15b, limits 50 members / 10 groups / 30-character names, notes stay until closed). No Figma frames: phone stills approved.
     - Firestore (`firestore.rules`, group rules added below the session rules; the owner published them):
       `groups/{gid}` = name, code, createdBy, createdAt, memberCount (members read it; only memberCount changes, by one,
       as the requester's own line appears/goes; ≤50); `groups/{gid}/members/{uid}` = name, code, joinedAt, weekStart
@@ -856,6 +858,66 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
       Profile "Probe Owls and 1 more group" → Leave both (last member: deleted; "8NHEC5" then "No group has the code") →
       probe: 0 groups. Test session discarded (removed from the account), settings restored (byte-identical), every table
       identical to the backup, thumbnails/time-lapses intact.
+    C15b built (24 Dec 2026), no Figma frames for the new parts (Figma's group card has the "N focusing now" line): phone
+    stills + debug stills with sample members shown for approval. Owner's answers: **"focusing now" on by default with a
+    switch** (Settings "Show when I'm focusing"; heartbeat every 5 min, gone 10 min after the last; pauses and breaks read
+    as not focusing); **any member sets the group goal** (the card says who; no goal until someone sets one); **today's
+    time is shared** (nudges only to members with nothing today, one a day per person; cheers to anyone, one a day per
+    person; the faces show today's time); **the App Link in C15b** (Firebase Hosting, deployed by Claude with the owner's
+    approval).
+    - Firestore (`firestore.rules`): member lines gain optional `todayDate`, `todaySeconds` (≤86,400), `focusingSince`
+      (Timestamp ≤ now + 10 min, null = not focusing), `beatAt` (must be the server time when written); groups gain
+      `weeklyGoalHours` (0–500, 0 = none) + `goalSetBy` (**the setter's uid**, changed on the phone check from a name so
+      a renamed or departed member leaves nothing behind; the card shows their current name, nothing once they left);
+      any member updates only those two. `groups/{gid}/notes/{type_from_to_day}` = type cheer/nudge, from (= auth),
+      fromName (= the sender's member name), to (a member, not self), day (today somewhere on Earth, UTC−12…+14), at
+      (= server time); a nudge only when the target's line has under 60 s for that day; the ID makes it one of each a
+      day per pair; no updates; read/delete by sender or receiver (or anyone when the group has one member).
+    - Domain (`usecase/Groups.kt`): `InviteLinks` (https://stoic-9a515.web.app/join/CODE ↔ code), `PendingInvite`
+      (@Singleton, a link's code until Ranks takes it), `GroupPresence` (BEAT_MS 5 min, EXPIRY_MS 10 min, `isFocusing`,
+      `focusing` longest first, `todaySecondsNow` = the line's today + the running session, used by faces and the member
+      card alike), `GroupGoals` (`suggested` = 10 h × members, 5..500 in steps of 5; `progress` → `GroupGoalProgress`:
+      top 4 shares + "N others"), `Nudges` (`canNudge`, `candidate`), `StudyGroups.setGoal/send/inbox/sent/markSeen`
+      (notes seen are remembered in `UserSettings.notesSeenAt`; notes older than yesterday deleted on close; leaving
+      deletes the notes you sent and got; the last member leaving deletes all).
+    - `GroupStatsPublisher`: also writes today's synced time and, while the camera records (RECORDING/STARTING) and the
+      switch is on, `focusingSince` = the session start + a `beatAt` every 5 min; pause/stop/switch off → null. Log
+      `KeepupGroups`: "week total sent to N of M groups (focusing | heartbeat N | not focusing)".
+    - Ranks: InboxCard ("Maya and Leo cheered you on · In Night Owls", close = seen) → group card (Figma's line: LiveDot
+      + "2 focusing now" + names, or the idle dot + "Nobody focusing right now"; then "Invite code …" + Invite) →
+      "Focusing now" faces (48 dp initial with a LiveDot ring, name, "2h 15m today") → the board (other rows open the
+      member card) → GoalCard ("GOAL THIS WEEK · Set by Maya · Change", hero total "of 60h together", a bar of shares in
+      `StoicColors.GoalShares`, legend, "16h 30m to go · 4 days left"; none: "Group goal" + Soft "Set a goal") → NudgeCard
+      ("Sam hasn't focused yet today" + Dark "Nudge") → footer ("Tap a friend to cheer them on." with 2+ members).
+      Member card: initial, name, "10h 30m this week · 1h 35m today", "Focusing now", "Cheer Maya on" / "Cheered today",
+      "Send a nudge" / "Nudged today", Close. Goal dialog: − / + stepper, "About 10h each for 6 members", Save goal,
+      "Remove the goal". New tokens `LiveDot` #76917A (Figma 32:227), `LiveDotIdle` #D1DAD0, `GoalShares`.
+    - Invite message: "Join my study group "X" on Stoic and let's compare focus time each week:
+      https://stoic-9a515.web.app/join/CODE … Or open Stoic → Ranks → Join with a code and enter CODE". App Link: an
+      autoVerify intent filter on MainActivity (https, stoic-9a515.web.app, /join/); `MainActivity.takeInviteLink` (cold
+      start and onNewIntent) → `PendingInvite` → Ranks tab (not while recording) → the usual join confirm. Signed out:
+      the sign-in card says "Sign in to join your friend's group".
+    - Hosting (`firebase.json`, `.firebaserc`, `hosting/public/`): `/.well-known/assetlinks.json` (the debug key's SHA-256
+      for now; add the upload key's and Play's app-signing key's before the Play build, `docs/firebase-setup.md` §8),
+      `/join/<code>` → `join.html` + `join.js` (shows the code, an "Open in Stoic" intent link, how to join by hand; no
+      cookies, no trackers, strict CSP), index and 404. Deploy: `firebase deploy --only hosting --project stoic-9a515`.
+    - Settings: "Show when I'm focusing" card for signed-in users (SwitchRow, also used by Crash reports). Sign-in screen
+      and "who sees what" texts mention today's time and recording. Privacy policy and `docs/firebase-setup.md` updated
+      (the policy is still dated 24 Dec 2026).
+    - Debug: `SyncRulesProbeActivity --es mode groups` now shows today, focusing yes/no, the last beat's age and the goal;
+      `groupprobe` adds 4 allowed (goal, heartbeat, list notes to me / mine today) and 12 refused (goal 501 h, signed as
+      someone else, signed with a name, goal + rename, phone-clock heartbeat, over 24 h today, focusing from tomorrow,
+      cheer to self, cheer/nudge to a non-member, wrong ID, last year). `RanksStillActivity --es show board|member|goal`
+      draws Ranks with sample members (debug builds only; the app never shows made-up people).
+    - Checks: build + 343 unit tests (`GroupsLiveTest.kt`: InviteLinks, GroupPresence, GroupGoals, Nudges, StudyGroups
+      live, Ranks texts). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-C15b\`): `pm get-app-links` →
+      verified; made "Probe Owls" (C5C 9RS) → "Nobody focusing right now", Set a goal (10h suggested) → 20h → "0m of 20h
+      together"; probe 8 allowed / 29 denied; recording → "focusing" at once, "heartbeat 1" at 5:00; force-stop
+      mid-session → dump "focusing yes, last beat 25 s ago" then after recovery "not focusing", 324 s today; goal 5h →
+      bar "You 5m"; links from a cold start and from Profile → Ranks "You're already in that group." / "No group has the
+      code ZZZZZZ…"; switch off → a 12-s recording sent nothing; sample stills (faces, inbox, goal shares, nudge, member
+      card, goal dialog). Not testable with one account (C17's emulator): other members focusing, receiving and sending
+      cheers and nudges, joining through a link from another account.
 16. Cheers/nudges: in-app banners + a background check every 15+ min with local notifications (no Blaze);
     keep a seam to switch to Cloud Functions + FCM later. POST_NOTIFICATIONS asked only when joining a
     circle. INTERNET approved.
@@ -1242,7 +1304,7 @@ done (approved 23 Dec with "next", Claude's four choices kept). Part A complete.
 "next"). B9 (privacy policy + About links) done (approved 23 Dec with "next"; the owner publishes the
 `stoic-privacy` repo). B10 (release build + Play guide) done (approved 23 Dec: "ok"). B11 (Android 9 emulator + the tab bar gap
 fix) done (approved 23 Dec with "next"). B12 (Crashlytics; B8 was done as R9's onboarding) done (approved 23 Dec with "next"). Part B
-complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) done (approved 23 Dec: "ok"). Now: C15 (Study circle): C15a (groups, invite codes, weekly leaderboard) built 24 Dec, awaiting the owner's check; then C15b.** Goal: Strava's features that make sense for focus/study
+complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) done (approved 23 Dec: "ok"). Now: C15 (Study circle): C15a (groups, invite codes, weekly leaderboard) done (approved 24 Dec with "next"). C15b (focusing now, group goal, cheers, nudges, App Link) built, awaiting the owner's check.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

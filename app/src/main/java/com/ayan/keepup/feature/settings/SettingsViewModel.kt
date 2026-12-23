@@ -51,6 +51,8 @@ data class SettingsUiState(
     val signingOut: Boolean = false,
     /** Session sync for the signed-in account (Part C step 14). */
     val sync: SyncStatus = SyncStatus(SyncPhase.SIGNED_OUT),
+    /** Study groups see "focusing now" while this phone records (Part C step 15b). */
+    val showFocusing: Boolean = true,
 )
 
 /** Settings (opened from Profile): daily goal, how long full recordings stay, and storage. */
@@ -80,6 +82,7 @@ class SettingsViewModel @Inject constructor(
             dailyGoalMinutes = s.dailyGoalMinutes,
             weeklyStreakTarget = s.weeklyStreakTarget,
             crashReports = s.crashReports,
+            showFocusing = s.showFocusing,
             account = account,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
@@ -112,6 +115,11 @@ class SettingsViewModel @Inject constructor(
 
     fun pickWeeklyTarget(days: Int) {
         viewModelScope.launch { settings.setWeeklyStreakTarget(days) }
+    }
+
+    /** GroupStatsPublisher follows it: off clears "focusing now" in every group at once. */
+    fun setShowFocusing(enabled: Boolean) {
+        viewModelScope.launch { settings.setShowFocusing(enabled) }
     }
 
     /** KeepupApplication passes the new value on to Crashlytics. */

@@ -2,6 +2,7 @@ package com.ayan.keepup.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -56,13 +57,23 @@ import kotlinx.serialization.Serializable
  * Progress is the first tab and the bottom of the back stack (Home is gone in the Stoic
  * design); it shows Productivity. Record is a full-screen camera
  * opened on top of the tab it was tapped from. [openRecord] asks for Record from outside
- * (the home-screen widget's "Start session").
+ * (the home-screen widget's "Start session"); [openRanks] for Ranks (an invite link, step 15b).
  */
 @Composable
-fun KeepupNavHost(navController: NavHostController = rememberNavController(), openRecord: Flow<Unit> = emptyFlow()) {
+fun KeepupNavHost(
+    navController: NavHostController = rememberNavController(),
+    openRecord: Flow<Unit> = emptyFlow(),
+    openRanks: Flow<Unit> = emptyFlow(),
+) {
     val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab) }
     LaunchedEffect(openRecord) {
         openRecord.collect { navController.navigate(RecordRoute) { launchSingleTop = true } }
+    }
+    LaunchedEffect(openRanks) {
+        openRanks.collect {
+            // Never over a session on the Record screen: the invite waits until Ranks is opened.
+            if (navController.currentDestination?.hasRoute<RecordRoute>() != true) navController.openTab(StoicTab.Ranks)
+        }
     }
     NavHost(navController = navController, startDestination = ProgressRoute) {
         composable<ProgressRoute> {

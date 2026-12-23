@@ -1,0 +1,17 @@
+/* Stoic's colours (the app's design tokens); system fonts only, nothing loaded from elsewhere. */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #F8F8F2; color: #252D26; }
+body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 420px; margin: 0 auto; padding: 40px 26px 48px; }
+.logo { display: flex; align-items: center; gap: 9px; font-size: 22px; font-weight: 500; letter-spacing: -0.9px; color: #3E5846; }
+.logo svg { width: 22px; height: 24px; }
+h1 { margin: 34px 0 8px; font-size: 30px; line-height: 1.15; font-weight: 500; letter-spacing: -1px; }
+p { margin: 0 0 14px; color: #59655A; }
+.card { margin: 24px 0; padding: 16px; border-radius: 16px; background: #E8EEE4; }
+.label { margin: 0 0 4px; font-size: 10px; font-weight: 600; letter-spacing: 1.45px; color: #59655A; }
+.code { margin: 0; font-size: 34px; font-weight: 500; letter-spacing: 3px; color: #252D26; }
+.button { display: block; margin: 0 0 12px; padding: 15px; border-radius: 12px; background: #31463A; color: #FEFEFA; text-align: center; font-weight: 600; text-decoration: none; }
+ol { margin: 0 0 14px; padding-left: 20px; color: #59655A; }
+li { margin: 4px 0; }
+.small { font-size: 12px; }
+a { color: #42614C; }

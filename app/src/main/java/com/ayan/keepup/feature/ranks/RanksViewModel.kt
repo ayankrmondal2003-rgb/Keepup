@@ -6,23 +6,34 @@ import androidx.lifecycle.viewModelScope
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.Account
 import com.ayan.keepup.domain.model.Group
+import com.ayan.keepup.domain.model.GroupMember
+import com.ayan.keepup.domain.model.GroupNote
 import com.ayan.keepup.domain.model.GroupResult
+import com.ayan.keepup.domain.model.InboxNote
 import com.ayan.keepup.domain.model.JoinPreview
 import com.ayan.keepup.domain.model.Live
+import com.ayan.keepup.domain.model.NoteType
 import com.ayan.keepup.domain.repository.AccountRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
+import com.ayan.keepup.domain.usecase.GroupGoalProgress
+import com.ayan.keepup.domain.usecase.GroupGoals
 import com.ayan.keepup.domain.usecase.GroupLeaderboard
 import com.ayan.keepup.domain.usecase.GroupNames
+import com.ayan.keepup.domain.usecase.GroupPresence
 import com.ayan.keepup.domain.usecase.GroupWeeks
 import com.ayan.keepup.domain.usecase.InviteCodes
 import com.ayan.keepup.domain.usecase.LeaderRow
+import com.ayan.keepup.domain.usecase.Nudges
+import com.ayan.keepup.domain.usecase.PendingInvite
 import com.ayan.keepup.domain.usecase.StudyGroups
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,10 +45,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 
 enum class RanksTab { GROUPS, GLOBAL }
 
@@ -50,31 +61,64 @@ data class RanksActivity(
     val joinPreview: JoinPreview? = null,
 )
 
+/** What the selected group's member lines say (step 15b), besides the ranking. */
+data class GroupLive(
+    val board: Live<List<LeaderRow>> = Live.Loading,
+    /** Members recording right now, longest first. */
+    val focusing: List<FocusingFace> = emptyList(),
+    /** Null when the group has no goal. */
+    val goal: GroupGoalProgress? = null,
+    /** The member the nudge card offers, if any. */
+    val nudge: GroupMember? = null,
+    val members: Map<String, GroupMember> = emptyMap(),
+    /** IDs of the cheers and nudges the user sent in this group today. */
+    val sentToday: Set<String> = emptySet(),
+    /** Today as yyyymmdd and the days left in the week (today included). */
+    val today: Int = 0,
+    val daysLeft: Int = 7,
+    /** The clock these were worked out at (every 30 s). */
+    val nowMillis: Long = 0L,
+)
+
 data class RanksUiState(
     val account: Account? = null,
     val tab: RanksTab = RanksTab.GROUPS,
     /** Null while signed out. */
     val groups: Live<List<Group>>? = null,
     val selected: Group? = null,
-    /** The selected group's ranking this week; null without a group. */
-    val board: Live<List<LeaderRow>>? = null,
+    /** The selected group's ranking and live parts; null without a group. */
+    val live: GroupLive? = null,
     /** "Dec 21–27". */
     val week: String = "",
     /** The name members see ("Ayan"), for the texts that say so. */
     val myName: String = "",
+    /** Cheers and nudges the user got and hasn't closed. */
+    val inbox: List<InboxNote> = emptyList(),
+    /** An invite link opened Stoic while signed out: it waits for the sign-in. */
+    val invitePending: Boolean = false,
     val activity: RanksActivity = RanksActivity(),
-)
+) {
+    val board: Live<List<LeaderRow>>? get() = live?.board
+
+    /** Whether the user already sent [type] to [uid] today (one of each kind a day). */
+    fun sent(type: NoteType, uid: String): Boolean {
+        val me = account?.uid ?: return false
+        return GroupNote.id(type, me, uid, live?.today ?: 0) in live?.sentToday.orEmpty()
+    }
+}
 
 /**
- * Ranks (Part C step 15a): the user's study groups and the selected group's weekly ranking, plus
- * making, joining and leaving groups. Lists are live while the screen is shown.
+ * Ranks (Part C step 15): the user's study groups and the selected group's weekly ranking, plus
+ * making, joining (by code or invite link) and leaving groups (15a); who's focusing now, the
+ * group's weekly goal, cheers and nudges (15b). Lists are live while the screen is shown.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class RanksViewModel @Inject constructor(
-    accounts: AccountRepository,
+    private val accounts: AccountRepository,
     settings: SettingsRepository,
     private val groups: StudyGroups,
+    private val pendingInvite: PendingInvite,
     private val time: TimeSource,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
@@ -84,12 +128,15 @@ class RanksViewModel @Inject constructor(
     private val selectedId = saved.getStateFlow<String?>(KEY_GROUP, null)
     private val activity = MutableStateFlow(RanksActivity())
 
-    private val today: Flow<LocalDate> = flow {
+    /** The time, every 30 s: "focusing now" expires 10 min after a member's last heartbeat. */
+    private val clock: Flow<Long> = flow {
         while (true) {
-            emit(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate())
-            delay(60_000)
+            emit(time.currentTimeMillis())
+            delay(CLOCK_MS)
         }
-    }.distinctUntilChanged()
+    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    private val today: Flow<LocalDate> = clock.map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.distinctUntilChanged()
 
     private val myGroups: Flow<Live<List<Group>>?> = groups.mine.onStart { emit(null) }
 
@@ -97,22 +144,20 @@ class RanksViewModel @Inject constructor(
     private val selected: Flow<Group?> = combine(myGroups, selectedId) { live, id ->
         val list = (live as? Live.Ready)?.value.orEmpty()
         list.firstOrNull { it.id == id } ?: list.firstOrNull()
-    }
+    }.distinctUntilChanged()
 
-    private val board: Flow<Live<List<LeaderRow>>?> = combine(
+    private val live: Flow<GroupLive?> = combine(
         selected.map { it?.id }.distinctUntilChanged(),
         accounts.account.map { it?.uid }.distinctUntilChanged(),
-    ) { id, uid -> id to uid }
-        .flatMapLatest { (id, uid) ->
+        today,
+    ) { id, uid, day -> Triple(id, uid, day) }
+        .flatMapLatest { (id, uid, day) ->
             if (id == null || uid == null) {
                 flowOf(null)
             } else {
-                combine(groups.members(id), today) { members, day ->
-                    when (members) {
-                        is Live.Ready -> Live.Ready(GroupLeaderboard.rows(members.value, uid, GroupWeeks.monday(day)))
-                        is Live.Failed -> members
-                        Live.Loading -> Live.Loading
-                    }
+                val dayNumber = GroupWeeks.number(day)
+                combine(groups.members(id), groups.sent(id, dayNumber), clock, selected) { members, sent, now, group ->
+                    groupLive(members, sent, uid, day, now, group)
                 }
             }
         }
@@ -123,22 +168,73 @@ class RanksViewModel @Inject constructor(
     }
 
     val state: StateFlow<RanksUiState> = combine(
-        combine(names, tab, myGroups, selected) { (account, name), t, list, group -> Quad(account, name, t, list to group) },
-        board,
+        combine(names, tab, myGroups, selected) { (account, name), t, list, group -> Head(account, name, t, list, group) },
+        live,
         today,
+        combine(groups.inbox.onStart { emit(emptyList()) }, pendingInvite.code) { inbox, invite -> inbox to (invite != null) },
         activity,
-    ) { head, ranking, day, now ->
+    ) { head, groupLive, day, (inbox, invite), now ->
         RanksUiState(
             account = head.account,
             tab = RanksTab.valueOf(head.tab),
-            groups = if (head.account == null) null else head.lists.first,
-            selected = head.lists.second,
-            board = ranking,
+            groups = if (head.account == null) null else head.list,
+            selected = head.group,
+            live = groupLive,
             week = GroupWeeks.rangeLabel(GroupWeeks.monday(day)),
             myName = head.name,
+            inbox = inbox,
+            invitePending = invite && head.account == null,
             activity = now,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RanksUiState(account = accounts.account.value))
+
+    init {
+        // An invite link: once signed in, look its code up and ask "Join …?" (on the My groups tab).
+        viewModelScope.launch {
+            combine(pendingInvite.code, accounts.account) { code, account -> code != null && account != null }
+                .collect { ready ->
+                    if (ready) {
+                        val code = pendingInvite.take() ?: return@collect
+                        saved[KEY_TAB] = RanksTab.GROUPS.name
+                        activity.value = RanksActivity()
+                        findCode(code)
+                    }
+                }
+        }
+    }
+
+    private fun groupLive(
+        members: Live<List<GroupMember>>,
+        sent: Live<List<GroupNote>>,
+        myUid: String,
+        day: LocalDate,
+        now: Long,
+        group: Group?,
+    ): GroupLive {
+        val monday = GroupWeeks.monday(day)
+        val todayNumber = GroupWeeks.number(day)
+        val daysLeft = ChronoUnit.DAYS.between(day, monday.plusDays(6)).toInt() + 1
+        val list = when (members) {
+            is Live.Ready -> members.value
+            is Live.Failed -> return GroupLive(board = members, today = todayNumber, daysLeft = daysLeft, nowMillis = now)
+            Live.Loading -> return GroupLive(today = todayNumber, daysLeft = daysLeft, nowMillis = now)
+        }
+        val sentList = (sent as? Live.Ready)?.value.orEmpty()
+        val nudged = sentList.filter { it.type == NoteType.NUDGE }.map { it.to }.toSet()
+        return GroupLive(
+            board = Live.Ready(GroupLeaderboard.rows(list, myUid, monday)),
+            focusing = GroupPresence.focusing(list, now).map { member ->
+                FocusingFace(member.uid, member.name, GroupPresence.todaySecondsNow(member, todayNumber, now), member.uid == myUid)
+            },
+            goal = group?.let { GroupGoals.progress(it, list, myUid, monday) },
+            nudge = Nudges.candidate(list, myUid, todayNumber, now, nudged),
+            members = list.associateBy { it.uid },
+            sentToday = sentList.map { it.id }.toSet(),
+            today = todayNumber,
+            daysLeft = daysLeft,
+            nowMillis = now,
+        )
+    }
 
     fun selectTab(tab: RanksTab) {
         saved[KEY_TAB] = tab.name
@@ -193,6 +289,31 @@ class RanksViewModel @Inject constructor(
         }
     }
 
+    /** Sets the selected group's weekly goal (0 removes it). */
+    fun setGoal(group: Group, hours: Int) = perform {
+        when (val result = groups.setGoal(group, hours)) {
+            is GroupResult.Ok -> RanksActivity()
+            is GroupResult.Problem -> RanksActivity(message = goalProblemText(result.problem))
+        }
+    }
+
+    fun cheer(groupId: String, member: GroupMember) = send(NoteType.CHEER, groupId, member)
+
+    fun nudge(groupId: String, member: GroupMember) = send(NoteType.NUDGE, groupId, member)
+
+    private fun send(type: NoteType, groupId: String, member: GroupMember) = perform {
+        when (val result = groups.send(type, groupId, member, zone)) {
+            is GroupResult.Ok -> RanksActivity(message = if (type == NoteType.CHEER) cheerSentText(member.name) else nudgeSentText(member.name))
+            is GroupResult.Problem -> RanksActivity(message = noteProblemText(result.problem, type))
+        }
+    }
+
+    /** Closes the cheers and nudges card. */
+    fun closeInbox() {
+        val notes = state.value.inbox
+        viewModelScope.launch { groups.markSeen(notes, zone) }
+    }
+
     /** One action at a time: shows the busy state, then whatever [action] says. */
     private fun perform(action: suspend () -> RanksActivity) {
         if (activity.value.busy) return
@@ -200,10 +321,11 @@ class RanksViewModel @Inject constructor(
         viewModelScope.launch { activity.value = action() }
     }
 
-    private data class Quad(val account: Account?, val name: String, val tab: String, val lists: Pair<Live<List<Group>>?, Group?>)
+    private data class Head(val account: Account?, val name: String, val tab: String, val list: Live<List<Group>>?, val group: Group?)
 
     private companion object {
         const val KEY_TAB = "ranks_tab"
         const val KEY_GROUP = "ranks_group"
+        const val CLOCK_MS = 30_000L
     }
 }

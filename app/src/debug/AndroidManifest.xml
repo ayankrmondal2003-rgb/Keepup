@@ -30,6 +30,12 @@
             android:name=".debug.SyncRulesProbeActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Part C step 15b: Ranks with sample members, for stills (one phone has one account). -->
+        <activity
+            android:name=".debug.RanksStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
         <activity
             android:name=".debug.StickerStillActivity"
             android:exported="true"

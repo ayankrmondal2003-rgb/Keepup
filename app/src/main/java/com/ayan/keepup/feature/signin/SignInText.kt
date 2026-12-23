@@ -20,7 +20,7 @@ const val SIGN_IN_INTRO = "Sign in to join study groups and compare focus time w
 val SIGN_IN_POINTS: List<Pair<String, String>> = listOf(
     "Everything else works without it" to "Recording, time-lapses and your stats never need an account.",
     "Your videos stay on this phone" to "Only each session's times, focus time and category go to your account. Never videos or photos.",
-    "Your Google name and email" to "Stoic gets them from Google for your account. Your study groups see only your name and weekly focus time. You can sign out any time in Settings.",
+    "Your Google name and email" to "Stoic gets them from Google for your account. Your study groups see only your name, your focus time and when you're recording. You can sign out any time in Settings.",
 )
 
 /** Shown above the buttons when signing in didn't work. */

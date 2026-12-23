@@ -69,6 +69,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Invite links (Part C step 15b): https://stoic-9a515.web.app/join/K7P2QM opens Stoic on
+                 Ranks. autoVerify: Android checks the site's /.well-known/assetlinks.json, which lists
+                 this app's signing keys, so the link opens Stoic without asking. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="stoic-9a515.web.app" />
+                <data android:pathPrefix="/join/" />
+            </intent-filter>
         </activity>
 
         <!-- The home-screen widget (Phase 3 A6). -->

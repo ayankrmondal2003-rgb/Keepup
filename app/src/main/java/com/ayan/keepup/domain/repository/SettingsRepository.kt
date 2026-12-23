@@ -27,4 +27,6 @@ interface SettingsRepository {
     suspend fun setLockMode(enabled: Boolean)
     /** Send crash reports (B12). */
     suspend fun setCrashReports(enabled: Boolean)
+    suspend fun setShowFocusing(enabled: Boolean)
+    suspend fun setNotesSeenAt(millis: Long)
 }

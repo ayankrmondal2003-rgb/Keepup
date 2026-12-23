@@ -43,6 +43,10 @@ val WEEKLY_TARGET_CHOICES = listOf(1, 2, 3, 4, 5, 6)
 /** "1 day", "3 days". */
 fun weeklyTargetLabel(days: Int): String = if (days == 1) "1 day" else "$days days"
 
+/** Under "Show when I'm focusing" in Settings (Part C step 15b). */
+const val SHOW_FOCUSING_BODY =
+    "While you record, your study groups see that you're focusing. Off: they see only your focus time."
+
 /** Under "Crash reports" in Settings (B12); the privacy policy says the same in more detail. */
 const val CRASH_REPORTS_BODY =
     "If Stoic crashes, send a report so the problem can be fixed. It holds technical details only: no videos, photos or session details."
