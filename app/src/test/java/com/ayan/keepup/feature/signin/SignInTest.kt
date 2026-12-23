@@ -31,11 +31,8 @@ class SignInTextTest {
     }
 
     @Test
-    fun `the lines on Profile, Ranks and Settings follow the account`() {
+    fun `the Settings lines follow the account`() {
         val account = Account("u", "Ayan", "a@example.com")
-        assertEquals("Sign in to join one", groupsCardLine(null))
-        assertEquals("Signed in as Ayan", groupsCardLine(account))
-        assertTrue(ranksSignedInText(account).contains("You're signed in as Ayan"))
         assertTrue(accountCardBody(null).startsWith("Sign in with Google"))
         assertEquals(
             "Signed in with Google. Each session's times, focus time and category sync to your account, never videos or " +

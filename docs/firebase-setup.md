@@ -125,6 +125,19 @@ titles or notes) go into Cloud Firestore, one document per day. It needs a datab
 Leave the rest alone: no indexes are needed, and the **Usage** tab shows reads and writes against
 the free daily limits (50,000 reads, 20,000 writes).
 
+## 7. Study groups: publish the new rules (Part C step 15a)
+
+Study groups live in the same database. They need the updated `F:\Stoic\firestore.rules` (the
+session rules are unchanged; the group rules are added below them). About 2 minutes.
+
+1. Console → **Firestore Database** → tab **Rules** → select everything in the editor and delete it
+   → paste the whole of `F:\Stoic\firestore.rules` → **Publish**. If the editor marks an error,
+   don't publish: copy the message to Claude.
+2. Tell Claude it's done.
+
+Nothing else to set up: no indexes. Groups show under **Data** as `groups` (each with its `members`),
+`inviteCodes` and `users` (each user's list of groups).
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
@@ -133,6 +146,13 @@ Google's ID for that account, Firebase's own user ID, and when it was created an
 For each session of a signed-in user (Firestore, from step 14): when it started and ended, its
 focus time, its category and the phone's time zone offset, plus each day's total. Titles, notes,
 journeys, goals, videos and photos stay on the phone.
+
+For study groups (Firestore, from step 15a): each group's name, invite code, who made it and when,
+and its member count; for each member, the name they show in groups (their Profile name), the
+group's code, when they joined, and this week's focus time (with the week it belongs to). Only
+members can read a group and its members; anyone signed in who knows a code can see which group it
+opens and that group's name. Each user's list of their groups is readable only by them. Leaving a
+group deletes the member's line; the last member leaving deletes the group and its code.
 
 For crash reports, see the privacy policy's "Crash reports" section. In short:
 - what crashed and where in the code;

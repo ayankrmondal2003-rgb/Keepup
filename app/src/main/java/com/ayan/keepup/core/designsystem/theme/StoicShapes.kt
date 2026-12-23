@@ -19,6 +19,8 @@ object StoicShapes {
     val ProfileCard = RoundedCornerShape(17.dp)
     /** The light green group card on the Leaderboard (15). */
     val GroupCard = RoundedCornerShape(15.dp)
+    /** A leaderboard row ("05 Jamie Chen You 24h 40m"). */
+    val LeaderRow = RoundedCornerShape(9.dp)
     /** Week / Month / All time chips and bottom bar items (11). */
     val Chip = RoundedCornerShape(11.dp)
     /** Text fields (11). */

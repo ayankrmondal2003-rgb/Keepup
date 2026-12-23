@@ -746,7 +746,9 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
     document per user per day; security rules check each write adds one valid session, raises the total
     by exactly its credit, total ≤ 24 h, no overlap (starts after the day's last end). Room v4 sync state.
     Past sessions are synced too on first sign-in.
-    Built and tested on the F62 (23 Dec 2026), awaiting the owner's "next". Owner's answers: add Firestore (27.3.0 via the
+    Done (23 Dec 2026, approved: "ok"; Claude's four choices kept: a session counts on its start day, sync only while
+    Stoic runs, a discard removes it from the account (empty days stay), another account on the phone gets the sessions
+    too). Owner's answers: add Firestore (27.3.0 via the
     BoM); sync **times, focus time and category only** (titles and notes stay on the phone until a feed needs them);
     database in **asia-south1 (Mumbai)**; rules **pasted in the console now** (`firestore.rules` at the repo root), emulator
     tests stay in C17. Sync state is Room **v5** (v4 was taken by T1).
@@ -798,6 +800,62 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
 15. Study circle as designed: invite by App Link (Firebase Hosting) or username, group weekly goal +
     contributions, "in the library now" (heartbeat, ~10-min expiry), cheers, nudges. Comments
     ("3 notes") not now: hide that button.
+    Owner's answers (24 Dec 2026): **two halves**, each with its own phone check and "next": C15a = groups, invites,
+    Figma's weekly leaderboard; C15b = "focusing now", the group weekly goal + contributions, cheers and nudges (in-app;
+    C16 adds notifications) and the App Link. Invites: **a 6-character code now** (shared as text), the tappable App Link
+    (Firebase Hosting; Node.js + Firebase CLI on this PC) in C15b. Names: **the Profile name**, defaulting to the Google
+    first name; no usernames, no search (people join only by code). Global tab: **"coming later"** until App Check (S6).
+    Joining another person's group is tested **on the emulator in C17** (only one account on the F62).
+    C15a built (24 Dec 2026), no Figma frames for the new parts: phone stills shown for approval.
+    - Firestore (`firestore.rules`, group rules added below the session rules; the owner published them):
+      `groups/{gid}` = name, code, createdBy, createdAt, memberCount (members read it; only memberCount changes, by one,
+      as the requester's own line appears/goes; ≤50); `groups/{gid}/members/{uid}` = name, code, joinedAt, weekStart
+      (yyyymmdd Monday), weekSeconds (≤604,800), updatedAt (= server time) — members read them, each writes only their
+      own name/week; `inviteCodes/{code}` = groupId, name (get by anyone signed in, never listed; made only with a new
+      group by its maker; can't be overwritten); `users/{uid}/groups/{gid}` = joinedAt (own list). Making, joining and
+      leaving are one batch/transaction and each rule checks the others with `existsAfter`/`getAfter`, so member line,
+      own list and memberCount always change together; joining needs the code on the new line. The last member leaving
+      deletes the group and its code (transaction). No indexes.
+    - Domain: `model/Groups.kt` (`Group` + MAX_MEMBERS 50 / MAX_NAME_LENGTH 30 / MAX_GROUPS_PER_PERSON 10 (app-checked),
+      `GroupMember`, `MemberStats`, `JoinPreview`, `GroupProblem`, `GroupResult`, `Live` Loading/Ready/Failed);
+      `usecase/Groups.kt`: `InviteCodes` (32 characters without I/O/0/1; `read` takes "k7p 2qm", "K7P-2QM" or a whole
+      pasted message), `GroupWeeks` (Monday–Sunday in the phone's zone; the week total = this week's **synced, unrefused**
+      records by start day; "Dec 21–27" / "Dec 28 – Jan 3"), `GroupLeaderboard` (most first, ties by name, a line from an
+      earlier week counts 0), `GroupNames` (tidy; Profile name else Google first name, never the email; "Stoic friend"),
+      `StudyGroups` (@Singleton: `mine` shared live list, `lookUp` (NO_SUCH_CODE / ALREADY_MEMBER / TOO_MANY_GROUPS),
+      `create`, `join`, `leave`, `myStats`; the first make/join saves the Google first name as the Profile name when none
+      is set, so Profile shows what groups see).
+    - Data: `data/sync/FirestoreProvider` (the one configured Firestore, memory cache; the day store uses it too),
+      `data/groups/FirestoreGroupRepository` (snapshot listeners; the own-list listener skips pending writes so a group
+      is read only after the server confirmed the join; a refused group read = just left), `GroupStatsPublisher`
+      (started by `KeepupApplication`, while Stoic runs: on synced-records changes (`SyncDao.observeAccount`), Profile
+      name changes and a new Monday, 2 s settle → writes name + week to each group whose line differs from what this run
+      wrote; offline waits for the next change; log `KeepupGroups`).
+    - Ranks (`feature/ranks`): signed out = the sign-in card; signed in = Figma's "My groups / Global" chips; no groups →
+      "Study groups" card with Create a group (Dark) + Join with a code (Outline: Soft vanished on the green card);
+      groups → Figma's group card ("Probe Owls ▾" opens the group list, "Dec 21–27", second line "Invite code 8NH EC5" +
+      Invite pill → share sheet text with the code; 15b puts "focusing now" there), "This week · N members", Figma's rows
+      (01, name Medium 13 / SemiBold for you + "You", time SemiBold 13 Primary, your row tinted, no divider next to it;
+      new `StoicType.RowName`, `StoicShapes.LeaderRow`), footer. Global → "Global ranking comes later". Problems/notes in
+      a white card with a close button above the group card ("One moment…" while working). Dialogs (Stoic style): group
+      list (pick, Create a group, Join with a code, "Leave <name>"), New group (name ≤30 + who sees what), Join a group
+      (code or pasted message), "Join <name>?" confirm, "Leave <name>?" (last member: deleted). Texts in `RanksText.kt`.
+    - Profile: under the name "Shown in your study groups" (in a group) / "Only on this phone"; Study groups card "Night
+      Owls · 6 members" / "Night Owls and 1 more group" / "Make one or join with an invite code". Sign-in screen's third
+      point mentions that groups see only the name and weekly focus time.
+    - Docs: `docs/firebase-setup.md` section 7 (publish the rules) + what Firebase stores; privacy policy "Study groups"
+      (what members see, what is stored, leaving; dated 24 Dec 2026); `docs/release-guide.md` Data safety note.
+    - Debug probe: `SyncRulesProbeActivity --es mode groups` (ids, counts, own week; no names) and `--es mode groupprobe
+      --es group <id>` (4 member reads/writes allowed, 18 bad writes refused).
+    - Checks: build + 325 unit tests (16 new in `GroupsTest.kt`: InviteCodes, GroupWeeks, GroupLeaderboard, GroupNames,
+      StudyGroups with `FakeGroupServer`, RanksText). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-C15\`):
+      before the rules → "Couldn't load your groups", no crash; after: empty state → made "Probe Owls" (code 8NHEC5, the
+      Google first name saved as Profile name) → probe 4 allowed / 18 denied → join "hello" / "zzzzzz" / "8nh-ec5" → the
+      three messages → Profile name "Tester" → the row followed in ~2 s → a 1-min test session → synced → row "1m" →
+      second group "Probe Pals" (selected, 1m) → switch back → Invite opened the share sheet (not looked at) → Global →
+      Profile "Probe Owls and 1 more group" → Leave both (last member: deleted; "8NHEC5" then "No group has the code") →
+      probe: 0 groups. Test session discarded (removed from the account), settings restored (byte-identical), every table
+      identical to the backup, thumbnails/time-lapses intact.
 16. Cheers/nudges: in-app banners + a background check every 15+ min with local notifications (no Blaze);
     keep a seam to switch to Cloud Functions + FCM later. POST_NOTIFICATIONS asked only when joining a
     circle. INTERNET approved.
@@ -1184,7 +1242,7 @@ done (approved 23 Dec with "next", Claude's four choices kept). Part A complete.
 "next"). B9 (privacy policy + About links) done (approved 23 Dec with "next"; the owner publishes the
 `stoic-privacy` repo). B10 (release build + Play guide) done (approved 23 Dec: "ok"). B11 (Android 9 emulator + the tab bar gap
 fix) done (approved 23 Dec with "next"). B12 (Crashlytics; B8 was done as R9's onboarding) done (approved 23 Dec with "next"). Part B
-complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) built and tested on the F62, awaiting "next".** Goal: Strava's features that make sense for focus/study
+complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) done (approved 23 Dec: "ok"). Now: C15 (Study circle): C15a (groups, invite codes, weekly leaderboard) built 24 Dec, awaiting the owner's check; then C15b.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

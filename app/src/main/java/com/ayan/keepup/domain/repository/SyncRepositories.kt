@@ -3,10 +3,14 @@ package com.ayan.keepup.domain.repository
 import com.ayan.keepup.domain.model.StoreOutcome
 import com.ayan.keepup.domain.model.SyncRecord
 import com.ayan.keepup.domain.model.SyncedEntry
+import kotlinx.coroutines.flow.Flow
 
 /** This phone's notes of what each account's day documents hold (Room table `synced_sessions`). */
 interface SyncRecordRepository {
     suspend fun records(uid: String): List<SyncRecord>
+
+    /** The same, live: changes whenever a sync run records something. */
+    fun observe(uid: String): Flow<List<SyncRecord>>
     suspend fun put(uid: String, record: SyncRecord)
     suspend fun remove(uid: String, key: String)
 }

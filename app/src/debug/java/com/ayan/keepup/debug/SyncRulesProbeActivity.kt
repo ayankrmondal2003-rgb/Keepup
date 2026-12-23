@@ -5,8 +5,10 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.ayan.keepup.data.account.awaitResult
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import java.time.LocalDateTime
@@ -24,7 +26,14 @@ import kotlinx.coroutines.launch
  *     the existing day [day] (it must hold at least one session). Every line should say "denied (ok)".
  *     A write that goes through ("ALLOWED") is a rules bug, and that document then needs fixing by hand.
  *
- * Valid writes are checked by the real sync (a session saved, recategorised, discarded).
+ *   adb shell am start -n com.ayan.keepup/.debug.SyncRulesProbeActivity --es mode groups
+ *     lists the user's study groups (Part C step 15a): id, member count, member lines, the user's own
+ *     week numbers. No names.
+ *   adb shell am start -n com.ayan.keepup/.debug.SyncRulesProbeActivity --es mode groupprobe --es group <id>
+ *     with [group] a group the user is in: reads that must work, then writes the group rules must
+ *     refuse (another user's line, counts that don't add up, codes, lists…), all "denied (ok)".
+ *
+ * Valid writes are checked by the real app (sync; making, joining and leaving groups).
  */
 class SyncRulesProbeActivity : ComponentActivity() {
 
@@ -44,6 +53,8 @@ class SyncRulesProbeActivity : ComponentActivity() {
             try {
                 when (mode) {
                     "probe" -> probe(uid, day ?: error("--es day yyyymmdd is needed"))
+                    "groups" -> dumpGroups(uid)
+                    "groupprobe" -> probeGroups(uid, intent.getStringExtra("group") ?: error("--es group <id> is needed"))
                     else -> dump(uid)
                 }
             } catch (e: Exception) {
@@ -137,6 +148,116 @@ class SyncRulesProbeActivity : ComponentActivity() {
         outcome("existing day: delete") { ref.delete().awaitResult() }
         outcome("someone else's day: read") { db.collection("stats").document("not-$uid").collection("days").document(day).get().awaitResult() }
     }
+
+    private suspend fun dumpGroups(uid: String) {
+        val mine = db.collection("users").document(uid).collection("groups").get().awaitResult().documents
+        Log.i(TAG, "${mine.size} groups")
+        for (entry in mine) {
+            val group = db.collection("groups").document(entry.id).get().awaitResult()
+            val lines = group.reference.collection("members").get().awaitResult().documents
+            val me = lines.firstOrNull { it.id == uid }
+            Log.i(
+                TAG,
+                "${entry.id}: memberCount ${group.getLong("memberCount")}, ${lines.size} member lines, " +
+                    "my line week ${me?.getLong("weekStart")} ${me?.getLong("weekSeconds")}s, code ${if (group.getString("code").isNullOrEmpty()) "missing" else "set"}",
+            )
+        }
+    }
+
+    private suspend fun probeGroups(uid: String, groupId: String) {
+        val group = db.collection("groups").document(groupId)
+        val myLine = group.collection("members").document(uid)
+        val myEntry = db.collection("users").document(uid).collection("groups").document(groupId)
+
+        // Reads a member needs.
+        val snapshot = group.get().awaitResult()
+        check(snapshot.exists()) { "group $groupId doesn't exist or isn't readable" }
+        val code = snapshot.getString("code")!!
+        Log.i(TAG, "reading my group: allowed (ok)")
+        group.collection("members").get().awaitResult()
+        Log.i(TAG, "listing its members: allowed (ok)")
+        db.collection("inviteCodes").document(code).get().awaitResult()
+        Log.i(TAG, "reading its invite code: allowed (ok)")
+        val line = myLine.get().awaitResult()
+        myLine.update(mapOf("weekSeconds" to (line.getLong("weekSeconds") ?: 0L), "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
+        Log.i(TAG, "updating my own line: allowed (ok)")
+
+        // Lists and other people's things.
+        outcome("listing all groups") { db.collection("groups").get().awaitResult() }
+        outcome("listing all invite codes") { db.collection("inviteCodes").get().awaitResult() }
+        outcome("reading a group I'm not in") { db.collection("groups").document("not-$groupId").get().awaitResult() }
+        outcome("reading someone else's group list") { db.collection("users").document("not-$uid").collection("groups").get().awaitResult() }
+        outcome("writing someone else's line") { group.collection("members").document("not-$uid").set(memberLine(code)).awaitResult() }
+
+        // The group document.
+        outcome("group: one more member, no new line") { group.update("memberCount", FieldValue.increment(1)).awaitResult() }
+        outcome("group: renamed") { group.update("name", "Renamed").awaitResult() }
+        outcome("group: deleted while my line stays") { group.delete().awaitResult() }
+
+        // My own line and list entry.
+        outcome("my line: a week over 7 days") {
+            myLine.update(mapOf("weekSeconds" to 700_000L, "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
+        }
+        outcome("my line: another code") { myLine.update(mapOf("code" to "AAAAAA", "updatedAt" to FieldValue.serverTimestamp())).awaitResult() }
+        outcome("my line: the phone's own time") { myLine.update(mapOf("weekSeconds" to 0L, "updatedAt" to Timestamp.now())).awaitResult() }
+        outcome("my line: deleted alone") { myLine.delete().awaitResult() }
+        outcome("my list entry: deleted alone") { myEntry.delete().awaitResult() }
+
+        // Joining my own group again.
+        outcome("joining a group I'm in") {
+            db.batch()
+                .update(group, "memberCount", FieldValue.increment(1))
+                .set(myLine, memberLine(code))
+                .set(myEntry, mapOf("joinedAt" to FieldValue.serverTimestamp()))
+                .commit().awaitResult()
+        }
+
+        // New groups that break the rules.
+        val fresh = db.collection("groups").document()
+        fun newGroup(count: Long, groupCode: String) = mapOf(
+            "name" to "Probe",
+            "code" to groupCode,
+            "createdBy" to uid,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "memberCount" to count,
+        )
+        val freshEntry = db.collection("users").document(uid).collection("groups").document(fresh.id)
+        outcome("new group without its invite code") {
+            db.batch()
+                .set(fresh, newGroup(1, "PRBQZ2"))
+                .set(fresh.collection("members").document(uid), memberLine("PRBQZ2"))
+                .set(freshEntry, mapOf("joinedAt" to FieldValue.serverTimestamp()))
+                .commit().awaitResult()
+        }
+        outcome("new group with 2 members") {
+            db.batch()
+                .set(fresh, newGroup(2, "PRBQZ2"))
+                .set(db.collection("inviteCodes").document("PRBQZ2"), mapOf("groupId" to fresh.id, "name" to "Probe"))
+                .set(fresh.collection("members").document(uid), memberLine("PRBQZ2"))
+                .set(freshEntry, mapOf("joinedAt" to FieldValue.serverTimestamp()))
+                .commit().awaitResult()
+        }
+        outcome("new group taking an existing code") {
+            db.batch()
+                .set(fresh, newGroup(1, code))
+                .set(db.collection("inviteCodes").document(code), mapOf("groupId" to fresh.id, "name" to "Probe"))
+                .set(fresh.collection("members").document(uid), memberLine(code))
+                .set(freshEntry, mapOf("joinedAt" to FieldValue.serverTimestamp()))
+                .commit().awaitResult()
+        }
+        outcome("a second code for my group") {
+            db.collection("inviteCodes").document("PRBQZ3").set(mapOf("groupId" to groupId, "name" to "Probe")).awaitResult()
+        }
+    }
+
+    private fun memberLine(code: String) = mapOf(
+        "name" to "Probe",
+        "code" to code,
+        "joinedAt" to FieldValue.serverTimestamp(),
+        "weekStart" to 20261221L,
+        "weekSeconds" to 0L,
+        "updatedAt" to FieldValue.serverTimestamp(),
+    )
 
     private fun session(start: Long, lengthMs: Long, credited: Long): Map<String, Any> = mapOf(
         "start" to start,

@@ -29,7 +29,9 @@ import kotlinx.coroutines.flow.flowOn
 import com.ayan.keepup.feature.studio.StudioClip
 import com.ayan.keepup.feature.studio.studioClip
 import com.ayan.keepup.domain.repository.AccountRepository
-import com.ayan.keepup.feature.signin.groupsCardLine
+import com.ayan.keepup.domain.model.Live
+import com.ayan.keepup.domain.usecase.StudyGroups
+import com.ayan.keepup.feature.ranks.groupsCardLine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -41,8 +43,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** Profile's study group lines: "Night Owls · 6 members" and "Shown in your study groups". */
+data class ProfileGroupsUi(val line: String, val nameNote: String)
 
 /** What Profile draws (Figma "06 · Profile"). */
 data class ProfileUi(
@@ -88,12 +94,19 @@ class ProfileViewModel @Inject constructor(
     streakStatus: StreakStatusCalculator,
     recaps: RecapCalculator,
     accounts: AccountRepository,
+    studyGroups: StudyGroups,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
 
-    /** The "Study groups" card's line: "Sign in to join one" / "Signed in as Ayan" (Part C step 13). */
-    val groupsLine: StateFlow<String> = accounts.account.map(::groupsCardLine)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), groupsCardLine(accounts.account.value))
+    /** The "Study groups" card's line and the note under the name (Part C step 15a). */
+    val groups: StateFlow<ProfileGroupsUi> = combine(accounts.account, studyGroups.mine.onStart { emit(null) }) { account, live ->
+        val list = (live as? Live.Ready)?.value
+        ProfileGroupsUi(groupsCardLine(account != null, list), profileNameNote(inGroups = !list.isNullOrEmpty()))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ProfileGroupsUi(groupsCardLine(accounts.account.value != null, null), profileNameNote(inGroups = false)),
+    )
 
     private val zone = ZoneId.systemDefault()
 

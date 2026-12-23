@@ -141,8 +141,12 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
   - **From the sync build (Part C step 14), also tick:** **App activity → Other actions** (each kept
     session's start and end time, focus time, category and time zone offset, synced to the account).
     Collected **Yes** · Shared **No** · Processed ephemerally **No** · **Users can choose** (only when
-    signed in) · Purpose → **App functionality** (study groups and leaderboards later). Later Part C
-    steps (groups, names shown to others) update the form again.
+    signed in) · Purpose → **App functionality** (study groups and leaderboards).
+  - **From the study groups build (Part C step 15a):** no new data type (the name shown in groups is
+    **Personal info → Name**, the week's focus time is **App activity → Other actions**). Shared stays
+    **No**: other members see them only after the user joins a group, which Play's form treats as a
+    transfer the user starts and expects (re-read the form's "sharing" help when filling it in). Add
+    **App functionality** as a purpose for Name if it isn't ticked yet.
   These answers were checked against Play's Data safety help and Firebase's data disclosure page on
   23 Dec 2026; Play changes the form's wording now and then, so match by meaning.
 - **App category:** Productivity. **Contact details:** the email above.

@@ -124,6 +124,8 @@ object StoicType {
     val RowTitle = stoic(14f, FontWeight.SemiBold, 18f)
     /** List rows "Evening study", field labels "Email", "Activity" (SemiBold 13/17). */
     val RowTitleSmall = stoic(13f, FontWeight.SemiBold, 17f)
+    /** Names on the leaderboard ("Leo"): Medium 13/17. */
+    val RowName = stoic(13f, FontWeight.Medium, 17f)
     /** Share sheet destinations ("Instagram Story"): SemiBold 13/16. */
     val ShareRowTitle = stoic(13f, FontWeight.SemiBold, 16f)
 

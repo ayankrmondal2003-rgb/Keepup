@@ -175,6 +175,9 @@ interface SyncDao {
     @Query("SELECT * FROM synced_sessions WHERE uid = :uid ORDER BY sessionKey")
     suspend fun forAccount(uid: String): List<SyncedSessionEntity>
 
+    @Query("SELECT * FROM synced_sessions WHERE uid = :uid ORDER BY sessionKey")
+    fun observeAccount(uid: String): Flow<List<SyncedSessionEntity>>
+
     @Upsert suspend fun upsert(row: SyncedSessionEntity)
 
     @Query("DELETE FROM synced_sessions WHERE uid = :uid AND sessionKey = :key")

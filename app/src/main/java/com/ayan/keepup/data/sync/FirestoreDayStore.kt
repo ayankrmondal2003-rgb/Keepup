@@ -1,6 +1,5 @@
 package com.ayan.keepup.data.sync
 
-import android.content.Context
 import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.data.account.awaitResult
 import com.ayan.keepup.domain.model.DayDocument
@@ -10,13 +9,8 @@ import com.ayan.keepup.domain.model.SyncedEntry
 import com.ayan.keepup.domain.repository.DayStore
 import com.ayan.keepup.domain.usecase.DayChange
 import com.ayan.keepup.domain.usecase.DayRules
-import com.google.firebase.FirebaseApp
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Transaction
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -31,28 +25,11 @@ import kotlinx.coroutines.CancellationException
  */
 @Singleton
 class FirestoreDayStore @Inject constructor(
-    @ApplicationContext private val context: Context,
+    private val provider: FirestoreProvider,
     private val log: AppLogger,
 ) : DayStore {
 
-    // Made on first use. Without google-services.json there is no Firebase app (and no sync).
-    // The memory cache keeps no copy of the documents on the phone: Stoic never reads them back
-    // offline, and the sessions are in its own database anyway.
-    private val firestore: FirebaseFirestore? by lazy {
-        if (FirebaseApp.getApps(context).isEmpty()) return@lazy null
-        FirebaseFirestore.getInstance().apply {
-            try {
-                firestoreSettings = FirebaseFirestoreSettings.Builder()
-                    .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
-                    .build()
-            } catch (e: IllegalStateException) {
-                // Already in use in this process (the debug rules probe): keep its settings.
-                log.warn(TAG, "Firestore settings already set", e)
-            }
-        }
-    }
-
-    override val available: Boolean = FirebaseApp.getApps(context).isNotEmpty()
+    override val available: Boolean = provider.available
 
     override suspend fun add(uid: String, entry: SyncedEntry, nowMillis: Long) =
         change(uid, entry.day) { DayRules.add(it, entry, nowMillis) }
@@ -64,7 +41,7 @@ class FirestoreDayStore @Inject constructor(
         change(uid, day) { DayRules.remove(it, key) }
 
     private suspend fun change(uid: String, day: Int, decide: (DayDocument) -> DayChange): StoreOutcome {
-        val db = firestore ?: return StoreOutcome.Unavailable(SyncProblem.NO_DATABASE)
+        val db = provider.firestore ?: return StoreOutcome.Unavailable(SyncProblem.NO_DATABASE)
         val ref = db.collection("stats").document(uid).collection("days").document(day.toString())
         return try {
             // The function runs on Firestore's background thread (tx.get waits there), maybe more

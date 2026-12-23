@@ -315,10 +315,12 @@ class FakeGoogleAccountPicker(var next: com.ayan.keepup.core.util.GooglePick = c
 /** Part C step 14: this phone's notes of what was synced, in memory (per account). */
 class FakeSyncRecordRepository : com.ayan.keepup.domain.repository.SyncRecordRepository {
     val rows = mutableMapOf<Pair<String, String>, com.ayan.keepup.domain.model.SyncRecord>()
+    private val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     override suspend fun records(uid: String) = rows.filterKeys { it.first == uid }.values.sortedBy { it.key }
-    override suspend fun put(uid: String, record: com.ayan.keepup.domain.model.SyncRecord) { rows[uid to record.key] = record }
-    override suspend fun remove(uid: String, key: String) { rows.remove(uid to key) }
+    override fun observe(uid: String) = kotlinx.coroutines.flow.flow { changes.collect { emit(records(uid)) } }
+    override suspend fun put(uid: String, record: com.ayan.keepup.domain.model.SyncRecord) { rows[uid to record.key] = record; changes.value++ }
+    override suspend fun remove(uid: String, key: String) { rows.remove(uid to key); changes.value++ }
 }
 
 /**
@@ -358,4 +360,94 @@ class FakeDayServer(override val available: Boolean = true) : com.ayan.keepup.do
             is com.ayan.keepup.domain.usecase.DayChange.Refused -> com.ayan.keepup.domain.model.StoreOutcome.Refused(decision.why)
         }
     }
+}
+
+/**
+ * A pretend group server (Part C step 15a): groups, invite codes, member lines and each user's
+ * list, kept consistent as the security rules demand. [down] makes every call fail with that problem.
+ */
+class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.domain.repository.GroupRepository {
+    data class Stored(val group: com.ayan.keepup.domain.model.Group, val members: MutableMap<String, com.ayan.keepup.domain.model.MemberStats>)
+
+    val groups = mutableMapOf<String, Stored>()
+    val codes = mutableMapOf<String, String>()
+    val joinedBy = mutableMapOf<String, MutableList<String>>()
+    var down: com.ayan.keepup.domain.model.GroupProblem? = null
+    var nextCodes = ArrayDeque<String>()
+    var publishes = 0
+    private val changes = MutableStateFlow(0)
+    private var nextId = 1
+
+    private fun group(id: String) = groups.getValue(id).let { it.group.copy(memberCount = it.members.size) }
+
+    override fun myGroups(uid: String) = kotlinx.coroutines.flow.flow<com.ayan.keepup.domain.model.Live<List<com.ayan.keepup.domain.model.Group>>> {
+        changes.collect { emit(com.ayan.keepup.domain.model.Live.Ready(joinedBy[uid].orEmpty().map(::group))) }
+    }
+
+    override fun members(groupId: String) = kotlinx.coroutines.flow.flow<com.ayan.keepup.domain.model.Live<List<com.ayan.keepup.domain.model.GroupMember>>> {
+        changes.collect {
+            val lines = groups[groupId]?.members.orEmpty().map { (uid, s) -> com.ayan.keepup.domain.model.GroupMember(uid, s.name, s.weekStart, s.weekSeconds) }
+            emit(com.ayan.keepup.domain.model.Live.Ready(lines))
+        }
+    }
+
+    private inline fun <T> answer(block: () -> com.ayan.keepup.domain.model.GroupResult<T>): com.ayan.keepup.domain.model.GroupResult<T> {
+        down?.let { return com.ayan.keepup.domain.model.GroupResult.Problem(it) }
+        return block().also { changes.value++ }
+    }
+
+    override suspend fun findByCode(code: String) = answer {
+        val id = codes[code]
+        if (id == null) {
+            com.ayan.keepup.domain.model.GroupResult.Problem(com.ayan.keepup.domain.model.GroupProblem.NO_SUCH_CODE)
+        } else {
+            com.ayan.keepup.domain.model.GroupResult.Ok(com.ayan.keepup.domain.model.JoinPreview(id, groups.getValue(id).group.name, code))
+        }
+    }
+
+    override suspend fun create(uid: String, name: String, me: com.ayan.keepup.domain.model.MemberStats) = answer {
+        val code = nextCodes.removeFirstOrNull() ?: com.ayan.keepup.domain.usecase.InviteCodes.generate(kotlin.random.Random(nextId))
+        val id = "g${nextId++}"
+        val group = com.ayan.keepup.domain.model.Group(id, name, code, 1)
+        groups[id] = Stored(group, mutableMapOf(uid to me))
+        codes[code] = id
+        joinedBy.getOrPut(uid) { mutableListOf() } += id
+        com.ayan.keepup.domain.model.GroupResult.Ok(group)
+    }
+
+    override suspend fun join(uid: String, group: com.ayan.keepup.domain.model.JoinPreview, me: com.ayan.keepup.domain.model.MemberStats) = answer {
+        val stored = groups[group.groupId]
+        when {
+            stored == null || codes[group.code] != group.groupId ->
+                com.ayan.keepup.domain.model.GroupResult.Problem(com.ayan.keepup.domain.model.GroupProblem.NO_SUCH_CODE)
+            uid in stored.members || stored.members.size >= com.ayan.keepup.domain.model.Group.MAX_MEMBERS ->
+                com.ayan.keepup.domain.model.GroupResult.Problem(com.ayan.keepup.domain.model.GroupProblem.NOT_ALLOWED)
+            else -> {
+                stored.members[uid] = me
+                joinedBy.getOrPut(uid) { mutableListOf() } += group.groupId
+                com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+            }
+        }
+    }
+
+    override suspend fun leave(uid: String, groupId: String) = answer {
+        val stored = groups.getValue(groupId)
+        stored.members.remove(uid)
+        joinedBy[uid]?.remove(groupId)
+        if (stored.members.isEmpty()) {
+            groups.remove(groupId)
+            codes.remove(stored.group.code)
+        }
+        com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+    }
+
+    override suspend fun myGroupIds(uid: String) = answer { com.ayan.keepup.domain.model.GroupResult.Ok(joinedBy[uid].orEmpty().toList()) }
+
+    override suspend fun publish(uid: String, groupId: String, me: com.ayan.keepup.domain.model.MemberStats) = answer {
+        groups.getValue(groupId).members[uid] = me
+        publishes++
+        com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+    }
+
+    fun line(groupId: String, uid: String) = groups[groupId]?.members?.get(uid)
 }

@@ -64,3 +64,6 @@ fun freezeStatus(usedOn: java.time.LocalDate?, today: java.time.LocalDate): Stri
 
 private fun monthName(day: java.time.LocalDate): String =
     day.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+
+/** Under the name on Profile: where the name shows (Part C step 15a). */
+fun profileNameNote(inGroups: Boolean): String = if (inGroups) "Shown in your study groups" else "Only on this phone"

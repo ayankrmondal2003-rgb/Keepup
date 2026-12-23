@@ -65,9 +65,9 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
-    val groupsLine by viewModel.groupsLine.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
     var editingName by rememberSaveable { mutableStateOf(false) }
-    ProfileContent(ui, groupsLine, onOpenSettings, onEditName = { editingName = true }, onOpenSession, onViewAllSessions, onOpenGroups, onOpenJourney, onOpenTrophies, onOpenRecaps, viewModel::useFreeze)
+    ProfileContent(ui, groups, onOpenSettings, onEditName = { editingName = true }, onOpenSession, onViewAllSessions, onOpenGroups, onOpenJourney, onOpenTrophies, onOpenRecaps, viewModel::useFreeze)
     val current = ui
     if (editingName && current != null) {
         StoicTextInputDialog(
@@ -87,7 +87,7 @@ fun ProfileScreen(
 @Composable
 private fun ProfileContent(
     ui: ProfileUi?,
-    groupsLine: String,
+    groups: ProfileGroupsUi,
     onOpenSettings: () -> Unit,
     onEditName: () -> Unit,
     onOpenSession: (Long) -> Unit,
@@ -119,7 +119,7 @@ private fun ProfileContent(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(ui.name, style = StoicType.Name, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Only on this phone", style = StoicType.BodySmall, color = StoicColors.Muted)
+                    Text(groups.nameNote, style = StoicType.BodySmall, color = StoicColors.Muted)
                 }
                 PillBadge(if (ui.nameIsSet) "Edit profile" else "Add your name", color = PillBadgeColor.OnTint, onClick = onEditName)
             }
@@ -150,7 +150,7 @@ private fun ProfileContent(
         }
 
         // Figma "Group membership": groups need an account (Part C), so this opens Ranks (sign-in or "signed in").
-        LinkCard("Study groups", groupsLine, onClick = onOpenGroups)
+        LinkCard("Study groups", groups.line, onClick = onOpenGroups)
     }
 }
 
@@ -175,7 +175,7 @@ private fun ProfilePreview() = StoicTheme {
                 StudioClip(3, "Morning study", "May 22 · Study", "8h 00m", null, ClipState.NotMade),
             ),
         ),
-        "Sign in to join one",
+        ProfileGroupsUi("Night Owls · 6 members", profileNameNote(inGroups = true)),
         {}, {}, {}, {}, {}, {}, {}, {}, {},
     )
 }

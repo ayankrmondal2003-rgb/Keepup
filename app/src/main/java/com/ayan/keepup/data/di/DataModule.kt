@@ -170,6 +170,11 @@ abstract class BindingsModule {
     abstract fun bindDayStore(impl: com.ayan.keepup.data.sync.FirestoreDayStore): com.ayan.keepup.domain.repository.DayStore
 
     @Binds @Singleton
+    abstract fun bindGroupRepository(
+        impl: com.ayan.keepup.data.groups.FirestoreGroupRepository,
+    ): com.ayan.keepup.domain.repository.GroupRepository
+
+    @Binds @Singleton
     abstract fun bindCrashReporter(impl: com.ayan.keepup.data.system.FirebaseCrashReporter): com.ayan.keepup.core.util.CrashReporter
 
     @Binds
