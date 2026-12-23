@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ayan.keepup.core.designsystem.component.stoic.ChoiceChip
 import com.ayan.keepup.core.designsystem.component.stoic.PillBadge
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedStyle
@@ -62,6 +62,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTextField
+import com.ayan.keepup.core.designsystem.component.stoic.StoicTextInputDialog
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
@@ -71,11 +72,23 @@ import com.ayan.keepup.domain.model.PostTemplate
 import com.ayan.keepup.domain.model.VideoTemplate
 import com.ayan.keepup.core.designsystem.component.SessionPhoto
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.ayan.keepup.domain.usecase.ReviewSession
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
+import com.ayan.keepup.domain.model.StickerBackground
+import com.ayan.keepup.domain.model.MilestoneCard
+import com.ayan.keepup.domain.model.StickerContent
+import com.ayan.keepup.domain.model.StickerInk
+import com.ayan.keepup.domain.model.StickerLayout
 
 /**
  * The Time-lapse studio of one session (Figma "03 · Templates"), opened after Stop and
@@ -84,10 +97,16 @@ import com.ayan.keepup.domain.usecase.ReviewSession
  * the category (not in Figma) and "Share video", which opens the share sheet (03c).
  */
 @Composable
-fun TimelapseStudioScreen(onLeave: () -> Unit, viewModel: TimelapseStudioViewModel = hiltViewModel()) {
+fun TimelapseStudioScreen(onLeave: () -> Unit, onOpenJourney: () -> Unit, viewModel: TimelapseStudioViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val milestones by viewModel.milestones.collectAsStateWithLifecycle()
+    val celebration by viewModel.celebration.collectAsStateWithLifecycle()
     val share by viewModel.share.collectAsStateWithLifecycle()
     val postPhoto by viewModel.postPhoto.collectAsStateWithLifecycle()
+    val stickerContent by viewModel.stickerContent.collectAsStateWithLifecycle()
+    val stickerStyle by viewModel.stickerStyle.collectAsStateWithLifecycle()
+    val editor by viewModel.editor.collectAsStateWithLifecycle()
+    val editorPhoto by viewModel.editorPhoto.collectAsStateWithLifecycle()
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
@@ -110,7 +129,18 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, viewModel: TimelapseStudioViewMod
         }
     }
 
-    BackHandler { if (sheetOpen) sheetOpen = false else viewModel.leave(onLeave) }
+    // Sticker editor backgrounds: the system photo picker (no permission needed) or the camera app.
+    val pickers = rememberBackgroundPickers(viewModel::pickBackground)
+    val onTakePhoto = pickers.takePhoto
+    val onPickMedia = pickers.pickMedia
+
+    BackHandler {
+        when {
+            sheetOpen -> sheetOpen = false
+            editor != null -> viewModel.closeEditor()
+            else -> viewModel.leave(onLeave)
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(StoicColors.Background)) {
         when (val s = state) {
@@ -122,6 +152,18 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, viewModel: TimelapseStudioViewMod
                     timelapsePath = t.path,
                     postPhoto = postPhoto,
                     share = share,
+                    stickerContent = stickerContent,
+                    stickerLayout = stickerStyle.first,
+                    stickerInk = stickerStyle.second,
+                    onPickStickerLayout = viewModel::pickStickerLayout,
+                    onPickStickerInk = viewModel::pickStickerInk,
+                    onSaveSticker = viewModel::save,
+                    onOpenEditor = viewModel::openEditor,
+                    onSetTitle = viewModel::setTitle,
+                    onSetNote = viewModel::setNote,
+                    milestones = milestones,
+                    onMilestoneSticker = viewModel::useMilestoneSticker,
+                    onOpenJourney = onOpenJourney,
                     onPickTab = viewModel::pickTab,
                     onPickTemplate = viewModel::pickTemplate,
                     onPickPostTemplate = viewModel::pickPostTemplate,
@@ -160,6 +202,24 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, viewModel: TimelapseStudioViewMod
         }
 
         val ready = state as? TimelapseStudioUiState.Ready
+        val editing = editor
+        if (editing != null && ready != null && ready.timelapse is TimelapseUi.Done) {
+            StickerEditor(
+                editor = editing,
+                photo = editorPhoto,
+                layout = stickerStyle.first,
+                ink = stickerStyle.second,
+                content = stickerContent,
+                shareMessage = shareMessage(share),
+                busy = share is ShareUi.Making,
+                onPickMedia = onPickMedia,
+                onTakePhoto = onTakePhoto,
+                onPickFrame = viewModel::pickFrame,
+                onMove = viewModel::moveSticker,
+                onShare = { sheetOpen = true },
+                onClose = viewModel::closeEditor,
+            )
+        }
         // The share sheet: scrim fades, sheet slides up from the bottom.
         AnimatedVisibility(sheetOpen && ready != null, enter = fadeIn(), exit = fadeOut()) {
             Box(
@@ -176,10 +236,19 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, viewModel: TimelapseStudioViewMod
             exit = slideOutVertically { it },
         ) {
             if (ready != null) {
-                val post = ready.tab == StudioTab.Post
+                val sticker = editor
+                val post = if (sticker != null) sticker.background !is StickerBackground.Video else ready.tab == StudioTab.Post
                 ShareSheet(
-                    title = if (post) "Share your post" else "Share your time-lapse",
-                    subtitle = if (post) "${ready.content.sessionLabel} · PNG · 4:5" else "${ready.content.sessionLabel} · MP4 · 9:16 · ${ready.clipSeconds}s",
+                    title = when {
+                        sticker != null -> "Share with your sticker"
+                        post -> "Share your post"
+                        else -> "Share your time-lapse"
+                    },
+                    subtitle = when {
+                        sticker != null -> "${ready.content.title} · ${if (post) "PNG" else "MP4"} · ${sticker.frame.label.substringAfter("· ")}"
+                        post -> "${ready.content.title} · PNG · 4:5"
+                        else -> "${ready.content.title} · MP4 · 9:16 · ${ready.clipSeconds}s"
+                    },
                     destinations = if (post) POST_DESTINATIONS else VIDEO_DESTINATIONS,
                     onPick = { target ->
                         sheetOpen = false
@@ -192,6 +261,16 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, viewModel: TimelapseStudioViewMod
                     onClose = { sheetOpen = false },
                 )
             }
+        }
+
+        // What a session that was just recorded reached (T6), once, when the studio itself shows
+        // (after "Creating your time-lapse"), so "Make a sticker" can open the Sticker tab.
+        if (celebration.isNotEmpty() && ready?.timelapse is TimelapseUi.Done) {
+            CelebrationDialog(
+                cards = celebration,
+                onMakeSticker = { viewModel.dismissCelebration(makeSticker = true) },
+                onDismiss = { viewModel.dismissCelebration(makeSticker = false) },
+            )
         }
 
         if (confirmDiscard && ready != null) {
@@ -217,6 +296,18 @@ private fun StudioContent(
     timelapsePath: String,
     postPhoto: ImageBitmap?,
     share: ShareUi,
+    stickerContent: StickerContent?,
+    stickerLayout: StickerLayout,
+    stickerInk: StickerInk,
+    onPickStickerLayout: (StickerLayout) -> Unit,
+    onPickStickerInk: (StickerInk) -> Unit,
+    onSaveSticker: () -> Unit,
+    onOpenEditor: () -> Unit,
+    onSetTitle: (String) -> Unit,
+    onSetNote: (String) -> Unit,
+    milestones: List<MilestoneCard>,
+    onMilestoneSticker: (String) -> Unit,
+    onOpenJourney: () -> Unit,
     onPickTab: (StudioTab) -> Unit,
     onPickTemplate: (VideoTemplate) -> Unit,
     onPickPostTemplate: (PostTemplate) -> Unit,
@@ -225,12 +316,16 @@ private fun StudioContent(
     onDiscard: () -> Unit,
 ) {
     var addingCategory by rememberSaveable { mutableStateOf(false) }
+    var editingTitle by rememberSaveable { mutableStateOf(false) }
+    var editingNote by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = StoicSpacing.ScreenHorizontal),
         ) {
             Spacer(Modifier.height(12.dp))
@@ -245,8 +340,9 @@ private fun StudioContent(
             }
             Spacer(Modifier.height(12.dp))
             val post = state.tab == StudioTab.Post
+            val sticker = state.tab == StudioTab.Sticker
             SegmentedChips(
-                listOf("Video", "Photo post"),
+                listOf("Video", "Photo post", "Sticker"),
                 selectedIndex = state.tab.ordinal,
                 onSelect = { onPickTab(StudioTab.entries[it]) },
                 style = SegmentedStyle.Solid,
@@ -256,7 +352,9 @@ private fun StudioContent(
                 Modifier.fillMaxWidth().height(340.dp).clip(StoicShapes.Stage).background(StoicColors.TintStage),
                 contentAlignment = Alignment.Center,
             ) {
-                if (post) {
+                if (sticker) {
+                    StickerStage(postPhoto, stickerLayout, stickerInk, stickerContent, Modifier.size(POST_WIDTH, POST_HEIGHT))
+                } else if (post) {
                     PostPicture(
                         postPhoto, state.postTemplate, state.content,
                         Modifier.size(POST_WIDTH, POST_HEIGHT).clip(RoundedCornerShape(14.dp))
@@ -268,13 +366,28 @@ private fun StudioContent(
             }
             Spacer(Modifier.height(12.dp))
             StatsCard(state)
+            state.quality?.let {
+                Spacer(Modifier.height(8.dp))
+                QualityCard(it)
+            }
+            if (milestones.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                MilestonesCard(milestones) { key ->
+                    onMilestoneSticker(key)
+                    scope.launch { scroll.animateScrollTo(0) } // show the sticker on the stage
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            TitleNoteCard(state, onEditTitle = { editingTitle = true }, onEditNote = { editingNote = true }, onEditJourney = onOpenJourney)
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (sticker) {
+                StickerChoices(stickerContent, stickerLayout, stickerInk, milestones.isNotEmpty(), onPickStickerLayout, onPickStickerInk)
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (post) "Post templates" else "Video templates", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f))
                 Text(if (post) "${PostTemplate.entries.size} styles · 4:5" else "${VideoTemplate.entries.size} styles · 9:16", style = StoicType.CaptionMedium, color = StoicColors.MutedForm)
             }
-            Spacer(Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!sticker) Spacer(Modifier.height(7.dp))
+            if (!sticker) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (post) {
                     PostTemplate.entries.forEach { template ->
                         TemplateTile(template.label, template == state.postTemplate, 56.dp, { onPickPostTemplate(template) }, Modifier.weight(1f)) {
@@ -297,9 +410,9 @@ private fun StudioContent(
             Spacer(Modifier.height(7.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 state.categories.forEach { name ->
-                    CategoryChip(name, selected = name.equals(state.category, ignoreCase = true), onClick = { onPickCategory(name) })
+                    ChoiceChip(name, selected = name.equals(state.category, ignoreCase = true), onClick = { onPickCategory(name) })
                 }
-                CategoryChip("+ Add", selected = false, onClick = { addingCategory = true })
+                ChoiceChip("+ Add", selected = false, onClick = { addingCategory = true })
             }
             state.warning?.let { warning ->
                 Spacer(Modifier.height(14.dp))
@@ -327,12 +440,62 @@ private fun StudioContent(
                 Text(message, style = StoicType.Label, color = StoicColors.MutedForm, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
             }
             Spacer(Modifier.height(5.dp))
-            val post = state.tab == StudioTab.Post
-            StoicButton(if (post) "Share post" else "Share video", onShare, icon = StoicIcons.Share, enabled = share !is ShareUi.Making)
-            Spacer(Modifier.height(10.dp))
-            Text(if (post) "PNG · 4:5 portrait" else "MP4 · 9:16 vertical", style = StoicType.Label, color = StoicColors.MutedForm)
+            when (state.tab) {
+                StudioTab.Sticker -> {
+                    StoicButton("Add to a photo or video", onOpenEditor, icon = StoicIcons.Photo, enabled = stickerContent != null && share !is ShareUi.Making)
+                    Spacer(Modifier.height(8.dp))
+                    StoicButton("Save sticker (PNG)", onSaveSticker, color = StoicButtonColor.Soft, height = 44.dp, enabled = stickerContent != null && share !is ShareUi.Making)
+                }
+                StudioTab.Post -> {
+                    StoicButton("Share post", onShare, icon = StoicIcons.Share, enabled = share !is ShareUi.Making)
+                    Spacer(Modifier.height(10.dp))
+                    Text("PNG · 4:5 portrait", style = StoicType.Label, color = StoicColors.MutedForm)
+                }
+                StudioTab.Video -> {
+                    StoicButton("Share video", onShare, icon = StoicIcons.Share, enabled = share !is ShareUi.Making)
+                    Spacer(Modifier.height(10.dp))
+                    Text("MP4 · 9:16 vertical", style = StoicType.Label, color = StoicColors.MutedForm)
+                }
+            }
             Spacer(Modifier.height(10.dp))
         }
+    }
+
+    if (editingTitle) {
+        StoicTextInputDialog(
+            title = "Session title",
+            label = "Title",
+            placeholder = state.automaticTitle,
+            confirmText = "Save",
+            maxLength = ReviewSession.MAX_TITLE_LENGTH,
+            onConfirm = { title ->
+                editingTitle = false
+                onSetTitle(title)
+            },
+            onDismiss = { editingTitle = false },
+            initial = if (state.ownTitle) state.title else "",
+            allowBlank = true,
+            helper = "Leave it empty for “${state.automaticTitle}”.",
+        )
+    }
+    if (editingNote) {
+        StoicTextInputDialog(
+            title = "Session note",
+            label = "Note",
+            placeholder = "Finished chapter 4 and two past papers",
+            confirmText = "Save",
+            maxLength = ReviewSession.MAX_NOTE_LENGTH,
+            onConfirm = { note ->
+                editingNote = false
+                onSetNote(note)
+            },
+            onDismiss = { editingNote = false },
+            initial = state.note.orEmpty(),
+            allowBlank = true,
+            capitalization = KeyboardCapitalization.Sentences,
+            singleLine = false,
+            helper = "Shown on your video, photo post and Line sticker.",
+        )
     }
 
     if (addingCategory) {
@@ -343,6 +506,160 @@ private fun StudioContent(
             },
             onDismiss = { addingCategory = false },
         )
+    }
+}
+
+/**
+ * The Sticker tab's choices: the layouts as tiles in rows of four (Milestone only when the session
+ * reached one, T4; the Focus chart only when it has a timeline, T5), then Light / Dark ink.
+ */
+@Composable
+private fun StickerChoices(
+    content: StickerContent?,
+    layout: StickerLayout,
+    ink: StickerInk,
+    hasMilestone: Boolean,
+    onPickLayout: (StickerLayout) -> Unit,
+    onPickInk: (StickerInk) -> Unit,
+) {
+    val layouts = StickerLayout.entries.filter {
+        when (it) {
+            StickerLayout.Milestone -> hasMilestone
+            StickerLayout.FocusChart -> content?.blocks != null
+            StickerLayout.Totals -> false // a recap's sticker (T9)
+            else -> true
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Sticker layouts", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f))
+        Text("${layouts.size} styles · see-through", style = StoicType.CaptionMedium, color = StoicColors.MutedForm)
+    }
+    Spacer(Modifier.height(7.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        layouts.chunked(TILES_PER_ROW).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { choice ->
+                    TemplateTile(choice.label, choice == layout, 56.dp, { onPickLayout(choice) }, Modifier.weight(1f)) {
+                        // Tiles sit on the dark template base, so they always show the light ink.
+                        if (content != null) StickerPicture(choice, StickerInk.Light, content, Modifier.fillMaxSize(), fill = 0.9f)
+                    }
+                }
+                // A short last row keeps the tiles the same width as above.
+                repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text("Ink", style = StoicType.SectionTitleSmall, color = StoicColors.Ink)
+    Spacer(Modifier.height(7.dp))
+    SegmentedChips(
+        listOf("Light ink", "Dark ink"),
+        selectedIndex = ink.ordinal,
+        onSelect = { onPickInk(StickerInk.entries[it]) },
+    )
+}
+
+/**
+ * The session's title and note (T3; not in Figma, approved as a phone still) and its journey (T4):
+ * rows in the stats card's style. Tapping title or note opens its dialog; the journey row opens the
+ * journey page.
+ */
+@Composable
+private fun TitleNoteCard(state: TimelapseStudioUiState.Ready, onEditTitle: () -> Unit, onEditNote: () -> Unit, onEditJourney: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(StoicShapes.Card)
+            .background(StoicColors.Surface)
+            .border(1.dp, StoicColors.BorderStudio, StoicShapes.Card),
+    ) {
+        EditRow(
+            label = if (state.ownTitle) "Title" else "Title · automatic",
+            value = state.title,
+            valueStyle = StoicType.RowTitle,
+            valueColor = StoicColors.Ink,
+            action = "Edit",
+            onClick = onEditTitle,
+        )
+        StoicDivider(Modifier.padding(horizontal = 14.dp), color = StoicColors.BorderStudio)
+        EditRow(
+            label = "Note",
+            value = state.note ?: "What did you get done?",
+            valueStyle = StoicType.BodySmall,
+            valueColor = if (state.note == null) StoicColors.MutedForm else StoicColors.Ink,
+            action = if (state.note == null) "Add" else "Edit",
+            onClick = onEditNote,
+        )
+        StoicDivider(Modifier.padding(horizontal = 14.dp), color = StoicColors.BorderStudio)
+        EditRow(
+            label = "Journey",
+            value = state.journeyLine ?: state.journeyName?.let { "Not part of $it" } ?: "Count the days to an exam or goal",
+            valueStyle = StoicType.BodySmall,
+            valueColor = if (state.journeyLine == null) StoicColors.MutedForm else StoicColors.Ink,
+            action = if (state.journeyName == null) "Set up" else "Edit",
+            onClick = onEditJourney,
+        )
+    }
+}
+
+/**
+ * What the session reached (T4; not in Figma, shown to the owner as a phone still): one row per
+ * milestone or new record on the light green card, its badge in a ringed circle ("2h", a star
+ * for a record). Tapping a row makes it the sticker.
+ */
+@Composable
+private fun MilestonesCard(cards: List<MilestoneCard>, onSticker: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(StoicShapes.Card).background(StoicColors.Tint)) {
+        cards.forEachIndexed { i, card ->
+            if (i > 0) StoicDivider(Modifier.padding(horizontal = 14.dp), color = StoicColors.BorderSelected)
+            val record = card.kind == MilestoneCard.Kind.RECORD
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Make a sticker of ${card.title}") { onSticker(card.key) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(StoicShapes.Pill)
+                        .background(StoicColors.Surface)
+                        .border(1.5.dp, StoicColors.Primary, StoicShapes.Pill),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (record) Icon(StoicIcons.Star, contentDescription = null, tint = StoicColors.Primary, modifier = Modifier.size(18.dp))
+                    else Text(card.badge, style = StoicType.RowTitleSmall, color = StoicColors.Primary, maxLines = 1)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (record) "New record" else "Milestone", style = StoicType.Caption, color = StoicColors.Primary)
+                    Text(card.title, style = StoicType.RowTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(card.detail, style = StoicType.Caption, color = StoicColors.MutedForm, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Text("Sticker", style = StoicType.LinkSmall, color = StoicColors.Primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditRow(label: String, value: String, valueStyle: TextStyle, valueColor: Color, action: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClickLabel = "$action $label", onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = StoicType.Caption, color = StoicColors.MutedForm)
+            Text(value, style = valueStyle, color = valueColor, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Text(action, style = StoicType.LinkSmall, color = StoicColors.Primary)
     }
 }
 
@@ -372,55 +689,61 @@ private fun StatsCard(state: TimelapseStudioUiState.Ready) {
 }
 
 /**
- * A category choice (not in Figma), in the Week/Month chip look: 36 dp tall (48 dp touch
- * area), radius 11, light green with a sage border when selected.
+ * Not in Figma (T8): the session's focus quality, "82" in a ring + "Steady focus" + the facts
+ * behind it, in the stats card's look. "How it works" shows one line on how the score is made.
  */
 @Composable
-private fun CategoryChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
+private fun QualityCard(quality: FocusQualityUi) {
+    var explained by rememberSaveable { mutableStateOf(false) }
+    Column(
         Modifier
-            .heightIn(min = 48.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .fillMaxWidth()
+            .clip(StoicShapes.Card)
+            .background(StoicColors.Surface)
+            .border(1.dp, StoicColors.BorderStudio, StoicShapes.Card)
+            .clickable(role = Role.Button, onClickLabel = if (explained) "Hide how it works" else "How focus quality works") { explained = !explained }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text,
-            style = if (selected) StoicType.ChipSelected else StoicType.Chip,
-            color = if (selected) StoicColors.Primary else StoicColors.Muted,
-            modifier = Modifier
-                .clip(StoicShapes.Chip)
-                .background(if (selected) StoicColors.Tint else StoicColors.Surface)
-                .border(1.dp, if (selected) StoicColors.BorderSelected else StoicColors.Border, StoicShapes.Chip)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(StoicShapes.Pill)
+                    .background(StoicColors.Tint)
+                    .border(1.5.dp, StoicColors.Primary, StoicShapes.Pill),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(quality.score, style = StoicType.RowTitleSmall, color = StoicColors.Primary, maxLines = 1)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // The link sits beside the small label, so the facts below get the whole width.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Focus quality", style = StoicType.Caption, color = StoicColors.Primary)
+                    Text(if (explained) "Hide" else "How it works", style = StoicType.LinkSmall, color = StoicColors.Primary)
+                }
+                Text(quality.words, style = StoicType.RowTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(quality.detail, style = StoicType.Caption, color = StoicColors.MutedForm, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (explained) {
+            Text(QUALITY_EXPLAINER, style = StoicType.Caption, color = StoicColors.MutedForm)
+        }
     }
 }
 
 @Composable
 private fun AddCategoryDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    val ok = name.isNotBlank()
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().clip(StoicShapes.HeroCard).background(StoicColors.Background).padding(20.dp),
-        ) {
-            Text("New category", style = StoicType.SectionTitle, color = StoicColors.Ink)
-            Spacer(Modifier.height(14.dp))
-            StoicTextField(
-                value = name,
-                onValueChange = { name = it.take(ReviewSession.MAX_CATEGORY_LENGTH) },
-                label = "Name",
-                placeholder = "e.g. Physics",
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (ok) onAdd(name) }),
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Soft)
-                StoicButton("Add", { onAdd(name) }, Modifier.weight(1f), enabled = ok)
-            }
-        }
-    }
+    StoicTextInputDialog(
+        title = "New category",
+        label = "Name",
+        placeholder = "e.g. Physics",
+        confirmText = "Add",
+        maxLength = ReviewSession.MAX_CATEGORY_LENGTH,
+        onConfirm = onAdd,
+        onDismiss = onDismiss,
+        capitalization = KeyboardCapitalization.Sentences,
+    )
 }
 
 /** "Discard session": a quiet link (the old Recap's trash icon; not in Figma). */
@@ -443,10 +766,14 @@ private fun WithDiscardLink(onDiscard: () -> Unit, content: @Composable () -> Un
     }
 }
 
-private fun shareMessage(share: ShareUi): String? = when (share) {
+/** The line above the share button while a file is made or after it is saved (also on the recap page, T9). */
+internal fun shareMessage(share: ShareUi): String? = when (share) {
     ShareUi.Idle, ShareUi.NeedsPermission -> null
     is ShareUi.Making -> "Making it… ${(share.progress * 100).toInt()}% · keep Stoic open"
     is ShareUi.Saved -> "Saved to ${share.location} ✓"
     ShareUi.PermissionDenied -> "Stoic needs storage access to save into your gallery."
     ShareUi.Failed -> "Couldn't make the video. Please try again."
 }
+
+/** Sticker layout tiles per row, as the four video and post templates. */
+private const val TILES_PER_ROW = 4

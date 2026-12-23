@@ -15,9 +15,12 @@ local.properties
 !.idea/codeStyles/
 .DS_Store
 
-# Keys
+# Keys: the upload keystore and its passwords never go into git (Part B step 10)
 *.jks
 *.keystore
+keystore.properties
+# Firebase project details (Part B step 12): the owner keeps their own copy, see docs/firebase-setup.md
+google-services.json
 
 # Original sound downloads (large; the app ships small converted copies in res/raw)
 /sound effects/

@@ -140,6 +140,28 @@ fun SectionHeader(
     }
 }
 
+/**
+ * White card with a 1 dp border and radius 12 whose content stacks (Settings, About; not in Figma,
+ * same look as [ContentCard]): padding 14, [spacing] between the parts.
+ */
+@Composable
+fun SectionCard(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(StoicShapes.Card)
+            .background(StoicColors.Surface)
+            .border(1.dp, StoicColors.Border, StoicShapes.Card)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
 /** 1 dp line across the width (between list rows). */
 @Composable
 fun StoicDivider(modifier: Modifier = Modifier, color: Color = StoicColors.Border) {
@@ -193,9 +215,11 @@ fun LinkCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector = StoicIcons.Group,
+    /** For icons whose own size doesn't fit (the Stoic symbol); null = the icon's size. */
+    iconSize: Dp? = null,
 ) {
     ContentCard(modifier, spacing = Arrangement.spacedBy(10.dp), onClick = onClick) {
-        Icon(icon, contentDescription = null, tint = StoicColors.Primary)
+        Icon(icon, contentDescription = null, tint = StoicColors.Primary, modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1)
             Text(subtitle, style = StoicType.Label, color = StoicColors.Muted, maxLines = 1)

@@ -19,6 +19,9 @@ interface RecordingFiles {
     /** A temporary path for the session's video or post ("mp4"/"png"; made for Save, then deleted). */
     fun storyPath(sessionId: Long, extension: String): String
 
+    /** A temporary path named [fileName] for something not made from one session (T9's recap cards; made for Save, then deleted). */
+    fun temporaryStoryPath(fileName: String): String
+
     /** A path for a video or post handed to another app, named [fileName] (kept a while: see ShareStory). */
     fun sharedStoryPath(fileName: String): String
 

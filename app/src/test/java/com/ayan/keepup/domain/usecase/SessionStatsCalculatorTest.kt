@@ -29,13 +29,13 @@ class SessionStatsCalculatorTest {
             event(70.0, APP_BACKGROUNDED, "BACKGROUND"),
             event(72.0, RESUMED, "BACKGROUND"),
         )
-        assertEquals(SessionStats(pauses = 2, breakMinutes = 8), SessionStatsCalculator.from(events))
+        assertEquals(SessionStats(pauses = 2, breakMinutes = 8, breakSeconds = 492), SessionStatsCalculator.from(events))
     }
 
     @Test
     fun `a break that lasts until Stop counts up to the stop`() {
         val events = listOf(event(5.0, PAUSED, "BREAK (picked 10 min)"), event(12.6, SESSION_STOPPED, "credited 300s"))
-        assertEquals(SessionStats(pauses = 0, breakMinutes = 8), SessionStatsCalculator.from(events))
+        assertEquals(SessionStats(pauses = 0, breakMinutes = 8, breakSeconds = 456), SessionStatsCalculator.from(events))
     }
 
     @Test

@@ -200,7 +200,7 @@ fun TemplateTile(
                 }
             }
         }
-        Text(label, style = StoicType.LabelStrong, color = StoicColors.PrimaryDark)
+        Text(label, style = StoicType.LabelStrong, color = StoicColors.PrimaryDark, maxLines = 1, softWrap = false)
     }
 }
 

@@ -2,5 +2,7 @@
 <resources>
     <!-- Window background before Compose draws: the Stoic background (StoicColors.Background). -->
     <color name="app_background">#F8F8F2</color>
-    <color name="sage_accent">#5E7A5F</color>
+    <!-- App icon (B7): StoicColors.Primary behind StoicColors.Background. -->
+    <color name="icon_background">#3E5846</color>
+    <color name="icon_symbol">#F8F8F2</color>
 </resources>

@@ -36,6 +36,8 @@ data class SessionEntity(
     @ColumnInfo(defaultValue = "Journal") val recapStyle: String = "Journal",
     @ColumnInfo(defaultValue = "White") val recapFrame: String = "White",
     val fullVideoDeletedAtMillis: Long? = null,
+    /** Added in database version 4 (Phase 4 T1): the user's own title; null = automatic ("Evening Study"). */
+    val title: String? = null,
 )
 
 /** Deleting a session automatically deletes its segment rows (CASCADE). */
@@ -88,4 +90,45 @@ data class TodoEntity(
     val text: String,
     val createdAtMillis: Long,
     val completedAtMillis: Long?,
+)
+
+// ---- added in database version 4 (Phase 4 Tier 1) ----------------------------------------------
+
+/** A named goal ("JEE prep"): Day N counts calendar days from [startEpochDay] (day 1). */
+@Entity(tableName = "journeys")
+data class JourneyEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val startEpochDay: Long,
+    /** Optional exam / deadline for "32 days to go". */
+    val examEpochDay: Long?,
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
+)
+
+/** Hours to reach per week / month / year, overall ([category] null) or for one category. */
+@Entity(tableName = "goals")
+data class GoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val period: String,
+    val category: String?,
+    val targetMinutes: Int,
+)
+
+/**
+ * A badge, milestone or record already celebrated, so each is shown only once. [key] names it
+ * ("hours_100", "record_longest_session"); a record can be beaten again, so it keeps the latest [value].
+ */
+@Entity(tableName = "achievements")
+data class AchievementEntity(
+    @PrimaryKey val key: String,
+    val earnedAtMillis: Long,
+    val sessionId: Long?,
+    val value: Long,
+)
+
+/** The day a month's streak freeze was used on ([month] = "2026-12"; one per month). */
+@Entity(tableName = "streak_freezes")
+data class StreakFreezeEntity(
+    @PrimaryKey val month: String,
+    val epochDay: Long,
 )

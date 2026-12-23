@@ -28,6 +28,7 @@ fun SessionEntity.toDomain() = ProductivitySession(
     creditedSeconds = creditedSeconds,
     intention = intention,
     note = note,
+    title = title,
     media = SessionMedia(
         thumbnailPath = thumbnailPath,
         timelapseStatus = enumOrNull<TimelapseStatus>(timelapseStatus) ?: TimelapseStatus.NONE,
@@ -60,6 +61,7 @@ fun ProductivitySession.toEntity() = SessionEntity(
     recapStyle = media.template.name,
     recapFrame = media.postTemplate.name,
     fullVideoDeletedAtMillis = media.fullVideoDeletedAtMillis,
+    title = title,
 )
 
 fun SegmentEntity.toDomain() = RecordingSegment(

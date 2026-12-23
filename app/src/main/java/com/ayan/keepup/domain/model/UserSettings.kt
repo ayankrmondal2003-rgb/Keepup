@@ -16,9 +16,29 @@ data class UserSettings(
     val timer: TimerSettings = TimerSettings(),
     /** The background sound picked on Setup last time. */
     val ambientSound: AmbientSound = AmbientSound.Silence,
+    /** The name on Profile ("Edit profile"); null until the user sets one. Only on this phone until accounts (Part C). */
+    val displayName: String? = null,
+    /** The 4 onboarding pages were finished or skipped (shown once, at the first launch). */
+    val onboardingDone: Boolean = false,
+    /** The sticker layout and ink picked last (Phase 4 T2); a new session's Sticker tab starts with them. */
+    val stickerLayout: StickerLayout = StickerLayout.DEFAULT,
+    val stickerInk: StickerInk = StickerInk.Light,
+    /** Focus days a week that keep the weekly streak going (Phase 4 T7; owner's answer 3: default 3). */
+    val weeklyStreakTarget: Int = DEFAULT_WEEKLY_STREAK_TARGET,
+    /**
+     * "Do Not Disturb" in the Record preferences (Phase 3 A3): the user wants notifications
+     * silenced while recording. It only works once Android's Do Not Disturb access is allowed.
+     */
+    val doNotDisturb: Boolean = false,
+    /** "Lock mode" in the Record preferences (Phase 3 A4): pin Stoic to the screen during a session. */
+    val lockMode: Boolean = false,
+    /** Send crash reports (Part B step 12): on by default, Settings → Crash reports; release builds only. */
+    val crashReports: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 6 * 60
+        const val MAX_DISPLAY_NAME_LENGTH = 30
+        const val DEFAULT_WEEKLY_STREAK_TARGET = 3
     }
 }
 

@@ -17,17 +17,28 @@ class SettingsTextTest {
 
     @Test
     fun `the cleanup line says what happened`() {
-        assertEquals("cleaning up…", cleanupMessage(KeepFullRecordings.ONE_DAY, cleaning = true, result = null))
+        assertEquals("Cleaning up…", cleanupMessage(KeepFullRecordings.ONE_DAY, cleaning = true, result = null))
         assertNull(cleanupMessage(KeepFullRecordings.THREE_DAYS, cleaning = false, result = null))
-        assertEquals("nothing to clean up right now", cleanupMessage(KeepFullRecordings.THREE_DAYS, false, CleanupResult.NOTHING))
-        assertEquals("removed 1 full video · 92 MB freed", cleanupMessage(KeepFullRecordings.ONE_DAY, false, CleanupResult(1, 92_000_000)))
-        assertEquals("removed 3 full videos · 1.4 GB freed", cleanupMessage(KeepFullRecordings.ONE_DAY, false, CleanupResult(3, 1_400_000_000)))
-        assertEquals("full videos are kept forever, so nothing is removed", cleanupMessage(KeepFullRecordings.FOREVER, false, null))
+        assertEquals("Nothing to clean up right now.", cleanupMessage(KeepFullRecordings.THREE_DAYS, false, CleanupResult.NOTHING))
+        assertEquals("Removed 1 full video · 92 MB freed", cleanupMessage(KeepFullRecordings.ONE_DAY, false, CleanupResult(1, 92_000_000)))
+        assertEquals("Removed 3 full videos · 1.4 GB freed", cleanupMessage(KeepFullRecordings.ONE_DAY, false, CleanupResult(3, 1_400_000_000)))
+        assertEquals("Full videos are kept forever, so nothing is removed.", cleanupMessage(KeepFullRecordings.FOREVER, false, null))
     }
 
     @Test
     fun `old sessions without a time-lapse are pointed out`() {
         assertNull(waitingMessage(0))
-        assertEquals("1 older session keeps its full video until its time-lapse is made: open its recap once.", waitingMessage(1))
+        assertEquals("1 older session keeps its full video until its time-lapse is made: open it in Studio once.", waitingMessage(1))
+    }
+
+    @Test
+    fun `weekly streak choices`() {
+        assertEquals(listOf("1 day", "2 days", "3 days", "4 days", "5 days", "6 days"), WEEKLY_TARGET_CHOICES.map(::weeklyTargetLabel))
+    }
+
+    @Test
+    fun `crash reports note only when the build can't send them`() {
+        assertNull(crashReportsNote(available = true))
+        assertEquals("This build never sends crash reports.", crashReportsNote(available = false))
     }
 }

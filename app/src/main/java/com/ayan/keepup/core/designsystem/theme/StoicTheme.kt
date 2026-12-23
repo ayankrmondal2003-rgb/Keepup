@@ -50,10 +50,7 @@ private val StoicMaterialTypography = Typography(
     labelSmall = StoicType.Label,
 )
 
-/**
- * The Stoic theme. Screens move to it one by one in R2–R8 (until then the old screens
- * keep [FocusTheme]). Press feedback is our soft shade, not Material's ripple.
- */
+/** The app's theme (Stoic look). Press feedback is our soft shade, not Material's ripple. */
 @Composable
 fun StoicTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = StoicColorScheme, typography = StoicMaterialTypography) {

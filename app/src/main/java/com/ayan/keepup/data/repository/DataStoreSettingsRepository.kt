@@ -33,6 +33,14 @@ class DataStoreSettingsRepository @Inject constructor(
         val RestMinutes = intPreferencesKey("timer_rest_minutes")
         val Rounds = intPreferencesKey("timer_rounds")
         val AmbientSound = stringPreferencesKey("ambient_sound")
+        val DisplayName = stringPreferencesKey("display_name")
+        val OnboardingDone = booleanPreferencesKey("onboarding_done")
+        val StickerLayout = stringPreferencesKey("sticker_layout")
+        val StickerInk = stringPreferencesKey("sticker_ink")
+        val WeeklyStreakTarget = intPreferencesKey("weekly_streak_target")
+        val DoNotDisturb = booleanPreferencesKey("do_not_disturb")
+        val LockMode = booleanPreferencesKey("lock_mode")
+        val CrashReports = booleanPreferencesKey("crash_reports")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -54,7 +62,49 @@ class DataStoreSettingsRepository @Inject constructor(
             ambientSound = prefs[Keys.AmbientSound]
                 ?.let { name -> AmbientSound.entries.firstOrNull { it.name == name } }
                 ?: AmbientSound.Silence,
+            displayName = prefs[Keys.DisplayName],
+            onboardingDone = prefs[Keys.OnboardingDone] ?: false,
+            stickerLayout = prefs[Keys.StickerLayout]?.let { n -> com.ayan.keepup.domain.model.StickerLayout.entries.firstOrNull { it.name == n } }
+                ?: com.ayan.keepup.domain.model.StickerLayout.DEFAULT,
+            stickerInk = prefs[Keys.StickerInk]?.let { n -> com.ayan.keepup.domain.model.StickerInk.entries.firstOrNull { it.name == n } }
+                ?: com.ayan.keepup.domain.model.StickerInk.Light,
+            weeklyStreakTarget = (prefs[Keys.WeeklyStreakTarget] ?: UserSettings.DEFAULT_WEEKLY_STREAK_TARGET).coerceIn(1, 7),
+            doNotDisturb = prefs[Keys.DoNotDisturb] ?: false,
+            lockMode = prefs[Keys.LockMode] ?: false,
+            crashReports = prefs[Keys.CrashReports] ?: true,
         )
+    }
+
+    override suspend fun setDisplayName(name: String) {
+        val trimmed = name.trim().take(UserSettings.MAX_DISPLAY_NAME_LENGTH)
+        dataStore.edit { if (trimmed.isEmpty()) it.remove(Keys.DisplayName) else it[Keys.DisplayName] = trimmed }
+    }
+
+    override suspend fun setSticker(layout: com.ayan.keepup.domain.model.StickerLayout, ink: com.ayan.keepup.domain.model.StickerInk) {
+        dataStore.edit {
+            it[Keys.StickerLayout] = layout.name
+            it[Keys.StickerInk] = ink.name
+        }
+    }
+
+    override suspend fun setWeeklyStreakTarget(days: Int) {
+        dataStore.edit { it[Keys.WeeklyStreakTarget] = days.coerceIn(1, 7) }
+    }
+
+    override suspend fun setDoNotDisturb(enabled: Boolean) {
+        dataStore.edit { it[Keys.DoNotDisturb] = enabled }
+    }
+
+    override suspend fun setLockMode(enabled: Boolean) {
+        dataStore.edit { it[Keys.LockMode] = enabled }
+    }
+
+    override suspend fun setCrashReports(enabled: Boolean) {
+        dataStore.edit { it[Keys.CrashReports] = enabled }
+    }
+
+    override suspend fun setOnboardingDone() {
+        dataStore.edit { it[Keys.OnboardingDone] = true }
     }
 
     override suspend fun setAmbientSound(sound: AmbientSound) {

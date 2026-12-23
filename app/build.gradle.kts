@@ -1,3 +1,6 @@
+import groovy.json.JsonSlurper
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,6 +9,42 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
 }
+
+// Crash reports (Part B step 12): Firebase reads its project details from app/google-services.json,
+// which the owner downloads from the Firebase console (gitignored; see docs/firebase-setup.md). The
+// two Firebase plugins run only when that file is there. Without it the app still builds and runs;
+// crash reports then simply stay off, because no Firebase app gets set up.
+val hasFirebaseConfig = file("google-services.json").exists()
+if (hasFirebaseConfig) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+}
+
+// Google sign-in (Part C step 13) needs the project's *web* OAuth client ID (Credential Manager's
+// "server client ID"; Firebase checks the Google ID token against it). It is in google-services.json
+// (client_type 3) once Google sign-in is turned on in the Firebase console. Read here into
+// BuildConfig, so the app still compiles without the file: an empty ID means "this build can't sign in".
+fun googleWebClientId(): String {
+    val json = file("google-services.json")
+    if (!json.exists()) return ""
+    @Suppress("UNCHECKED_CAST")
+    val clients = (JsonSlurper().parse(json) as Map<String, Any?>)["client"] as? List<Map<String, Any?>> ?: return ""
+    return clients
+        .flatMap { (it["oauth_client"] as? List<Map<String, Any?>>).orEmpty() }
+        .firstOrNull { it["client_type"]?.toString() == "3" }
+        ?.get("client_id")?.toString()
+        .orEmpty()
+}
+
+// Release signing (Part B step 10): the upload key's details live in keystore.properties at the
+// project root (gitignored, never committed; see docs/release-guide.md). Without that file, release
+// builds are signed with the debug key: fine for trying a release build on a phone, but Google Play
+// rejects them.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasUploadKey = keystoreProperties.getProperty("storeFile") != null
 
 room {
     // Room writes a JSON snapshot of the database schema here on every build.
@@ -25,17 +64,44 @@ android {
         applicationId = "com.ayan.keepup"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // versionName is the release ("0.4.0" = Part B, the first build for friends). versionCode
+        // must go up with every upload to Play: major × 10000 + minor × 100 + patch (0.4.0 → 400,
+        // 0.4.1 → 401, 1.0.0 → 10000).
+        versionCode = 400
+        versionName = "0.4.0"
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId()}\"")
+    }
+
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Owner (B12): debug builds never send crash reports, so development crashes stay out
+            // of the Firebase console. (CrashReporter also keeps them off; this covers the moments
+            // before the app's own code runs.)
+            manifestPlaceholders["crashReportsByDefault"] = "false"
+        }
         release {
-            isMinifyEnabled = false
+            // Crash reports start on; Profile → Settings → Crash reports turns them off.
+            manifestPlaceholders["crashReportsByDefault"] = "true"
+            // R8 shrinks, optimises and renames the code, and drops unused resources. The
+            // libraries bring their own keep rules; ours are in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
         }
     }
 
@@ -106,6 +172,17 @@ dependencies {
     implementation(libs.androidx.media3.ui.compose)
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.glance.appwidget)
+
+    // Crash reports (B12): Crashlytics only. The BoM keeps Firebase's libraries in step.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
+    // Google sign-in (Part C step 13): Firebase Auth keeps the account; Credential Manager +
+    // Google's ID option show Android's account sheet and hand back a Google ID token.
+    implementation(libs.firebase.auth)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -4,8 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
@@ -42,9 +46,11 @@ val StoicTabs = listOf(
 
 /**
  * Bottom bar (not floating any more): full width on #F8F8F2, 19 dp side padding and 10 dp
- * above and below. Five equal items 3 dp apart: 18 dp icon, 4 dp gap, 10 sp label. The
- * selected item sits in a #E8EEE4 box with radius 11 and a SemiBold #3E5846 label.
- * The caller adds the system navigation-bar inset below it.
+ * above. Five equal items 3 dp apart: 18 dp icon, 4 dp gap, 10 sp label. The selected item
+ * sits in a #E8EEE4 box with radius 11 and a SemiBold #3E5846 label.
+ * Below the items: the system navigation bar's own space, or 10 dp when there is none (no
+ * nav bar, e.g. in previews). Adding both left an empty band above the system buttons
+ * (owner, 23 Dec 2026), so the bar handles the inset itself: callers add none.
  */
 @Composable
 fun StoicNavBar(
@@ -57,7 +63,9 @@ fun StoicNavBar(
         modifier = modifier
             .fillMaxWidth()
             .background(StoicColors.Background)
-            .padding(horizontal = 19.dp, vertical = 10.dp)
+            // union = the larger of the two on each side, never the sum.
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets(bottom = 10.dp)))
+            .padding(start = 19.dp, end = 19.dp, top = 10.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {

@@ -1,5 +1,6 @@
 package com.ayan.keepup
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,6 +15,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -21,12 +28,18 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.domain.usecase.MakeTimelapse
+import com.ayan.keepup.domain.repository.AccountRepository
+import com.ayan.keepup.domain.repository.SettingsRepository
+import com.ayan.keepup.feature.onboarding.OnboardingScreen
+import com.ayan.keepup.feature.signin.SignInScreen
 import com.ayan.keepup.feature.splash.SPLASH_SETTLED_MS
 import com.ayan.keepup.feature.splash.SplashScreen
 import com.ayan.keepup.navigation.KeepupNavHost
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * The app's single activity. Every screen is a composable inside it, and
@@ -35,9 +48,18 @@ import kotlinx.coroutines.delay
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var timelapses: MakeTimelapse
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var accounts: AccountRepository
+
+    /** "Start session" taps on the home-screen widget (A6), each handled once by the nav host. */
+    private val recordRequests = Channel<Unit>(Channel.CONFLATED)
+    private val openRecord = recordRequests.receiveAsFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Opened from the widget's button (not on a re-creation, which would open Record again).
+        val fromWidget = savedInstanceState == null && intent?.action == ACTION_RECORD
+        if (fromWidget) recordRequests.trySend(Unit)
         // Time-lapses are only made while the app is on screen (started = visible). This is
         // the only activity, so its start/stop is the whole app's.
         lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -51,8 +73,9 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        // The splash plays on a cold start only, not when Android recreates the activity.
-        val coldStart = savedInstanceState == null
+        // The splash plays on a cold start only, not when Android recreates the activity, and not
+        // when the widget's "Start session" opened the app (straight to the camera instead).
+        val coldStart = savedInstanceState == null && !fromWidget
         setContent {
             StoicTheme {
                 var showSplash by rememberSaveable { mutableStateOf(coldStart) }
@@ -65,9 +88,48 @@ class MainActivity : ComponentActivity() {
                         appReady = true
                     }
                 }
+                // Onboarding shows once, at the first launch (null = not read yet; the splash covers it).
+                val onboardingDone by remember { settings.settings.map { it.onboardingDone }.distinctUntilChanged() }
+                    .collectAsStateWithLifecycle(initialValue = null)
+                var finishedOnboarding by rememberSaveable { mutableStateOf(false) }
+                // Part C step 13 (Figma's prototype: onboarding → Log in): after the onboarding pages, the
+                // sign-in screen once, with "Continue without an account". Skipped when signed in already
+                // or when this build can't sign in. Back from it returns to the last onboarding page.
+                var showingSignIn by rememberSaveable { mutableStateOf(false) }
+                var backFromSignIn by rememberSaveable { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                val finishOnboarding = {
+                    showingSignIn = false
+                    finishedOnboarding = true
+                    scope.launch { settings.setOnboardingDone() }
+                }
                 Box {
                     // Ready before the splash dissolves (Figma: dissolve, 220 ms, ease-out).
-                    if (appReady) KeepupNavHost()
+                    if (appReady) {
+                        when (onboardingDone == true || finishedOnboarding) {
+                            true -> KeepupNavHost(openRecord = openRecord)
+                            false -> when {
+                                onboardingDone != false -> Unit
+                                showingSignIn -> SignInScreen(
+                                    onDone = { finishOnboarding() },
+                                    onBack = {
+                                        showingSignIn = false
+                                        backFromSignIn = true
+                                    },
+                                )
+                                else -> OnboardingScreen(
+                                    onDone = {
+                                        if (accounts.available && accounts.account.value == null) {
+                                            showingSignIn = true
+                                        } else {
+                                            finishOnboarding()
+                                        }
+                                    },
+                                    startOnLastPage = backFromSignIn,
+                                )
+                            }
+                        }
+                    }
                     AnimatedVisibility(
                         visible = showSplash,
                         enter = EnterTransition.None,
@@ -78,5 +140,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The app was already open (singleTop): the widget's button still goes to Record. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_RECORD) recordRequests.trySend(Unit)
+    }
+
+    companion object {
+        /** The home-screen widget's "Start session": open the app on the Record screen. */
+        const val ACTION_RECORD = "com.ayan.keepup.action.RECORD"
     }
 }

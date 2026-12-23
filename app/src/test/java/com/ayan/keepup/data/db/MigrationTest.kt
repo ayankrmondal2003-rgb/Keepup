@@ -104,6 +104,41 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 3 to 4 keeps sessions without a title and adds the Tier 1 tables`() {
+        helper.createDatabase(3).apply {
+            execSQL(
+                """
+                INSERT INTO sessions (id, subject, startTimeMillis, endTimeMillis, status, interruptionReason, creditedSeconds,
+                    intention, note, timelapseStatus, timelapseLengthSeconds, recapStyle, recapFrame)
+                VALUES (18, 'physics', 1000, 18000, 'SAVED', NULL, 17, NULL, 'mine', 'DONE', 15, 'Halo', 'Ledger')
+                """,
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(4)
+        try {
+            db.prepare("SELECT subject, creditedSeconds, note, timelapseStatus, recapStyle, title FROM sessions WHERE id = 18").use {
+                assertTrue(it.step())
+                assertEquals("physics", it.getText(0))
+                assertEquals(17L, it.getLong(1))
+                assertEquals("mine", it.getText(2))
+                assertEquals("DONE", it.getText(3))
+                assertEquals("Halo", it.getText(4))
+                assertTrue("old sessions get the automatic title", it.isNull(5))
+            }
+            db.execSQL("INSERT INTO journeys (name, startEpochDay, examEpochDay) VALUES ('JEE prep', 20400, NULL)")
+            db.execSQL("INSERT INTO goals (period, category, targetMinutes) VALUES ('WEEK', NULL, 1200)")
+            db.execSQL("INSERT INTO achievements (key, earnedAtMillis, sessionId, value) VALUES ('first_session', 1, 18, 0)")
+            db.execSQL("INSERT INTO streak_freezes (month, epochDay) VALUES ('2026-12', 20443)")
+            db.prepare("SELECT archived FROM journeys").use { assertTrue(it.step()); assertEquals(0L, it.getLong(0)) }
+            listOf("journeys", "goals", "achievements", "streak_freezes").forEach { assertEquals(1L, db.count(it)) }
+        } finally {
+            db.close()
+        }
+    }
+
     private fun SQLiteConnection.count(table: String): Long =
         prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
 

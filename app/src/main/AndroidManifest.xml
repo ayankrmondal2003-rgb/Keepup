@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Asked for on "Set the mood", never at launch. No microphone: recordings are silent. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -11,6 +12,16 @@
     <!-- A soft vibration when a Pomodoro break starts/ends or a countdown completes.
          A normal permission: granted without asking. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- "Do Not Disturb" in the Record preferences (Phase 3 A3): lists Stoic under Android's
+         "Do Not Disturb access", where the user allows it once. Not asked in a dialog. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Google sign-in (Part C step 13, owner: remove): libraries it brings declare permissions
+         Stoic never uses. androidx.biometric (via Credential Manager, for passkey/password
+         prompts) adds the fingerprint ones; Google's reCAPTCHA (via firebase-auth, for email and
+         phone sign-in) adds READ_GSERVICES. Removed so the permission list stays what Stoic needs. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
+    <uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
 
     <!-- "Share to story" checks whether Instagram is installed (Android 11+ hides other
@@ -29,9 +40,24 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Keepup">
 
+        <!-- Crash reports (Part B step 12). Release builds start with them on, debug builds off
+             (app/build.gradle.kts); after that CrashReporter follows Profile → Settings → Crash reports. -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="${crashReportsByDefault}" />
+        <!-- Crashlytics brings Firebase Sessions, which would report every app start (for
+             "crash-free sessions" figures) even when nothing crashed. The privacy policy promises
+             crash reports only, so it is switched off; crash reports and affected-phone counts still work. -->
+        <meta-data
+            android:name="firebase_sessions_enabled"
+            android:value="false" />
+
+        <!-- singleTop: the widget's "Start session" and the launcher icon both reach this one
+             activity (onNewIntent) instead of stacking a second copy of the app on top. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait">
             <!-- Portrait only, every screen (the designs are portrait). This also means turning
                  the phone never re-creates the Activity mid-recording. -->
@@ -40,6 +66,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The home-screen widget (Phase 3 A6). -->
+        <receiver
+            android:name=".feature.widget.StoicWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/stoic_widget_info" />
+        </receiver>
 
         <!-- Lends story videos in cache/shared to the app they're shared with (read-only,
              one link at a time); see data/share/StoryShareIntents. -->

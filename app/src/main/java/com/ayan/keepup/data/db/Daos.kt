@@ -2,6 +2,8 @@ package com.ayan.keepup.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Upsert
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -24,13 +26,13 @@ interface SessionDao {
         """
         UPDATE sessions SET subject = :subject, startTimeMillis = :startTimeMillis,
             endTimeMillis = :endTimeMillis, status = :status, interruptionReason = :interruptionReason,
-            creditedSeconds = :creditedSeconds, intention = :intention, note = :note
+            creditedSeconds = :creditedSeconds, intention = :intention, note = :note, title = :title
         WHERE id = :id
         """,
     )
     suspend fun updateCore(
         id: Long, subject: String, startTimeMillis: Long, endTimeMillis: Long?, status: String,
-        interruptionReason: String?, creditedSeconds: Long, intention: String?, note: String?,
+        interruptionReason: String?, creditedSeconds: Long, intention: String?, note: String?, title: String?,
     )
 
     /**
@@ -141,4 +143,28 @@ interface TodoDao {
 
     @Query("DELETE FROM todo_items WHERE id = :id")
     suspend fun delete(id: Long)
+}
+
+/** Phase 4 Tier 1: journeys, goals, celebrated achievements and streak freezes. */
+@Dao
+interface ProgressDao {
+    @Insert suspend fun insertJourney(journey: JourneyEntity): Long
+    @Update suspend fun updateJourney(journey: JourneyEntity)
+    @Query("SELECT * FROM journeys WHERE archived = 0 ORDER BY startEpochDay DESC")
+    fun observeActiveJourneys(): Flow<List<JourneyEntity>>
+
+    @Upsert suspend fun upsertGoal(goal: GoalEntity): Long
+    @Query("DELETE FROM goals WHERE id = :id") suspend fun deleteGoal(id: Long)
+    @Query("SELECT * FROM goals ORDER BY id") fun observeGoals(): Flow<List<GoalEntity>>
+
+    /** Keeps the first time a badge was earned; records go through [upsertAchievement]. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAchievement(achievement: AchievementEntity): Long
+    @Upsert suspend fun upsertAchievement(achievement: AchievementEntity)
+    @Query("SELECT * FROM achievements ORDER BY earnedAtMillis DESC") fun observeAchievements(): Flow<List<AchievementEntity>>
+    @Query("SELECT * FROM achievements") suspend fun getAchievements(): List<AchievementEntity>
+    @Query("DELETE FROM achievements WHERE sessionId = :sessionId") suspend fun deleteAchievementsOf(sessionId: Long)
+
+    /** Fails quietly (returns -1) when the month's freeze is already used. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertStreakFreeze(freeze: StreakFreezeEntity): Long
+    @Query("SELECT * FROM streak_freezes") fun observeStreakFreezes(): Flow<List<StreakFreezeEntity>>
 }

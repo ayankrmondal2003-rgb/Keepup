@@ -62,7 +62,8 @@ class TemplatePainter(context: Context) {
 
     private fun halo(c: Canvas, t: TemplateContent) {
         gradient(c, floatArrayOf(0f, 0.38f, 0.61f, 1f), floatArrayOf(0.76f, 0.20f, 0.21f, 0.93f))
-        text(c, t.sessionLabel.caps(), CENTER_X, 24f, 9f, 11f, BOLD, 1.35f, CAPS, Paint.Align.CENTER)
+        text(c, t.title.caps(), CENTER_X, 24f, 9f, 11f, BOLD, 1.35f, CAPS, Paint.Align.CENTER, maxWidth = 160f)
+        story(c, t, CENTER_X, bottom = 232f, maxWidth = 150f, align = Paint.Align.CENTER)
         // The dial: a 94 dp circle, 72 % dark fill, 1.4 dp pale green ring.
         fill.color = withAlpha(TEMPLATE_DARK, 0.72f)
         c.drawCircle(94f, 91f, 46.3f, fill)
@@ -88,7 +89,8 @@ class TemplatePainter(context: Context) {
             c.drawRoundRect(RectF(x, 9f, x + 8f, 12f), 1f, 1f, fill)
             c.drawRoundRect(RectF(x, 322f, x + 8f, 325f), 1f, 1f, fill)
         }
-        text(c, "${t.category} / ${t.dateLabel}".caps(), 15f, 21f, 8f, 10f, BOLD, 1.35f, CAPS)
+        text(c, "${t.category} / ${t.dateLabel}".caps(), 15f, 21f, 8f, 10f, BOLD, 1.35f, CAPS, maxWidth = 158f)
+        story(c, t, 16f, bottom = 203f, maxWidth = 156f)
         text(c, "FOCUS TIME", 16f, 209f, 8f, 10f, BOLD, 1.35f, CAPS)
         text(c, t.focusClock, 15f, 226f, 29f, 34f, BOLD, -1.305f, WHITE)
         divider(c, 16f, 266f, 156f)
@@ -101,7 +103,8 @@ class TemplatePainter(context: Context) {
 
     private fun flip(c: Canvas, t: TemplateContent) {
         gradient(c, floatArrayOf(0f, 0.40f, 0.63f, 1f), floatArrayOf(0.83f, 0.48f, 0.19f, 0.84f))
-        text(c, t.sessionLabel.caps(), CENTER_X, 22f, 9f, 11f, BOLD, 1.35f, CAPS, Paint.Align.CENTER)
+        text(c, t.title.caps(), CENTER_X, 22f, 9f, 11f, BOLD, 1.35f, CAPS, Paint.Align.CENTER, maxWidth = 160f)
+        story(c, t, CENTER_X, bottom = 245f, maxWidth = 150f, align = Paint.Align.CENTER)
         flipTile(c, 36f, t.flipHours)
         flipTile(c, 99f, t.flipMinutes)
         text(c, "FOCUS HOURS / MINUTES", CENTER_X, 115f, 7.5f, 9f, BOLD, 0.86f, CAPS, Paint.Align.CENTER)
@@ -114,7 +117,8 @@ class TemplatePainter(context: Context) {
 
     private fun minimal(c: Canvas, t: TemplateContent) {
         gradient(c, floatArrayOf(0f, 0.36f, 0.63f, 1f), floatArrayOf(0.68f, 0.12f, 0.38f, 0.95f))
-        text(c, "${t.sessionLabel} / ${t.dateLabel}".caps(), 15f, 21f, 8f, 10f, BOLD, 1.35f, CAPS)
+        text(c, t.title.caps(), 15f, 21f, 8f, 10f, BOLD, 1.35f, CAPS, maxWidth = 158f, keepEnd = " / ${t.dateLabel}".caps())
+        story(c, t, 16f, bottom = 206f, maxWidth = 156f)
         text(c, "FOCUS TIME", 16f, 212f, 8f, 10f, BOLD, 1.35f, CAPS)
         text(c, t.focusShort, 13f, 226f, 40f, 46f, MEDIUM, -1.8f, WHITE)
         divider(c, 17f, 273f, 154f)
@@ -130,7 +134,8 @@ class TemplatePainter(context: Context) {
     private fun ledger(c: Canvas, t: TemplateContent) {
         gradient(c, floatArrayOf(0f, 0.38f, 0.61f, 1f), floatArrayOf(0.76f, 0.20f, 0.21f, 0.93f), POST_WIDTH, POST_HEIGHT)
         text(c, "SESSION NOTES  /  ${t.dateLabel.caps()}", 18f, 20f, 8f, 10f, BOLD, 1.35f, CAPS)
-        text(c, t.sessionLabel.caps(), 19f, 179f, 8f, 10f, BOLD, 1.35f, CAPS)
+        story(c, t, 19f, bottom = 173f, maxWidth = 218f)
+        text(c, t.title.caps(), 19f, 179f, 8f, 10f, BOLD, 1.35f, CAPS, maxWidth = 218f)
         text(c, t.focusShort, 16f, 193f, 42f, 48f, SEMIBOLD, -1.89f, WHITE)
         text(c, "FOCUS TIME", 20f, 247f, 8f, 10f, BOLD, 1.35f, CAPS)
         text(c, "PAUSES", 147f, 244f, 7.5f, 9f, BOLD, 0.57f, CAPS)
@@ -142,7 +147,8 @@ class TemplatePainter(context: Context) {
 
     private fun split(c: Canvas, t: TemplateContent) {
         gradient(c, floatArrayOf(0f, 0.36f, 0.63f, 1f), floatArrayOf(0.68f, 0.12f, 0.38f, 0.95f), POST_WIDTH, POST_HEIGHT)
-        text(c, t.sessionLabel.caps(), 18f, 21f, 8f, 10f, BOLD, 1.35f, CAPS)
+        text(c, t.title.caps(), 18f, 21f, 8f, 10f, BOLD, 1.35f, CAPS, maxWidth = 220f)
+        story(c, t, 17f, bottom = 209f, maxWidth = 222f)
         divider(c, 16f, 217f, 224f)
         text(c, "FOCUS TIME", 17f, 232f, 7.5f, 9f, BOLD, 0.57f, CAPS)
         text(c, t.focusShort, 17f, 246f, 19f, 22f, SEMIBOLD, 0f, WHITE)
@@ -155,7 +161,8 @@ class TemplatePainter(context: Context) {
 
     private fun dial(c: Canvas, t: TemplateContent) {
         gradient(c, floatArrayOf(0f, 0.40f, 0.63f, 1f), floatArrayOf(0.83f, 0.48f, 0.19f, 0.84f), POST_WIDTH, POST_HEIGHT)
-        text(c, "${t.sessionLabel}  /  ${t.dateLabel}".caps(), 128f, 21f, 9f, 11f, BOLD, 1.18f, WHITE, Paint.Align.CENTER)
+        text(c, t.title.caps(), 128f, 21f, 9f, 11f, BOLD, 1.18f, WHITE, Paint.Align.CENTER, maxWidth = 220f, keepEnd = "  /  ${t.dateLabel}".caps())
+        story(c, t, 128f, bottom = 217f, maxWidth = 200f, align = Paint.Align.CENTER)
         // The analog dial: a 106 dp ring, then 24 dots every 15° (bigger at 12, 3, 6 and 9 o'clock).
         fill.color = POST_DIAL_FILL
         c.drawCircle(128f, 97f, 52.4f, fill)
@@ -187,7 +194,8 @@ class TemplatePainter(context: Context) {
         stroke.color = STAMP_BORDER
         stroke.strokeWidth = 1f
         c.drawRoundRect(box, 2f, 2f, stroke)
-        text(c, "${t.category} session  /  ${t.dateLabel}".caps(), 30f, 191f, 8f, 10f, BOLD, 1.35f, CAPS)
+        story(c, t, 21f, bottom = 175f, maxWidth = 214f)
+        text(c, "${t.category} session  /  ${t.dateLabel}".caps(), 30f, 191f, 8f, 10f, BOLD, 1.35f, CAPS, maxWidth = 196f)
         text(c, t.focusShort, 28f, 207f, 29f, 34f, BOLD, -1.305f, WHITE)
         text(c, "FOCUS TIME", 33f, 250f, 8f, 10f, BOLD, 1.35f, CAPS)
         text(c, "PAUSES", 135f, 229f, 7.5f, 9f, BOLD, 0.57f, CAPS)
@@ -245,6 +253,9 @@ class TemplatePainter(context: Context) {
     private fun text(
         c: Canvas, value: String, x: Float, top: Float, size: Float, lineHeight: Float,
         weight: Int, tracking: Float, color: Int, align: Paint.Align = Paint.Align.LEFT,
+        maxWidth: Float? = null,
+        /** Always shown after [value] (" / 24 MAY"): only [value] is shortened to fit. */
+        keepEnd: String = "",
     ) {
         val paint = textPaint
         paint.textSize = size
@@ -252,9 +263,55 @@ class TemplatePainter(context: Context) {
         paint.letterSpacing = tracking / size // Android measures letter spacing in ems
         paint.color = color
         paint.textAlign = align
+        // A long title of the user's own shrinks a little, then is cut with "…" (T3).
+        val shown = if (maxWidth != null) {
+            TextFit.fitOneLine(paint, value, maxWidth, keepEnd)
+        } else {
+            value + keepEnd
+        }
         val fm = paint.fontMetrics
         val baseline = top + lineHeight / 2 - (fm.ascent + fm.descent) / 2
-        c.drawText(value, x, baseline, paint)
+        c.drawText(shown, x, baseline, paint)
+    }
+
+    /**
+     * The story above each template's numbers, standing on [bottom] (one line sits as low as three
+     * would end, so the gap to the numbers stays the same): the user's note (T3, up to three lines of
+     * Medium 9/12 white, wrapped to [maxWidth]) and above it the journey (T4) in small capitals,
+     * "DAY 47 OF JEE PREP · 32 DAYS TO GO". A soft shadow keeps both readable over a light video.
+     */
+    private fun story(c: Canvas, t: TemplateContent, x: Float, bottom: Float, maxWidth: Float, align: Paint.Align = Paint.Align.LEFT) {
+        val paint = textPaint
+        var top = bottom
+        if (!t.note.isNullOrBlank()) {
+            paint.textSize = NOTE_SIZE
+            paint.fontVariationSettings = "'wght' $MEDIUM, 'opsz' 14"
+            paint.letterSpacing = 0f
+            paint.color = WHITE
+            paint.textAlign = align
+            val lines = TextFit.wrap(paint, t.note, maxWidth, NOTE_MAX_LINES)
+            paint.setShadowLayer(2.5f, 0f, 0.6f, NOTE_SHADOW)
+            val fm = paint.fontMetrics
+            lines.forEachIndexed { i, line ->
+                val lineTop = bottom - (lines.size - i) * NOTE_LINE_HEIGHT
+                c.drawText(line, x, lineTop + NOTE_LINE_HEIGHT / 2 - (fm.ascent + fm.descent) / 2, paint)
+            }
+            paint.clearShadowLayer()
+            top = bottom - lines.size * NOTE_LINE_HEIGHT - JOURNEY_GAP
+        }
+        val journey = t.journey ?: return
+        paint.textSize = JOURNEY_SIZE
+        paint.fontVariationSettings = "'wght' $BOLD, 'opsz' 14"
+        paint.letterSpacing = JOURNEY_TRACKING / JOURNEY_SIZE
+        paint.color = CAPS
+        paint.textAlign = align
+        // A long journey name shrinks, then is cut with "…"; the countdown always stays whole.
+        val shown = TextFit.fitOneLine(paint, journey.caps(), maxWidth, keepEnd = t.countdown?.let { " · $it" }.orEmpty().caps())
+        paint.setShadowLayer(2.5f, 0f, 0.6f, NOTE_SHADOW)
+        val fm = paint.fontMetrics
+        val lineTop = top - JOURNEY_LINE_HEIGHT
+        c.drawText(shown, x, lineTop + JOURNEY_LINE_HEIGHT / 2 - (fm.ascent + fm.descent) / 2, paint)
+        paint.clearShadowLayer()
     }
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter }
@@ -274,6 +331,13 @@ class TemplatePainter(context: Context) {
         private const val CENTER_X = DESIGN_WIDTH / 2
 
         private const val MEDIUM = 500
+        private const val NOTE_SIZE = 9f
+        private const val NOTE_LINE_HEIGHT = 12f
+        private const val NOTE_MAX_LINES = 3
+        private const val JOURNEY_SIZE = 8f
+        private const val JOURNEY_LINE_HEIGHT = 10f
+        private const val JOURNEY_TRACKING = 1f
+        private const val JOURNEY_GAP = 3f
         private const val SEMIBOLD = 600
         private const val BOLD = 700
 
@@ -290,6 +354,7 @@ class TemplatePainter(context: Context) {
         private val POST_DIAL_TICK = StoicCameraColors.PostDialTick.toArgb()
         private val STAMP_FILL = StoicCameraColors.StampFill.toArgb()
         private val STAMP_BORDER = StoicCameraColors.StampBorder.toArgb()
+        private val NOTE_SHADOW = StoicCameraColors.StickerShadow.toArgb()
 
         // The symbol sits 14.44 % in from the top and bottom, 16.67 % from the sides of its box.
         private const val SYMBOL_INSET_X = 0.1667f

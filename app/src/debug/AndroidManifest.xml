@@ -12,5 +12,23 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Its own task, like a launcher: the widget's buttons then start Stoic as they would
+             from the home screen. -->
+        <activity
+            android:name=".debug.WidgetHostActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
+        <activity
+            android:name=".debug.IconPreviewActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
+        <activity
+            android:name=".debug.StickerStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
     </application>
 </manifest>

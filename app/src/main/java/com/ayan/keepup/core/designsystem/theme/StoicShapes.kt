@@ -27,12 +27,20 @@ object StoicShapes {
     val Tab = RoundedCornerShape(10.dp)
     /** Template thumbnails (9). */
     val Thumbnail = RoundedCornerShape(9.dp)
+    /** Studio grid cards and their 4:5 thumbnails (not in Figma; the studio's preview radius). */
+    val ClipCard = RoundedCornerShape(14.dp)
     /** Film icon tile in session rows (8); the stop square on the camera (8). */
     val IconTile = RoundedCornerShape(8.dp)
     /** Activity day cells (6). */
     val DayCell = RoundedCornerShape(6.dp)
     /** Studio preview stage (19). */
     val Stage = RoundedCornerShape(19.dp)
+    /** Onboarding illustration panel. */
+    val Illustration = RoundedCornerShape(22.dp)
+    /** Inner picture of an illustration card (story, viewfinder). */
+    val IllustrationInner = RoundedCornerShape(13.dp)
+    /** Onboarding step dots. */
+    val StepDot = RoundedCornerShape(4.dp)
     /** Floating menu "Take a break" (20). */
     val Menu = RoundedCornerShape(20.dp)
     /** Bottom sheets: top corners 26. */

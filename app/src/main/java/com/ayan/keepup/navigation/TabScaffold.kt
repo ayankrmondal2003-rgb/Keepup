@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ayan.keepup.core.designsystem.component.stoic.StoicNavBar
@@ -36,9 +35,6 @@ fun TabScaffold(
             items = StoicTabs,
             selectedIndex = selected.ordinal,
             onSelect = { onSelect(StoicTab.entries[it]) },
-            modifier = Modifier
-                .background(StoicColors.Background)
-                .navigationBarsPadding(),
         )
     }
 }

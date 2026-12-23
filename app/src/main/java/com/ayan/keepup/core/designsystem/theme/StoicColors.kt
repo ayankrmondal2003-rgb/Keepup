@@ -6,9 +6,6 @@ import androidx.compose.ui.graphics.Color
 /**
  * Every colour of the Stoic redesign, read from the Figma frames (see CLAUDE.md,
  * "Stoic design tokens"). Screens must use these names, never raw hex values.
- *
- * The old study palette ([FocusColors], [RecordingColors]) stays until every screen
- * has moved to Stoic (steps R2–R8), then it is deleted.
  */
 object StoicColors {
     // ---- Surfaces -------------------------------------------------------------
@@ -20,6 +17,8 @@ object StoicColors {
     val FormSheet = Color(0xFFFCFCF7)
     /** Text field fill. */
     val InputFill = Color(0xFFF6F8F3)
+    /** Logo and title on the dark masthead of Log in / Sign up (on [PrimaryDark]). */
+    val OnMasthead = Color(0xFFF8F8F2)
 
     // ---- Text -----------------------------------------------------------------
     /** Titles, values, row titles. */
@@ -38,6 +37,12 @@ object StoicColors {
     val Link = Color(0xFF42614C)
     /** Text and icons on PrimaryDark / Primary buttons. */
     val OnPrimary = Color(0xFFFEFEFA)
+    /** Faded text: days a date picker doesn't offer (not in Figma, T4). */
+    val TextFaint = Color(0xFFADB8AC)
+    /** Dark-ink chart stickers (T5): the empty part of a bar, ink at 14%. */
+    val StickerTrack = Color(0x24252D26)
+    /** Dark-ink Week chart: the other days' bars, ink at 45% (the session's day is full ink). */
+    val StickerBarSoft = Color(0x73252D26)
     /** Light green: selected chips and nav item, hero cards, close buttons, badges. */
     val Tint = Color(0xFFE8EEE4)
     /** Template thumbnails in the studio. */
@@ -89,6 +94,28 @@ object StoicColors {
     val ProgressFill = Color(0xFF719178)
     /** Dims the studio behind the share sheet (30%). */
     val ScrimShare = Color(0x4D19241D)
+
+    // ---- Onboarding 01–04 (illustrations and step dots) --------------------------------------
+    /** Step dots that aren't the current one (the current one is [Primary]). */
+    val OnboardingDot = Color(0xFFBFCFC0)
+    /** Outline of the illustration cards and of the Skip button. */
+    val IllustrationBorder = Color(0xFFD0DCD0)
+    /** Camera viewfinder (01) and the tilted card behind the story (02). */
+    val IllustrationFill = Color(0xFFCEDDCC)
+    /** The recording card (01). */
+    val IllustrationCard = Color(0xFFF3F6EF)
+    /** Camera badge in the viewfinder (01). */
+    val IllustrationBadge = Color(0xFFF2F6ED)
+    /** Corner marks in the viewfinder (01). */
+    val IllustrationCrop = Color(0xFF6F8D73)
+    /** The story's picture (02): sky, horizon band, lower band, text on it, play circle. */
+    val StorySky = Color(0xFFCBDCCB)
+    val StoryHorizon = Color(0xFFAEC4AE)
+    val StoryGround = Color(0xFF91AD95)
+    val StoryInk = Color(0xFF26372A)
+    val StoryPlay = Color(0xFFF1F5ED)
+    /** Bars of the example week (04); the best day is [Primary]. */
+    val IllustrationBar = Color(0xFF8BA88E)
     val ShareGrabber = Color(0xFF9DAF9D)
     val ShareDivider = Color(0xFFD4DFD1)
     /** Instagram rows: tile and icon. */
@@ -101,11 +128,31 @@ object StoicColors {
     val ShareNeutralTile = Color(0xFFE9ECE6)
 }
 
+/**
+ * Google's own colours, only for its "G" mark on "Continue with Google" (Part C). Google's sign-in
+ * branding asks for the mark unchanged, in these colours, on white.
+ */
+object GoogleBrandColors {
+    val Blue = Color(0xFF4285F4)
+    val Green = Color(0xFF34A853)
+    val Yellow = Color(0xFFFBBC05)
+    val Red = Color(0xFFEA4335)
+    val MarkBackground = Color(0xFFFFFFFF)
+}
+
 /** Colours drawn over the live camera (Record, In session, breaks) and in the video templates. */
 object StoicCameraColors {
     /** Behind the camera preview before it starts. */
     val Frame = Color(0xFF262A24)
     val Text = Color(0xFFFEFEFA)
+    /** Soft shadow under white sticker text and lines, so they read on any photo (50% black, not in Figma). */
+    val StickerShadow = Color(0x80000000)
+    /** Light stickers' secondary text (labels, dates): white at 82%. */
+    val StickerSoft = Color(0xD1FEFEFA)
+    /** Light chart stickers (T5): the empty part of a bar, white at 32%. */
+    val StickerTrack = Color(0x52FEFEFA)
+    /** Light Week chart: the other days' bars, white at 55% (the session's day is full white). */
+    val StickerBarSoft = Color(0x8CFEFEFA)
     /** "Rear camera · 720p", "Time-lapse". */
     val TextSecondary = Color(0xFFF0F3ED)
 

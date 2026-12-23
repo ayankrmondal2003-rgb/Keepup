@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import com.ayan.keepup.core.designsystem.theme.GoogleBrandColors
 
 /**
  * Stoic icons, copied path-for-path from the Figma SVGs saved in `ui design/stoic/assets/`.
@@ -61,6 +62,24 @@ object StoicIcons {
     }
     /** Row chevron "›" (13 dp). */
     val Next: ImageVector by lazy { strokeIcon("Next", 13f, 0.8396f, "M4.875 3.25L8.125 6.5L4.875 9.75") }
+    /** Back on pushed screens (Settings, About): Figma's "next" chevron mirrored, drawn at 18 dp (not in Figma). */
+    /** "Next" on onboarding (16 dp, after the text). */
+    val Arrow: ImageVector by lazy { strokeIcon("Arrow", 16f, 1.03333f, "M2.66667 8H13.3333M9.33333 12L13.3333 8L9.33333 4") }
+    /** Onboarding 01's viewfinder corner marks (100 dp). */
+    val Crop: ImageVector by lazy {
+        strokeIcon("Crop", 100f, 6.45833f, "M33.3333 12.5H12.5V33.3333M66.6667 12.5H87.5V33.3333M12.5 66.6667V87.5H33.3333M87.5 66.6667V87.5H66.6667")
+    }
+    /** Onboarding 01's camera badge (17 dp). */
+    val VideoCamera: ImageVector by lazy {
+        strokeIcon("VideoCamera", 17f, 1.09792f, "M2.125 4.95833H11.3333V12.0417H2.125V4.95833ZM11.3333 7.08333L14.875 4.95833V12.0417L11.3333 9.91667V7.08333Z")
+    }
+    /** Onboarding 02's play triangle (16 dp, outline). */
+    val Play: ImageVector by lazy { strokeIcon("Play", 16f, 1.03333f, "M6 3.33333L13.3333 8L6 12.6667V3.33333Z") }
+    /** Onboarding 02's small share icon (15 dp). */
+    val ShareSmall: ImageVector by lazy {
+        strokeIcon("ShareSmall", 15f, 0.96875f, "M7.5 10V1.875M10.625 5L7.5 1.875L4.375 5M3.125 7.5V12.5H11.875V7.5")
+    }
+    val Back: ImageVector by lazy { strokeIcon("Back", 18f, 1.25f, "M11.25 4.5L6.75 9L11.25 13.5") }
     /** Group card icon (19 dp). */
     val Group: ImageVector by lazy {
         strokeIcon(
@@ -125,6 +144,32 @@ object StoicIcons {
         strokeIcon("Download", 18f, 1.275f, "M9 2.25V11.25M12.75 7.5L9 11.25L5.25 7.5M3.75 12.75V15.75H14.25V12.75")
     }
 
+    // ---- Milestones and journeys (Phase 4 T4; not in Figma) ------------------------------------
+    /** A new record's badge: a filled five-pointed star (18 dp). */
+    val Star: ImageVector by lazy {
+        ImageVector.Builder("Star", 18.dp, 18.dp, 18f, 18f).apply {
+            addPath(
+                pathData = addPathNodes("M9.00 1.40L11.17 6.61L16.80 7.07L12.51 10.74L13.82 16.23L9.00 13.29L4.18 16.23L5.49 10.74L1.20 7.07L6.83 6.61Z"),
+                fill = SolidColor(Color.Black),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1f,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }.build()
+    }
+    /** A journey: a small flag on a pole (18 dp, Profile's journey card). */
+    val Flag: ImageVector by lazy { strokeIcon("Flag", 18f, 1.275f, "M4.5 15.75V2.25M4.5 3H13.5L11.25 6.375L13.5 9.75H4.5") }
+
+    /** The trophy case (T6; not in Figma): a cup with handles on a stand. */
+    val Trophy: ImageVector by lazy {
+        strokeIcon(
+            "Trophy", 18f, 1.275f,
+            "M5.25 2.25H12.75V6.75A3.75 3.75 0 0 1 5.25 6.75Z",
+            "M5.25 3.75H3.375V5.25A2.25 2.25 0 0 0 5.625 7.5M12.75 3.75H14.625V5.25A2.25 2.25 0 0 1 12.375 7.5",
+            "M9 10.5V13.5M6.375 13.5H11.625V15.75H6.375Z",
+        )
+    }
+
     // ---- Breaks ---------------------------------------------------------------------------
     /** "On a break" (28 dp, in a 60 dp circle). */
     val Clock: ImageVector by lazy {
@@ -164,6 +209,16 @@ object StoicIcons {
         }.build()
     }
 
+    // ---- Background sounds (not in Figma; the Phase 1 line icons, 24 viewBox, stroke 1.7) ------
+    val Silence: ImageVector by lazy { strokeIcon("Silence", 24f, 1.7f, "M5 9v6h4l5 4V5L9 9zM17 9l4 6M21 9l-4 6") }
+    val Rain: ImageVector by lazy {
+        strokeIcon("Rain", 24f, 1.7f, "M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 15M8 18l-1 2M12 18l-1 2M16 18l-1 2")
+    }
+    val LoFi: ImageVector by lazy { strokeIcon("LoFi", 24f, 1.7f, "M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v5H3zM18 14h3v5h-3z") }
+    val Cafe: ImageVector by lazy {
+        strokeIcon("Cafe", 24f, 1.7f, "M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2")
+    }
+
     // ---- Logo ----------------------------------------------------------------------------------
     /**
      * The "hourglass S" symbol (two filled shapes, viewBox 60×64). Figma draws it inset
@@ -173,6 +228,31 @@ object StoicIcons {
         ImageVector.Builder("StoicSymbol", 60.dp, 64.dp, 60f, 64f).apply {
             addPath(addPathNodes("M0 0H60V15H21L39 25L19 35L0 25V0Z"), fill = SolidColor(Color.Black))
             addPath(addPathNodes("M60 64H0V49H39L21 39L41 29L60 39V64Z"), fill = SolidColor(Color.Black))
+        }.build()
+    }
+
+    /**
+     * Google's "G" (18 × 18), path for path from Google's sign-in button assets, in its own colours.
+     * Draw it with `Image`, never `Icon`: a tint would repaint it in one colour.
+     */
+    val GoogleG: ImageVector by lazy {
+        ImageVector.Builder("GoogleG", 18.dp, 18.dp, 18f, 18f).apply {
+            addPath(
+                addPathNodes("M17.64 9.2045c0-.6381-.0573-1.2518-.1636-1.8409H9v3.4814h4.8436c-.2086 1.125-.8427 2.0782-1.7959 2.7164v2.2581h2.9087c1.7018-1.5668 2.6836-3.874 2.6836-6.615z"),
+                fill = SolidColor(GoogleBrandColors.Blue),
+            )
+            addPath(
+                addPathNodes("M9 18c2.43 0 4.4673-.806 5.9564-2.1805l-2.9087-2.2581c-.8059.54-1.8368.8591-3.0477.8591-2.3441 0-4.3282-1.5832-5.036-3.7104H.9574v2.3318C2.4382 15.9832 5.4818 18 9 18z"),
+                fill = SolidColor(GoogleBrandColors.Green),
+            )
+            addPath(
+                addPathNodes("M3.964 10.71c-.18-.54-.2822-1.1168-.2822-1.71s.1023-1.17.2823-1.71V4.9582H.9573A8.9965 8.9965 0 0 0 0 9c0 1.4523.3477 2.8268.9573 4.0418L3.964 10.71z"),
+                fill = SolidColor(GoogleBrandColors.Yellow),
+            )
+            addPath(
+                addPathNodes("M9 3.5795c1.3214 0 2.5077.4541 3.4405 1.346l2.5813-2.5814C13.4632.8918 11.426 0 9 0 5.4818 0 2.4382 2.0168.9573 4.9582L3.964 7.29C4.6718 5.1627 6.6559 3.5795 9 3.5795z"),
+                fill = SolidColor(GoogleBrandColors.Red),
+            )
         }.build()
     }
 

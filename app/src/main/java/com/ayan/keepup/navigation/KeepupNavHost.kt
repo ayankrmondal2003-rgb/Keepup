@@ -1,18 +1,28 @@
 package com.ayan.keepup.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.ayan.keepup.feature.journal.JournalScreen
+import com.ayan.keepup.feature.about.AboutScreen
+import com.ayan.keepup.feature.goals.GoalScreen
+import com.ayan.keepup.feature.journey.JourneyScreen
+import com.ayan.keepup.feature.recap.RecapScreen
+import com.ayan.keepup.feature.recap.RecapsScreen
+import com.ayan.keepup.feature.trophies.TrophiesScreen
 import com.ayan.keepup.feature.profile.ProfileScreen
+import com.ayan.keepup.feature.progress.ProductivityScreen
 import com.ayan.keepup.feature.ranks.RanksScreen
 import com.ayan.keepup.feature.record.RecordScreen
 import com.ayan.keepup.feature.settings.SettingsScreen
+import com.ayan.keepup.feature.signin.SignInScreen
 import com.ayan.keepup.feature.studio.StudioScreen
 import com.ayan.keepup.feature.studio.TimelapseStudioScreen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.Serializable
 
 /*
@@ -26,29 +36,40 @@ import kotlinx.serialization.Serializable
 @Serializable object ProfileRoute
 @Serializable object RecordRoute
 /** The Time-lapse studio of one session (after Stop, or from the Studio tab). */
-@Serializable data class TimelapseStudioRoute(val sessionId: Long)
+/** [justRecorded]: opened straight after Stop, so what the session reached is celebrated (T6). */
+@Serializable data class TimelapseStudioRoute(val sessionId: Long, val justRecorded: Boolean = false)
 @Serializable object SettingsRoute
+@Serializable object AboutRoute
+/** Set up, change or end the journey ("Day 47 of JEE prep"), from Profile or the studio (T4). */
+@Serializable object JourneyRoute
+@Serializable object TrophiesRoute
+/** The list of monthly recaps and Years in Focus (Phase 4 T9). */
+@Serializable object RecapsRoute
+/** One recap: a month ([month] 1–12) or, with [month] 0, the whole year. */
+@Serializable data class RecapRoute(val year: Int, val month: Int = 0)
+/** Make a goal ([goalId] 0) or change one, from Productivity (T7). */
+@Serializable data class GoalRoute(val goalId: Long = 0)
+/** Sign in with Google (Part C step 13), from Ranks and Settings. */
+@Serializable object SignInRoute
 
 /**
  * Progress is the first tab and the bottom of the back stack (Home is gone in the Stoic
- * design). Until R7 the Progress tab shows the Journal. Record is a full-screen camera
- * opened on top of the tab it was tapped from.
+ * design); it shows Productivity. Record is a full-screen camera
+ * opened on top of the tab it was tapped from. [openRecord] asks for Record from outside
+ * (the home-screen widget's "Start session").
  */
 @Composable
-fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
+fun KeepupNavHost(navController: NavHostController = rememberNavController(), openRecord: Flow<Unit> = emptyFlow()) {
     val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab) }
+    LaunchedEffect(openRecord) {
+        openRecord.collect { navController.navigate(RecordRoute) { launchSingleTop = true } }
+    }
     NavHost(navController = navController, startDestination = ProgressRoute) {
         composable<ProgressRoute> {
-            TabScaffold(StoicTab.Progress, onSelectTab) { padding ->
-                JournalScreen(
-                    contentPadding = padding,
-                    onStartSession = { navController.navigate(RecordRoute) { launchSingleTop = true } },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
-                )
-            }
+            TabScaffold(StoicTab.Progress, onSelectTab) { ProductivityScreen(onOpenGoal = { id -> navController.navigate(GoalRoute(id)) }) }
         }
         composable<RanksRoute> {
-            TabScaffold(StoicTab.Ranks, onSelectTab) { RanksScreen() }
+            TabScaffold(StoicTab.Ranks, onSelectTab) { RanksScreen(onSignIn = { navController.navigate(SignInRoute) }) }
         }
         composable<StudioRoute> {
             TabScaffold(StoicTab.Studio, onSelectTab) {
@@ -57,7 +78,15 @@ fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
         }
         composable<ProfileRoute> {
             TabScaffold(StoicTab.Profile, onSelectTab) {
-                ProfileScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+                ProfileScreen(
+                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                    onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
+                    onViewAllSessions = { onSelectTab(StoicTab.Studio) },
+                    onOpenGroups = { onSelectTab(StoicTab.Ranks) },
+                    onOpenJourney = { navController.navigate(JourneyRoute) },
+                    onOpenTrophies = { navController.navigate(TrophiesRoute) },
+                    onOpenRecaps = { navController.navigate(RecapsRoute) },
+                )
             }
         }
         composable<RecordRoute> {
@@ -65,17 +94,54 @@ fun KeepupNavHost(navController: NavHostController = rememberNavController()) {
                 // The studio replaces the Record screen, so Back from it returns to the tab
                 // the session was started from.
                 onFinished = { sessionId ->
-                    navController.navigate(TimelapseStudioRoute(sessionId)) { popUpTo<RecordRoute> { inclusive = true } }
+                    navController.navigate(TimelapseStudioRoute(sessionId, justRecorded = true)) { popUpTo<RecordRoute> { inclusive = true } }
                 },
                 onLeave = { navController.popBackStack<RecordRoute>(inclusive = true) },
             )
         }
         composable<SettingsRoute> {
-            SettingsScreen(onBack = { navController.popBackStackSafely() })
+            SettingsScreen(
+                onBack = { navController.popBackStackSafely() },
+                onOpenAbout = { navController.navigate(AboutRoute) },
+                onSignIn = { navController.navigate(SignInRoute) },
+            )
+        }
+        composable<SignInRoute> {
+            // Signed in, "Continue without an account" and Back all return to where it was opened.
+            SignInScreen(onDone = { navController.popBackStackSafely() })
+        }
+        composable<AboutRoute> {
+            AboutScreen(onBack = { navController.popBackStackSafely() })
+        }
+        composable<JourneyRoute> {
+            JourneyScreen(onBack = { navController.popBackStackSafely() })
+        }
+        composable<GoalRoute> {
+            // GoalViewModel reads goalId from the route itself.
+            GoalScreen(onBack = { navController.popBackStackSafely() })
+        }
+        composable<TrophiesRoute> {
+            TrophiesScreen(
+                onBack = { navController.popBackStackSafely() },
+                onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
+            )
+        }
+        composable<RecapsRoute> {
+            RecapsScreen(
+                onBack = { navController.popBackStackSafely() },
+                onOpen = { year, month -> navController.navigate(RecapRoute(year, month)) },
+            )
+        }
+        composable<RecapRoute> {
+            // RecapViewModel reads year and month from the route itself.
+            RecapScreen(onBack = { navController.popBackStackSafely() })
         }
         composable<TimelapseStudioRoute> {
             // TimelapseStudioViewModel reads sessionId from the route itself.
-            TimelapseStudioScreen(onLeave = { navController.popBackStackSafely() })
+            TimelapseStudioScreen(
+                onLeave = { navController.popBackStackSafely() },
+                onOpenJourney = { navController.navigate(JourneyRoute) },
+            )
         }
     }
 }

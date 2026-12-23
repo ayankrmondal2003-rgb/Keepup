@@ -30,18 +30,36 @@ class ShareStory @Inject constructor(
     private val time: TimeSource,
     private val logger: AppLogger,
 ) {
-    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): ShareOutcome {
-        cleanUp()
-        // A readable name, as the receiving app may show it ("stoic_20261212_1410.mp4").
-        val path = files.sharedStoryPath(SaveStory.fileName(request.sessionStartMillis, zone, request.format.extension))
-        return try {
+    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): ShareOutcome =
+        shareFile(request.sessionId, request.sessionStartMillis, request.format.extension, zone) { path ->
             maker.make(request, path, onProgress)
+        }
+
+    /** The same for anything made for a session (stickers too): [make] writes the file at the path it is given. */
+    suspend fun shareFile(
+        sessionId: Long,
+        sessionStartMillis: Long,
+        extension: String,
+        zone: ZoneId,
+        make: suspend (String) -> Unit,
+    ): ShareOutcome =
+        // A readable name, as the receiving app may show it ("stoic_20261212_1410.mp4").
+        share(SaveStory.fileName(sessionStartMillis, zone, extension), "a $extension of session $sessionId", make)
+
+    /** The same for something not made from one session (T9's recap cards and totals sticker), named [name]. */
+    suspend fun shareNamed(name: String, make: suspend (String) -> Unit): ShareOutcome = share(name, name, make)
+
+    private suspend fun share(name: String, what: String, make: suspend (String) -> Unit): ShareOutcome {
+        cleanUp()
+        val path = files.sharedStoryPath(name)
+        return try {
+            make(path)
             ShareOutcome.Ready(path)
         } catch (e: CancellationException) {
             files.deleteFile(path)
             throw e
         } catch (e: Exception) {
-            logger.warn(TAG, "making the story of session ${request.sessionId} to share failed", e)
+            logger.warn(TAG, "making $what to share failed", e)
             files.deleteFile(path)
             ShareOutcome.Failed
         }

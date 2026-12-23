@@ -156,6 +156,15 @@ fun StoicSheet(
     }
 }
 
+/** A short titled point in an explanation: the Do Not Disturb and Lock mode sheets, sign-in. */
+@Composable
+fun SheetPoint(title: String, text: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = StoicType.RowTitle, color = StoicColors.Ink)
+        Text(text, style = StoicType.BodySmall, color = StoicColors.Muted)
+    }
+}
+
 @Preview(widthDp = 390)
 @Composable
 private fun StoicSheetPreview() = StoicPreview(background = StoicColors.ScrimSheet, padding = 0.dp) {

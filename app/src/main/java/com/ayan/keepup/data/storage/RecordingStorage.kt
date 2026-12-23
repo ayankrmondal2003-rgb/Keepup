@@ -40,8 +40,10 @@ class RecordingStorage @Inject constructor(
     override fun timelapsePath(sessionId: Long): String = File(timelapseDir, "session_$sessionId.mp4").absolutePath
 
     /** Story videos are temporary: in the cache, which Android may also clear. */
-    override fun storyPath(sessionId: Long, extension: String): String =
-        File(File(context.cacheDir, "stories").apply { mkdirs() }, "session_$sessionId.$extension").absolutePath
+    override fun storyPath(sessionId: Long, extension: String): String = temporaryStoryPath("session_$sessionId.$extension")
+
+    override fun temporaryStoryPath(fileName: String): String =
+        File(File(context.cacheDir, "stories").apply { mkdirs() }, fileName).absolutePath
 
     override fun sharedStoryPath(fileName: String): String =
         File(File(context.cacheDir, "shared").apply { mkdirs() }, fileName).absolutePath

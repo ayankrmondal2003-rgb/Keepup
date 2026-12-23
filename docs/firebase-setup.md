@@ -1,0 +1,118 @@
+# Firebase setup (Part B step 12: crash reports; Part C step 13: Google sign-in)
+
+Stoic uses two Firebase products: **Crashlytics** (crash reports, B12) and **Authentication** with
+Google sign-in (the optional account, C13). No Google Analytics. Later Part C steps add Firestore to
+this same project.
+
+The free **Spark** plan is enough: no billing account, no card.
+
+You do these steps yourself in the browser, signed in with the Google account that should own
+Stoic's Firebase project (the same one as the Play Console is best). They take about 5 minutes.
+
+## 1. Create the project
+
+1. Open https://console.firebase.google.com and sign in.
+2. **Create a project** (on some screens: "Get started with a Firebase project" or "Add project").
+3. Project name: `Stoic`. Firebase adds a project ID below it (like `stoic-1a2b3`). Leave it as it
+   is. Continue.
+4. If it offers **Gemini in Firebase** or other AI help, that's up to you; Stoic doesn't use it.
+5. **Google Analytics for this project: turn it OFF.** Stoic's privacy policy promises no
+   Analytics. If it is already on, switch the toggle off before you continue.
+6. **Create project**, wait for "Your new project is ready", then **Continue**.
+
+## 2. Add the Android app
+
+1. On the project's overview page, click the **Android** icon (or "+ Add app" → Android).
+2. **Android package name:** `com.ayan.keepup`. It must be exactly this; it can't be changed
+   later. (The app is called Stoic, but the package name stayed `com.ayan.keepup`.)
+3. **App nickname:** `Stoic`.
+4. **Debug signing certificate SHA-1:** leave it empty. Crash reports don't need it; Google sign-in
+   does, and section 5 adds it.
+5. **Register app**.
+6. **Download google-services.json.** Save it as:
+
+   ```
+   F:\Stoic\app\google-services.json
+   ```
+
+   It goes inside the `app` folder, next to `app\build.gradle.kts`, not in `F:\Stoic` itself.
+   - It is in `.gitignore`: never commit it.
+   - Keep a copy somewhere safe outside the project, for example next to your upload key in
+     `stoic-keys\`. You can also download it again any time: Project settings → Your apps → Stoic.
+7. Firebase then shows "Add Firebase SDK" and other steps with code. **Skip them** (click Next or
+   Continue to the console): Claude has already done that part in the project.
+
+## 3. Crashlytics
+
+Nothing to switch on. Crashlytics appears in the console's menu (search for "Crashlytics" in the
+console's search bar if the menu groups it under another heading). Until the first crash report
+arrives it shows a waiting screen; that's normal.
+
+## 4. Tell Claude
+
+Say that `google-services.json` is in place. Claude then:
+
+1. builds a release version (the only kind that sends crash reports) and installs it on the F62
+   over the debug build, keeping your data, as in B10;
+2. makes Stoic crash on purpose with `adb shell am crash com.ayan.keepup` (Crashlytics sends the
+   report right away, as the app goes down);
+3. checks the phone's log says the report went out, then asks you to look at Crashlytics in the
+   console (the first report can take a few minutes to show);
+4. turns crash reports off in Settings, crashes it again and checks nothing is sent;
+5. puts your debug build back.
+
+## 5. Google sign-in (Part C step 13)
+
+The app's "Continue with Google" needs three things in the console: the Google provider switched
+on, this PC's signing key fingerprint, and a fresh `google-services.json`. About 5 minutes.
+
+1. **Turn on Google sign-in.** In the console's menu open **Authentication** (under "Build", or use
+   the search bar) → **Get started** if it asks → tab **Sign-in method** → **Add new provider** →
+   **Google** → switch **Enable** on.
+   - **Public-facing name for project:** `Stoic` (Google's account sheet shows it).
+   - **Support email for project:** pick the address you want people who sign in to see (the list
+     only offers your own Google addresses).
+   - **Save.** (The panel's "Web SDK configuration" needs nothing: its web client ID ends up in
+     `google-services.json`, and the build reads it from there.)
+2. **Add the debug key's SHA-1.** Google only hands an account to an app whose signing key it knows.
+   Gear icon → **Project settings** → **General** → **Your apps** → Stoic (Android) → **SHA certificate
+   fingerprints** → **Add fingerprint** → paste this PC's debug key (it signs debug builds, and release
+   builds made without `keystore.properties`):
+
+   ```
+   D4:5A:84:1B:32:9F:1F:4C:27:BD:45:58:AA:3B:61:F3:32:97:ED:AE
+   ```
+
+   → **Save**. (To read it again, or on another PC: `./gradlew signingReport`, the `debug` variant's
+   SHA1 line.)
+3. **Download `google-services.json` again** (same page, the `google-services.json` button) and
+   replace `F:\Stoic\app\google-services.json` with it. The new file holds the OAuth client IDs that
+   sign-in needs; with the old one the app says "This build of Stoic can't sign in."
+4. **Before testers get a Play build** (not needed now): add two more SHA-1 fingerprints in the same
+   place, then download the file once more:
+   - your **upload key**: `keytool -list -v -keystore <your .jks> -alias upload` (docs/release-guide.md);
+   - **Google Play's app signing key**: Play Console → your app → **Test and release** → **App
+     integrity** → **App signing** → "App signing key certificate" → SHA-1.
+   Without them, sign-in fails in the Play version only ("Couldn't sign in").
+5. Tell Claude the new file is in place. Claude rebuilds, checks that the button opens Google's
+   account sheet on the F62, and asks you to pick your account there (Claude doesn't sign in to your
+   Google account for you). Your account then shows under **Authentication → Users**.
+
+People who sign in appear under **Authentication → Users** (email, provider, created, last sign-in,
+Firebase user ID). Deleting someone there deletes their Stoic account (until Part C step 18 adds
+"Delete account" to the app).
+
+## What Firebase stores
+
+For an account (Authentication): the Google account's name, email address and profile photo link,
+Google's ID for that account, Firebase's own user ID, and when it was created and last signed in.
+Nothing else is synced in step 13.
+
+For crash reports, see the privacy policy's "Crash reports" section. In short:
+- what crashed and where in the code;
+- the time and the app version;
+- the phone's model, Android version, memory and storage;
+- whether the app was in the background;
+- two random installation IDs.
+
+Google keeps reports for 90 days.

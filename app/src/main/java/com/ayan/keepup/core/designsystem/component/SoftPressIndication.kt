@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  * the element is gently shaded with [color]. Because it's drawn after `clip(shape)`
  * in our modifiers, the shade follows the pill/circle shape.
  *
- * FocusTheme installs the light-UI version as the app-wide default (LocalIndication),
+ * StoicTheme installs the light-UI version as the app-wide default (LocalIndication),
  * so every `clickable` uses it automatically. Dark recording controls pass
  * [OnDark] explicitly.
  */

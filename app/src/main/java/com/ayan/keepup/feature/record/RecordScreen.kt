@@ -1,8 +1,11 @@
 package com.ayan.keepup.feature.record
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.camera.view.PreviewView
@@ -105,6 +108,9 @@ private fun CameraSession(
     val lenses by viewModel.lenses.collectAsStateWithLifecycle()
     val startProblem by viewModel.startProblem.collectAsStateWithLifecycle()
     val soundMuted by viewModel.soundMuted.collectAsStateWithLifecycle()
+    val doNotDisturb by viewModel.doNotDisturbUi.collectAsStateWithLifecycle()
+    val doNotDisturbSheet by viewModel.doNotDisturbSheet.collectAsStateWithLifecycle()
+    val lockModeSheet by viewModel.lockModeSheet.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val active = engine as? RecordingState.Active
 
@@ -128,6 +134,8 @@ private fun CameraSession(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) viewModel.onBackgrounded()
             if (event == Lifecycle.Event.ON_START) viewModel.onForegrounded()
+            // Back from Android's "Do Not Disturb access" page (or the access changed meanwhile).
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshDoNotDisturbAccess()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
@@ -136,6 +144,11 @@ private fun CameraSession(
             if (activity?.isChangingConfigurations != true) viewModel.releaseCamera()
         }
     }
+
+    // Lock mode (A4): pinned to the screen from Start to the end of the session.
+    ScreenPinning(activity, pin = lockModeNow(engine, settings.lockMode))
+    // Read when the DND sheet opens: Android won't open its settings over a pinned screen.
+    val pinnedWhenAsked = remember(doNotDisturbSheet) { activity?.isScreenPinned() == true }
 
     // The session ended (Stop, the timer, or low storage): on to the recap.
     val finished = engine as? RecordingState.Finished
@@ -164,7 +177,7 @@ private fun CameraSession(
     // While recording, and during a break's countdown (it may be long and nobody is
     // watching). Not when paused otherwise (e.g. after coming back to the app: Resume must
     // show), not on "Break complete", and not with a sheet or menu open.
-    val canDim = settings.dimScreenWhileRecording && !sheetOpen && !breakMenuOpen && startProblem == null &&
+    val canDim = settings.dimScreenWhileRecording && !sheetOpen && !doNotDisturbSheet && !lockModeSheet && !breakMenuOpen && startProblem == null &&
         active != null && (!active.isPaused || onBreak is BreakScreen.Countdown)
     LaunchedEffect(touches, canDim) {
         dimmed = false
@@ -178,6 +191,8 @@ private fun CameraSession(
 
     BackHandler {
         when {
+            doNotDisturbSheet -> viewModel.closeDoNotDisturbSheet(allow = false)
+            lockModeSheet -> viewModel.closeLockModeSheet(turnOn = false)
             sheetOpen -> sheetOpen = false
             breakMenuOpen -> breakMenuOpen = false
             active != null -> viewModel.stop()
@@ -284,18 +299,77 @@ private fun CameraSession(
         ) {
             RecordPreferencesSheet(
                 RecordPreferencesUi(
+                    doNotDisturb = doNotDisturb,
+                    lockMode = settings.lockMode,
                     dimScreen = settings.dimScreenWhileRecording,
                     timer = settings.timer,
                     sound = settings.ambientSound,
                     timerEditable = active == null,
                 ),
                 RecordPreferencesActions(
+                    onDoNotDisturb = viewModel::setDoNotDisturb,
+                    onLockMode = viewModel::setLockMode,
                     onDimScreen = viewModel::setDimScreen,
                     onTimerMode = viewModel::selectTimer,
                     onTimerField = viewModel::cycleTimerValue,
                     onSound = viewModel::selectSound,
                     onDone = { sheetOpen = false },
                 ),
+            )
+        }
+
+        // Do Not Disturb: explained in our own sheet before Android's access page (A3).
+        AnimatedVisibility(doNotDisturbSheet, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(StoicColors.ScrimSheet)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        viewModel.closeDoNotDisturbSheet(allow = false)
+                    },
+            )
+        }
+        AnimatedVisibility(
+            doNotDisturbSheet,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            DoNotDisturbSheet(
+                onAllow = {
+                    viewModel.closeDoNotDisturbSheet(allow = true)
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                    } catch (e: ActivityNotFoundException) {
+                        // Some phones (e.g. Android Go) have no such page: leave the switch off.
+                        viewModel.closeDoNotDisturbSheet(allow = false)
+                    }
+                },
+                onNotNow = { viewModel.closeDoNotDisturbSheet(allow = false) },
+                pinned = pinnedWhenAsked,
+            )
+        }
+
+        // Lock mode: its limits explained before it is turned on (A4).
+        AnimatedVisibility(lockModeSheet, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(StoicColors.ScrimSheet)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        viewModel.closeLockModeSheet(turnOn = false)
+                    },
+            )
+        }
+        AnimatedVisibility(
+            lockModeSheet,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            LockModeSheet(
+                onTurnOn = { viewModel.closeLockModeSheet(turnOn = true) },
+                onNotNow = { viewModel.closeLockModeSheet(turnOn = false) },
             )
         }
     }

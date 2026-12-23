@@ -15,4 +15,16 @@ interface SettingsRepository {
     suspend fun setKeepFullRecordings(keep: KeepFullRecordings)
     suspend fun setTimer(timer: TimerSettings)
     suspend fun setAmbientSound(sound: AmbientSound)
+    /** Blank clears the name. */
+    suspend fun setDisplayName(name: String)
+    suspend fun setOnboardingDone()
+    suspend fun setSticker(layout: com.ayan.keepup.domain.model.StickerLayout, ink: com.ayan.keepup.domain.model.StickerInk)
+    /** Focus days a week for the weekly streak (T7), 1..7. */
+    suspend fun setWeeklyStreakTarget(days: Int)
+    /** Silence notifications while recording (A3). */
+    suspend fun setDoNotDisturb(enabled: Boolean)
+    /** Pin Stoic to the screen during a session (A4). */
+    suspend fun setLockMode(enabled: Boolean)
+    /** Send crash reports (B12). */
+    suspend fun setCrashReports(enabled: Boolean)
 }

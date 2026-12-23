@@ -52,6 +52,9 @@ enum class StoicButtonColor(val background: Color, val content: Color) {
 
     /** A quieter choice next to a main button (light green, dark text). */
     Soft(StoicColors.Tint, StoicColors.PrimaryDark),
+
+    /** "Skip" on onboarding: white with a 1 dp border, green text. */
+    Outline(StoicColors.Surface, StoicColors.Primary),
 }
 
 /**
@@ -69,6 +72,10 @@ fun StoicButton(
     textStyle: TextStyle = if (height >= 52.dp) StoicType.Button else StoicType.ButtonSmall,
     enabled: Boolean = true,
     shape: Shape = StoicShapes.Button,
+    /** Drawn after the text instead of before it (onboarding's "Next →"). */
+    trailingIcon: ImageVector? = null,
+    /** Drawn before the text in its own colours (Google's "G" on "Continue with Google"). */
+    leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -77,12 +84,15 @@ fun StoicButton(
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
             .background(color.background)
+            .then(if (color == StoicButtonColor.Outline) Modifier.border(1.dp, StoicColors.IllustrationBorder, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = color.content, modifier = Modifier.size(16.dp))
+        leading?.invoke()
         Text(text, style = textStyle, color = color.content)
+        if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, tint = color.content, modifier = Modifier.size(16.dp))
     }
 }
 

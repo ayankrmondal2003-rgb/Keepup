@@ -46,7 +46,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.RecordingPill
 import com.ayan.keepup.core.designsystem.component.stoic.StartRecordingButton
 import com.ayan.keepup.core.designsystem.component.stoic.StopRecordingButton
 import com.ayan.keepup.core.designsystem.component.stoic.SwipeUpHint
-import com.ayan.keepup.core.designsystem.icon.FocusIcons
+import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
@@ -238,10 +238,10 @@ private fun Controls(phase: RecordPhase, actions: RecordActions, onPauseBounds: 
 @Composable
 private fun SoundPill(sound: SoundPillUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val icon: ImageVector = when (sound.sound) {
-        AmbientSound.Rain -> FocusIcons.Rain
-        AmbientSound.LoFi -> FocusIcons.LoFi
-        AmbientSound.Cafe -> FocusIcons.Cafe
-        AmbientSound.Silence -> FocusIcons.Silence
+        AmbientSound.Rain -> StoicIcons.Rain
+        AmbientSound.LoFi -> StoicIcons.LoFi
+        AmbientSound.Cafe -> StoicIcons.Cafe
+        AmbientSound.Silence -> StoicIcons.Silence
     }
     val color = if (sound.muted) StoicCameraColors.TextSecondary.copy(alpha = 0.6f) else StoicCameraColors.Text
     Row(
@@ -254,7 +254,7 @@ private fun SoundPill(sound: SoundPillUi, onClick: () -> Unit, modifier: Modifie
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(if (sound.muted) FocusIcons.Silence else icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Icon(if (sound.muted) StoicIcons.Silence else icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
         Text(sound.text, style = StoicType.BodySmallStrong, color = color)
     }
 }

@@ -4,6 +4,7 @@ import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionEventType
 import com.ayan.keepup.domain.model.SessionStatus
+import com.ayan.keepup.testing.FakeAchievementRepository
 import com.ayan.keepup.testing.FakeRecordingFiles
 import com.ayan.keepup.testing.FakeSessionRepository
 import com.ayan.keepup.testing.FakeSettingsRepository
@@ -20,10 +21,37 @@ class ReviewSessionTest {
     private val repo = FakeSessionRepository()
     private val files = FakeRecordingFiles()
     private val settings = FakeSettingsRepository()
-    private val review = ReviewSession(repo, files, FakeTimeSource(wallClockMs = 5_000), settings)
+    private val achievements = FakeAchievementRepository()
+    private val review = ReviewSession(repo, files, FakeTimeSource(wallClockMs = 5_000), settings, achievements)
 
     private suspend fun session(status: SessionStatus) =
         repo.createSession(ProductivitySession(subject = "chem", startTimeMillis = 0, status = status, creditedSeconds = 600))
+
+    @Test
+    fun `an own title is trimmed and capped, and blank or automatic clears it`() = runTest {
+        val utc = java.time.ZoneOffset.UTC
+        val id = session(SessionStatus.SAVED) // starts at midnight UTC: "Late Night Chem"
+        review.setTitle(id, "  Mock   test #3 ", utc)
+        assertEquals("Mock test #3", repo.getSession(id)!!.title)
+        review.setTitle(id, "x".repeat(60), utc)
+        assertEquals(ReviewSession.MAX_TITLE_LENGTH, repo.getSession(id)!!.title!!.length)
+        review.setTitle(id, "Late Night Chem", utc)
+        assertNull(repo.getSession(id)!!.title)
+        review.setTitle(id, "Mock test", utc)
+        review.setTitle(id, "   ", utc)
+        assertNull(repo.getSession(id)!!.title)
+    }
+
+    @Test
+    fun `a note is one tidy line and capped, and blank removes it`() = runTest {
+        val id = session(SessionStatus.SAVED)
+        review.setNote(id, "  Finished chapter 4\n\nand two   past papers ")
+        assertEquals("Finished chapter 4 and two past papers", repo.getSession(id)!!.note)
+        review.setNote(id, "y".repeat(200))
+        assertEquals(ReviewSession.MAX_NOTE_LENGTH, repo.getSession(id)!!.note!!.length)
+        review.setNote(id, " ")
+        assertNull(repo.getSession(id)!!.note)
+    }
 
     @Test
     fun `save turns a pending session into a saved one and logs it`() = runTest {

@@ -3,6 +3,12 @@ package com.ayan.keepup.core.designsystem.component
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -12,6 +18,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * A session's thumbnail (a JPEG file), cropped to fill [modifier]. Shows the usual
@@ -26,8 +33,12 @@ fun SessionPhoto(
     /** False: nothing is drawn until the thumbnail is loaded (the caller's background shows). */
     showPlaceholder: Boolean = true,
 ) {
+    // Keyed on [path]: when the same slot shows another session (a list item moved), the old
+    // picture must not stay. The cached copy shows at once, then the file is checked (a deleted
+    // session's id, and so its file name, can be reused by a new session).
     val image by produceState(initialValue = path?.let(ThumbnailCache::get), path) {
-        if (path != null && value == null) value = withContext(Dispatchers.IO) { ThumbnailCache.load(path) }
+        value = path?.let(ThumbnailCache::get)
+        if (path != null) value = withContext(Dispatchers.IO) { ThumbnailCache.fresh(path) }
     }
     val loaded = image
     if (loaded == null) {
@@ -41,13 +52,33 @@ fun SessionPhoto(
  * Decoded thumbnails kept in memory (about 8 MB), so going back to Home doesn't flash
  * the placeholder. A thumbnail file is written once and never changes, so the path is the key.
  */
+/** Light-green box shown while there is no photo (optionally with a label). */
+@Composable
+fun PhotoPlaceholder(modifier: Modifier = Modifier, label: String? = null) {
+    Box(modifier.background(StoicColors.TintStage), contentAlignment = Alignment.Center) {
+        if (label != null) Text(label, style = StoicType.Body, color = StoicColors.Muted)
+    }
+}
+
 private object ThumbnailCache {
-    private val cache = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    private class Entry(val bitmap: ImageBitmap, val modifiedAt: Long)
+
+    private val cache = object : LruCache<String, Entry>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Entry) = value.bitmap.width * value.bitmap.height * 4
     }
 
-    fun get(path: String): ImageBitmap? = cache.get(path)
+    /** The cached picture for [path], possibly out of date (see [fresh]). */
+    fun get(path: String): ImageBitmap? = cache.get(path)?.bitmap
 
-    fun load(path: String): ImageBitmap? =
-        BitmapFactory.decodeFile(path)?.asImageBitmap()?.also { cache.put(path, it) }
+    /** The picture as the file is now: the cached one if the file hasn't changed, else decoded again. Call off the main thread. */
+    fun fresh(path: String): ImageBitmap? {
+        val file = File(path)
+        if (!file.exists()) {
+            cache.remove(path)
+            return null
+        }
+        val modifiedAt = file.lastModified()
+        cache.get(path)?.takeIf { it.modifiedAt == modifiedAt }?.let { return it.bitmap }
+        return BitmapFactory.decodeFile(path)?.asImageBitmap()?.also { cache.put(path, Entry(it, modifiedAt)) }
+    }
 }

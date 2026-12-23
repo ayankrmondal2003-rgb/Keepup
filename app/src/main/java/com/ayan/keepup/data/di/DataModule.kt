@@ -17,27 +17,39 @@ import com.ayan.keepup.core.util.LogcatLogger
 import com.ayan.keepup.core.util.SystemTimeSource
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.data.db.FocusDatabase
+import com.ayan.keepup.data.db.ProgressDao
 import com.ayan.keepup.data.db.SegmentDao
 import com.ayan.keepup.data.db.SessionDao
 import com.ayan.keepup.data.db.SessionEventDao
 import com.ayan.keepup.data.db.TodoDao
 import com.ayan.keepup.data.repository.DataStoreSettingsRepository
+import com.ayan.keepup.data.repository.RoomAchievementRepository
+import com.ayan.keepup.data.repository.RoomGoalRepository
+import com.ayan.keepup.data.repository.RoomStreakFreezeRepository
+import com.ayan.keepup.data.repository.RoomJourneyRepository
 import com.ayan.keepup.data.repository.RoomSessionRepository
 import com.ayan.keepup.data.repository.RoomTodoRepository
 import com.ayan.keepup.data.camera.CameraSegmentRecorder
 import com.ayan.keepup.data.storage.AndroidSegmentFileStore
 import com.ayan.keepup.data.storage.AndroidThumbnailExtractor
 import com.ayan.keepup.data.storage.AndroidGallery
+import com.ayan.keepup.data.timelapse.AndroidRecapCardMaker
+import com.ayan.keepup.data.timelapse.AndroidStickerMaker
 import com.ayan.keepup.data.timelapse.AndroidStoryMaker
 import com.ayan.keepup.data.timelapse.AndroidTimelapseEngine
 import com.ayan.keepup.data.storage.RecordingStorage
 import com.ayan.keepup.domain.repository.ThumbnailExtractor
 import com.ayan.keepup.domain.repository.TimelapseEngine
+import com.ayan.keepup.domain.repository.StickerMaker
 import com.ayan.keepup.domain.repository.StoryMaker
 import com.ayan.keepup.domain.repository.Gallery
 import com.ayan.keepup.domain.recording.SegmentRecorder
 import com.ayan.keepup.domain.repository.RecordingFiles
 import com.ayan.keepup.domain.repository.SegmentFileStore
+import com.ayan.keepup.domain.repository.AchievementRepository
+import com.ayan.keepup.domain.repository.GoalRepository
+import com.ayan.keepup.domain.repository.StreakFreezeRepository
+import com.ayan.keepup.domain.repository.JourneyRepository
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.repository.TodoRepository
@@ -67,6 +79,7 @@ object DatabaseModule {
     @Provides fun provideSegmentDao(db: FocusDatabase): SegmentDao = db.segmentDao()
     @Provides fun provideSessionEventDao(db: FocusDatabase): SessionEventDao = db.sessionEventDao()
     @Provides fun provideTodoDao(db: FocusDatabase): TodoDao = db.todoDao()
+    @Provides fun provideProgressDao(db: FocusDatabase): ProgressDao = db.progressDao()
 
     /** Only one DataStore may exist per file, hence @Singleton. */
     @Provides
@@ -97,7 +110,25 @@ object CoroutinesModule {
 @InstallIn(SingletonComponent::class)
 abstract class BindingsModule {
     @Binds @Singleton
+    abstract fun bindStickerMaker(impl: AndroidStickerMaker): StickerMaker
+
+    @Binds @Singleton
+    abstract fun bindRecapCardMaker(impl: AndroidRecapCardMaker): com.ayan.keepup.domain.repository.RecapCardMaker
+
+    @Binds @Singleton
     abstract fun bindSessionRepository(impl: RoomSessionRepository): SessionRepository
+
+    @Binds @Singleton
+    abstract fun bindJourneyRepository(impl: RoomJourneyRepository): JourneyRepository
+
+    @Binds @Singleton
+    abstract fun bindAchievementRepository(impl: RoomAchievementRepository): AchievementRepository
+
+    @Binds @Singleton
+    abstract fun bindGoalRepository(impl: RoomGoalRepository): GoalRepository
+
+    @Binds @Singleton
+    abstract fun bindStreakFreezeRepository(impl: RoomStreakFreezeRepository): StreakFreezeRepository
 
     @Binds @Singleton
     abstract fun bindTodoRepository(impl: RoomTodoRepository): TodoRepository
@@ -119,6 +150,18 @@ abstract class BindingsModule {
 
     @Binds @Singleton
     abstract fun bindLogger(impl: LogcatLogger): AppLogger
+
+    @Binds @Singleton
+    abstract fun bindDoNotDisturb(impl: com.ayan.keepup.data.system.AndroidDoNotDisturb): com.ayan.keepup.core.util.DoNotDisturb
+
+    @Binds @Singleton
+    abstract fun bindAccountRepository(impl: com.ayan.keepup.data.account.FirebaseAccountRepository): com.ayan.keepup.domain.repository.AccountRepository
+
+    @Binds @Singleton
+    abstract fun bindGoogleAccountPicker(impl: com.ayan.keepup.data.account.CredentialManagerGooglePicker): com.ayan.keepup.core.util.GoogleAccountPicker
+
+    @Binds @Singleton
+    abstract fun bindCrashReporter(impl: com.ayan.keepup.data.system.FirebaseCrashReporter): com.ayan.keepup.core.util.CrashReporter
 
     @Binds
     abstract fun bindThumbnailExtractor(impl: AndroidThumbnailExtractor): ThumbnailExtractor

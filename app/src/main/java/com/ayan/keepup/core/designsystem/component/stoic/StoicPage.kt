@@ -33,8 +33,10 @@ fun StoicTabPage(
         modifier = modifier
             .fillMaxSize()
             .background(StoicColors.Background)
-            .verticalScroll(rememberScrollState())
+            // Status bar padding outside the scrolling part: the page scrolls below the status
+            // bar, which keeps the plain background behind it (owner, R7b).
             .windowInsetsPadding(WindowInsets.statusBars)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = StoicSpacing.ScreenHorizontal)
             .padding(top = StoicSpacing.ScreenTop, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(spacing),

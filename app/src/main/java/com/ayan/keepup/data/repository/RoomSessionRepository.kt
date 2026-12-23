@@ -35,7 +35,7 @@ class RoomSessionRepository @Inject constructor(
     override suspend fun updateSession(session: ProductivitySession) = with(session) {
         sessionDao.updateCore(
             id, subject, startTimeMillis, endTimeMillis, status.name, interruptionReason?.name,
-            creditedSeconds, intention, note,
+            creditedSeconds, intention, note, title,
         )
     }
 

@@ -1,7 +1,6 @@
 package com.ayan.keepup.domain.usecase
 
 import com.ayan.keepup.core.util.AppLogger
-import com.ayan.keepup.domain.model.StoryFormat
 import com.ayan.keepup.domain.model.StoryRequest
 import com.ayan.keepup.domain.repository.Gallery
 import com.ayan.keepup.domain.repository.RecordingFiles
@@ -34,21 +33,45 @@ class SaveStory @Inject constructor(
     private val files: RecordingFiles,
     private val logger: AppLogger,
 ) {
-    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): SaveOutcome {
-        if (gallery.needsPermission()) return SaveOutcome.NeedsPermission
-        val temp = files.storyPath(request.sessionId, request.format.extension)
-        return try {
+    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): SaveOutcome =
+        saveFile(request.sessionId, request.sessionStartMillis, request.format.extension, zone) { temp ->
             maker.make(request, temp, onProgress)
-            val name = fileName(request.sessionStartMillis, zone, request.format.extension)
-            val location = when (request.format) {
-                is StoryFormat.Video -> gallery.saveVideo(temp, name)
-                is StoryFormat.Post -> gallery.saveImage(temp, name)
-            }
+        }
+
+    /**
+     * The same for anything made for a session (stickers too): [make] writes the file at the path
+     * it is given; "mp4" goes to Movies/Stoic, anything else to Pictures/Stoic.
+     */
+    suspend fun saveFile(
+        sessionId: Long,
+        sessionStartMillis: Long,
+        extension: String,
+        zone: ZoneId,
+        make: suspend (String) -> Unit,
+    ): SaveOutcome = save(
+        temp = files.storyPath(sessionId, extension),
+        name = fileName(sessionStartMillis, zone, extension),
+        what = "a $extension of session $sessionId",
+        make = make,
+    )
+
+    /**
+     * The same for something not made from one session (T9's recap cards and totals sticker):
+     * [name] is the gallery file's name with its extension ("stoic_recap_2026_12_3.png").
+     */
+    suspend fun saveNamed(name: String, make: suspend (String) -> Unit): SaveOutcome =
+        save(temp = files.temporaryStoryPath(name), name = name, what = name, make = make)
+
+    private suspend fun save(temp: String, name: String, what: String, make: suspend (String) -> Unit): SaveOutcome {
+        if (gallery.needsPermission()) return SaveOutcome.NeedsPermission
+        return try {
+            make(temp)
+            val location = if (name.endsWith(".mp4")) gallery.saveVideo(temp, name) else gallery.saveImage(temp, name)
             SaveOutcome.Saved(location)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warn(TAG, "saving the story of session ${request.sessionId} failed", e)
+            logger.warn(TAG, "saving $what failed", e)
             SaveOutcome.Failed
         } finally {
             files.deleteFile(temp)

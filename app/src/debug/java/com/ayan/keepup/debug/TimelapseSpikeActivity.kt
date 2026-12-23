@@ -89,7 +89,7 @@ class TimelapseSpikeActivity : Activity() {
 
     /** Figma's sample texts ("Evening study", 2h 00m, 2 pauses, 8 break minutes). */
     private val sample = TemplateContent(
-        sessionLabel = "Evening study", category = "Study", dateLabel = "24 May",
+        title = "Evening Study", category = "Study", dateLabel = "24 May",
         focusShort = "2h 00m", focusClock = "02:00:00", flipHours = "02", flipMinutes = "00",
         pauses = 2, breakMinutes = 8,
     )

@@ -23,6 +23,12 @@ on camera counts), a playable recording, and (later) a shareable time-lapse.
 - CameraX: Preview + VideoCapture with `Recorder`
 - Media3 ExoPlayer for playback (segments played as a playlist)
 - Media3 Transformer + Effect (1.11.1, approved for Phase 2) for the time-lapse and its overlays
+- Jetpack Glance `glance-appwidget` (1.2.0, approved in the Phase 3 plan, added in A6) for the home-screen
+  widget; it brings WorkManager in as its own dependency (Glance runs widget sessions on it)
+- Firebase Crashlytics (BoM 35.3.0 → firebase-crashlytics 21.1.1) + the Google Services (4.6.0) and
+  Crashlytics (3.0.8) Gradle plugins (approved for Part B step 12 on 23 Dec 2026); no Analytics, Sessions off
+- Google sign-in (approved for Part C step 13 on 23 Dec 2026): firebase-auth (25.0.0 from the BoM),
+  `androidx.credentials:credentials` + `credentials-play-services-auth` 1.6.0, `googleid` 1.2.1
 - Room (sessions, segments, events); DataStore for settings
 - Coroutines + Flow
 - Gradle version catalog (`gradle/libs.versions.toml`)
@@ -414,32 +420,325 @@ Part A: offline features
 3. Hush notifications: Do Not Disturb via an `AutomaticZenRule` ("Keepup session"); own explanation sheet
    before Android's DND-access screen; restored at the end and by launch recovery; if not granted, the
    chip stays off with a gentle note. Permission: ACCESS_NOTIFICATION_POLICY (approved).
+   Built (23 Dec 2026, after Tier 1), no Figma frame for the explanation: phone stills approved by the owner ("next"),
+   with these choices: on only while the camera records (like the sound: off in pauses, breaks, away, after Stop); Android 10+
+   only (8–9 would need the deprecated ConditionProviderService: the row says "Needs Android 10 or newer", disabled);
+   "Priority only" with no policy of its own, so the phone's own DND exceptions decide what comes through; the rule is
+   deleted when the switch is turned off.
+   - `core/util/DoNotDisturb` → `data/system/AndroidDoNotDisturb` (@Singleton): rule "Stoic session", condition id
+     `condition://com.ayan.keepup/session`, configuration activity MainActivity (tapping the rule in Settings opens Stoic);
+     Android 15+: `AutomaticZenRule.Builder` with `TYPE_OTHER` + trigger "While you record a session in Stoic"; made on the
+     first activation, found again by its condition id; `setAutomaticZenRuleState(TRUE/FALSE)`; `removeRule()`. Never
+     touches the user's own DND switch (Android combines all active rules).
+   - `UserSettings.doNotDisturb` (DataStore `do_not_disturb`, default off). `feature/record/DoNotDisturbRule.kt` (JVM-tested,
+     `DoNotDisturbRuleTest`): `doNotDisturbNow(state, wanted, granted)` = wanted && granted && phase RECORDING;
+     `doNotDisturbRow`: "Silence notifications while recording" (Figma's text) / "Not allowed yet · tap to allow" (wanted,
+     not granted: switch off) / "Needs Android 10 or newer". `RecordViewModel` drives the rule from the engine state (io,
+     in order); the screen re-reads the access on ON_RESUME. `KeepupApplication` turns a rule left on by a crash/kill off at
+     launch.
+   - Explanation sheet (`DoNotDisturbSheet`, StoicSheet "Silence notifications"): what it does, "Allow it once" (find Stoic
+     in the list), "Your exceptions still work", "Allow in settings" (Green → `ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS`;
+     no such page → stays off) + "Not now" (Soft). Shown when the switch is turned on without access; Back/scrim = Not now.
+   - F62 (23 Dec, Android 13): the owner's phone already had DND on (priority, set by another app/routine via
+     setNotificationPolicy), so Stoic's own rule was checked in `dumpsys notification` instead of `zen_mode`: Samsung's "Do not
+     disturb permission" page → Back without allowing → "Not allowed yet"; allowed (Samsung's "Allow Stoic to access Do not
+     disturb?") → switch on. 1-min × 2 Pomodoro: rule on in round 1, off in the break, on in round 2, off in the long break;
+     Keep going → on; Home → off; back + Resume → on; `am force-stop` while on → stays on → relaunch → off; Stop → off. The
+     owner's DND stayed on throughout. Switch off → rule deleted. Note: `cmd notification disallow_dnd` revokes the access but
+     leaves the app's rules (Settings' own switch deletes them). Test sessions discarded, database restored (backup
+     `C:\Users\ayank\stoic-db-backups\2026-12-23-before-A3\`), access revoked, setting off.
 4. Lock phone: screen pinning (`startLockTask`) during a session, unpinned on Stop/Recap; explain limits
    (Android's own confirmation, Back+Recents exits, calls still ring, Samsung "Pin windows" setting).
+   Built (23 Dec 2026), no Figma frame for the explanation: phone stills approved by the owner ("go ahead"), with these
+   choices: pinned for the whole session, Start to the end (breaks and pauses included: pinning again would ask the
+   user to confirm each time); an explanation sheet each time the switch is turned on; once the user leaves the pin,
+   Stoic doesn't pin again in that session; no new permission (screen pinning needs none).
+   - `UserSettings.lockMode` (DataStore `lock_mode`, default off). `feature/record/LockMode.kt`: `lockModeNow(state,
+     wanted)` = wanted && Active (JVM-tested, `LockModeTest`); `ScreenPinning(activity, pin)` calls `startLockTask` when
+     `pin` turns true and `stopLockTask` when it turns false or the screen closes; only undoes a pin Stoic made, never
+     pins twice in one session (`pinnedByStoic`); `isScreenPinned()` reads `ActivityManager.lockTaskModeState`.
+   - Row "Lock mode" / "Stay on the recording screen" (Figma's text). `LockModeSheet` (StoicSheet "Lock mode", not in
+     Figma): what it does, "Android asks each time", "Leaving early" (Back + Recents; gestures: swipe up and hold),
+     "Your phone may lock afterwards", "Calls still ring"; "Turn on" (Green) / "Not now" (Soft); Back/scrim = Not now.
+     Turning the switch off needs no sheet. Shared `SheetPoint` (also in the DND sheet).
+   - Android won't open its settings over a pinned screen (Samsung's settings log "Devices lock task mode pinned" and
+     close), so while pinned the DND sheet says "Allow it after this session · Lock mode keeps Android's settings closed
+     while you record. Stop the session, then turn this on again." with only "Got it" (`DoNotDisturbSheet(pinned)`).
+   - Found on the F62: **every unpin locks the phone** (`lockNow` from the system), whether Android's Back+Recents/`am task
+     lock stop` or Stoic's own `stopLockTask` (switch off mid-session; at Stop too, unlocked at once by face unlock the
+     first time). That is Android's "Ask for PIN before unpinning" (`lock_to_app_exit_locked` unset → on when the phone
+     has a secure lock). Apps can't avoid it; the sheet says so. After a lock the session shows "Paused while you were
+     away" (the app left the screen), as for Home.
+   - F62 (23 Dec, Android 13, 3-button navigation, "Pin windows" never set): the pin works with it unset. Start →
+     Samsung's "App is pinned · To unpin this app, touch and hold the Recents and Back buttons at the same time · OK"
+     (OK only; Back declines it: the session records unpinned, no second request) → PINNED: Home, Recents and the
+     notification shade do nothing, the session keeps recording; stays pinned in a Pomodoro break; Back (= Stop) ends
+     the session and unpins → studio. Unpinned by the system mid-session → phone locks → "Paused while you were away"
+     → Resume records, not pinned again. Not tested: a real two-finger Back+Recents (adb has one finger), gesture
+     navigation, calls. Four test sessions discarded, database restored (A3 backup, byte-identical), Lock mode off.
 5. Journal thumbnails: layout (a), a "this week's pages" polaroid strip under the week card, tap → Recap.
    Show the owner a still first.
 6. Home-screen widget (Jetpack Glance, approved): today's focus time, streak, "Start session"; system
    fonts (widgets can't use bundled fonts).
+   Built (23 Dec 2026), no Figma frame: phone stills approved by the owner ("next"), with these choices: the
+   symbol + "Today" header (no wordmark, to fit), today's time against the daily goal with a progress line,
+   the daily streak as on Profile (hidden at 0), "Start session" opens Record directly (no splash), the rest
+   of the card opens the app; while a session is open in the background it says "Your session is paused" /
+   "Resume"; light only (the app has no dark theme).
+   - `feature/widget`: `StoicWidget` (GlanceAppWidget) + `StoicWidgetReceiver`; `WidgetText.kt` (`widgetUi`,
+     `widgetSession`, JVM-tested in `WidgetTextTest`): "2h 10m", "3h 50m to go" / "Daily goal reached" / "Your
+     session is paused" / "Recording now", "5-day streak", buttons "Start session"/"Start", "Resume", "Open
+     session"/"Open". Data through a Hilt `WidgetEntryPoint`: `ProductivityCalculator.summarize(ALL_TIME)` with
+     frozen days (today + current streak), `dailyGoalMinutes`, `SessionManager.state`; a flow inside
+     `provideContent` keeps a live Glance session current (incl. a minute date ticker).
+   - Responsive buckets: SMALL 110×110 (time + button), SMALL_TALL 110×150 (+ streak line), WIDE 250×110
+     ("Start"), WIDE_ROOMY 320×110 ("Start session"); each fits its bucket's smallest size (checked on the F62
+     with "10h 30m"), the weighted spacer fills bigger widgets. Provider: default 4×2 (minWidth 250 /
+     targetCell 4×2), resizable down to 2×2, `previewImage` = `drawable-nodpi/widget_preview.png` (sample
+     numbers, made with the debug host), `updatePeriodMillis` 3 h as a safety net.
+   - Colours are the Stoic tokens via `ColorProvider`; rounded shapes are white/black mask drawables
+     (`widget_round_card/button/pill`, `widget_dot`, `widget_symbol`) tinted with `ColorFilter.tint`, so corners
+     are round on every Android version (Glance's `cornerRadius` is 12+ only). Phone font, Medium/Normal.
+   - Updates: `WidgetUpdater` (started by `KeepupApplication`) redraws on any change of the counted sessions,
+     the goal, freezes or the session state (500 ms debounce, also once at launch); an inexact alarm
+     (`setWindow` RTC, no permission, 00:00:30 + 10 min) redraws after midnight, re-armed on every draw,
+     cancelled in `onDisabled`.
+   - `MainActivity` is now `launchMode="singleTop"` and handles `ACTION_RECORD` ("com.ayan.keepup.action.RECORD")
+     in onCreate (cold start: no splash) and onNewIntent → `KeepupNavHost(openRecord)` navigates to RecordRoute
+     (single top). The widget's intent: NEW_TASK | CLEAR_TOP | SINGLE_TOP; the card's: MAIN/LAUNCHER like the icon.
+   - Debug: `src/debug/.../WidgetHostActivity` (own task, like a launcher): samples (`GlanceRemoteViews.compose`,
+     `--ez savePreview true` writes `files/widget_preview.png`), `--es mode live [--ei width --ei height]` binds
+     the real widget (needs `adb shell appwidget grantbind --package com.ayan.keepup` first; removes the host's
+     default padding), `--es mode remove` deletes it (then `appwidget revokebind`). Nothing touches the launcher.
+   - F62 (23 Dec): samples in all states and the smallest sizes; live widget on real data ("0m · 6h 00m to go",
+     no streak); "Start session" from a cold start → Record in ~1 s (own task, no splash); with the app open on
+     Progress → the same MainActivity on Record; launcher icon afterwards → no second copy. Test session: after
+     its first Pomodoro round + Home → "Your session is paused" / Resume → Resume opened it; Stop → "1m · 1-day
+     streak · 5h 59m to go"; 160×160 → the 2×2 layout; Discard → "0m" again. Alarm set for 00:00:30 and gone
+     after the widget was removed. Database restored (A3 backup, byte-identical), binding revoked. Left on the
+     phone: the debug host's empty `shared_prefs/debug_widget_host.xml` (debug builds only; the safety check
+     blocked its removal). Not tested: a real launcher (Claude doesn't place widgets on the owner's home screen),
+     the midnight redraw itself, Android 8–11.
 
 Part B: ready for friends
 7. App icon (2–3 adaptive-icon options with a monochrome layer, previews first) and splash
    (`core-splashscreen`, approved).
+   Done (23 Dec 2026, approved with "next"). Owner's answers: icon option **A "Forest"** (of A Forest / B Paper / C Night, previews
+   rendered as a sheet); splash **kept as R2 built it, no `core-splashscreen`** (the Android 12+ system splash
+   stays blank cream, then Compose plays Figma's reveal; the library would show the icon twice in a row).
+   - `mipmap-anydpi/ic_launcher.xml` (adaptive, minSdk 26 so no PNG mipmaps): background `@color/icon_background`
+     #3E5846 (`StoicColors.Primary`), foreground `drawable/ic_launcher_foreground` = the symbol's two paths
+     (`StoicIcons.StoicSymbol`, viewBox 60×64) in `@color/icon_symbol` #F8F8F2, 42 dp tall in the middle of the
+     108 dp canvas (scale 0.65625, translate 34.3125/33: corners ~29 dp from the centre, inside the 33 dp safe
+     circle); monochrome layer `drawable/ic_launcher_monochrome` (same paths, black) for Android 13+ themed
+     icons. The old placeholder ring and `sage_accent` are gone.
+   - Play Store listing icon: `app/src/main/ic_launcher-playstore.png`, 512×512, full square (Play rounds it),
+     same proportions; made with a Python script (not part of the build).
+   - Debug: `adb shell am start -n com.ayan.keepup/.debug.IconPreviewActivity` draws the real `R.mipmap.ic_launcher`
+     with the phone's own mask at 108/72/56/40 dp on light and dark backgrounds, plus themed light/dark from the
+     monochrome layer. Nothing on the home screen is touched.
+   - F62 (23 Dec): Samsung's squircle mask, symbol well inside it at every size; themed versions fine; cold start
+     from the launcher intent → splash → Progress (1.2 s to the first frame). Not checked: the owner's own home
+     screen (Claude doesn't look at it), Pixel's circle mask on a device (the preview sheet shows it).
 8. First-launch onboarding: 3 screens (what Keepup does; privacy; daily goal). Stills first.
 9. Privacy policy (hosted on GitHub Pages; covers what stays on the phone, what Part C syncs, Crashlytics)
-   and an About screen (version, policy link, sound credits). **Contact email still needed from the
-   owner** (they wrote the placeholder "[YOUR EMAIL HERE]"; never fill it in without asking).
+   and an About screen (version, policy link, sound credits).
+   Done (23 Dec 2026, approved with "next"). Owner's answers: contact **ayankr.mondal6296@gmail.com**; hosted from a **separate public
+   repo `stoic-privacy`** (keeps the Keepup source private) → https://ayankrmondal2003-rgb.github.io/stoic-privacy/;
+   scope **as shipped in v0.4 + B12's crash reports** (accounts not in the app yet; before Part C ships the policy
+   gets a sync section and a new date).
+   - Source: `F:\stoic-privacy\index.html` (+ README.md), outside this repo; the owner creates the GitHub repo,
+     pushes, and turns on Pages (main, root). One self-contained page in the Stoic colours: no scripts, no web
+     fonts, no trackers. Sections: short version; what stays on the phone (recordings, time-lapses, session details,
+     progress, settings; app backup is off, `allowBackup="false"`); camera and the photo picker; what leaves the
+     phone (Save → gallery, Share → the chosen app, temp copies deleted after an hour, the Instagram/WhatsApp
+     install check); crash reports (Firebase's own list: error + stack, time, app version, model, Android version,
+     RAM/disk, background state, Crashlytics installation UUID + Firebase installation ID; kept 90 days; no Google
+     Analytics, no advertising ID; off in Profile → Settings → Crash reports); every permission incl. the
+     WorkManager ones Glance brings (network state, wake lock, boot completed, foreground service); the widget is
+     visible on the home screen; deleting data; children (not directed at under-13s); future accounts; changes;
+     contact. Dated 23 December 2026. **B12 must match it** (switch in Settings, on by default, Crashlytics only, no
+     Analytics); Crashlytics adds INTERNET, which the policy already lists ("only to send crash reports").
+   - App: `feature/about/AboutLinks.kt` (`PRIVACY_POLICY_URL`, `CONTACT_EMAIL`); About's "Your privacy" card has
+     rows "Privacy policy · Read the full policy on the web" (browser) and "Contact · <email>" (mailto), shared
+     `LinkRow` (also the sound credits). The card's summary still says "Nothing is uploaded": B12 must reword it
+     when crash reports arrive.
 10. Release build: R8 + keep rules (whole release build tested on the F62), signing from
     `keystore.properties` (gitignored), versionCode/versionName, `.aab`; step-by-step Play Console guide
     (internal testing; note the 12-testers/14-days closed test needed later for production).
+    Done (23 Dec 2026, approved: "ok"):
+    - `app/build.gradle.kts`: release `isMinifyEnabled` + `isShrinkResources` (R8 full mode, AGP default) with
+      `proguard-android-optimize.txt`; no rules of our own were needed (`proguard-rules.pro` stays empty: the
+      libraries' consumer rules cover Hilt, Room, Navigation's @Serializable routes, Media3, CameraX, Glance,
+      DataStore). versionName **0.4.0**, versionCode **400** (major × 10000 + minor × 100 + patch). Signing
+      config "upload" from `keystore.properties` at the project root (storeFile, storePassword, keyAlias,
+      keyPassword; added to `.gitignore` with *.jks/*.keystore); without the file, release is signed with the
+      debug key (installs over the debug app on the F62 and keeps its data; Play rejects it).
+    - `docs/release-guide.md`: upload key with keytool (owner runs it, keeps the .jks + password outside the repo
+      and backed up), `keystore.properties`, `bundleRelease` + signature check + keeping `mapping.txt`, Play
+      Console account (personal; fee; identity), create app, every setup answer (privacy URL, no ads, no login,
+      content rating, ages 13+, Data safety "no data collected" until B12 adds crash reports), store listing
+      texts (short description 78 chars), internal testing (email list ≤100, Google-generated app signing key,
+      tester link), later versions. Facts checked against Play Console Help (23 Dec): closed test ≥12 testers
+      opted in 14 days in a row before production for personal accounts made after 13 Nov 2023; internal tests
+      ≤100 testers, live within minutes; target API ≥36 since 31 Aug 2026 (Stoic: 37).
+    - The Play build is signed with Google's key, so it can't install over the owner's debug build: trying it
+      means uninstalling the debug app and losing its sessions (no export yet).
+    - F62 (23 Dec), release APK (8.1 MB vs 29.6 MB debug; debug-signed; not debuggable, so `run-as` stops working
+      until the debug build is reinstalled; settings backed up first to
+      `C:\Users\ayank\stoic-db-backups\2026-12-23-before-B10\`): cold start 0.99 s → Progress with the real
+      data; Record → 1-min Pomodoro round → break → Stop → time-lapse in ~10 s ("15s clip"); Save MP4 (720×1280,
+      24.02 fps, 15.0 s), photo post PNG 1080×1350, sticker PNG 1080×964 see-through; Ranks, Studio grid → studio,
+      Profile, Trophy case, Recaps (month + year), Journey, New goal, Settings, About "Version 0.4.0 (400)";
+      Discard. No crash, no R8 errors in logcat. Gallery test files deleted.
+    - Lesson (23 Dec): `adb install -r` closes the app and the home screen shows; taps meant for Stoic opened the
+      owner's Clock app twice. Every adb input now goes through a guard that checks Stoic is focused (scratchpad
+      `phone.sh`: `guard`, `tap`, `swipe`, `key`, `tapText`, `findTap`, `show`).
 11. Android 9 (API 28) emulator: gallery saving with the storage permission + main flow (system image
     download approved).
+    Done (23 Dec 2026, approved with "next"; no "Open settings" link for the "Don't ask again" case). No app bugs
+    found on Android 9; one fix the owner asked for on the way (the tab bar gap, below).
+    - Emulator: AVD `stoic_api28` (made by hand in `~/.android/avd/`: android-28 google_apis x86_64, 1080×2340 @420,
+      4 cores, 3 GB, cameras "emulated", never the webcam, no audio input). Image 2.7 GB in the SDK
+      (`system-images/android-28/google_apis/x86_64`), AVD folder 3.7 GB. On this PC (Intel Iris Xe) it only boots
+      with `-gpu host`: `swiftshader_indirect` and `swangle_indirect` both die on an ANGLE d3d11 assert
+      (`StateManager11.cpp:1197`). Start: `emulator -avd stoic_api28 -no-window -no-audio -no-boot-anim -no-snapshot
+      -gpu host -port 5580`, then always `adb -s emulator-5580` (the F62 is connected too). Its Google Play services
+      crash now and then ("keeps stopping" dialog over the app): an emulator issue, close it. uiautomator dumps
+      stall while a video plays (studio): tap by position there. Scratchpad helpers: `emu.sh` (`etap`, `etapText`,
+      `eclear` closes the Play services dialog, `eshot`).
+    - Android 9 results: onboarding → Get started → Progress; Record asks the camera permission (Android 9's dialog)
+      → preview with the emulated camera; preferences: Do Not Disturb "Needs Android 10 or newer" (disabled), Lock
+      mode, timers; a 35-s session → Stop → time-lapse → studio ("15s clip"). Save MP4 → Android 9's storage dialog
+      at that moment (not before). Deny → "Stoic needs storage access to save into your gallery.", nothing saved;
+      Save again → the dialog again (now with "Don't ask again") → Allow → `Movies/Stoic/stoic_20261223_1921.mp4`
+      (15.0 s, in MediaStore after the scan) and "Saved to Movies/Stoic ✓". Then without another prompt: photo post
+      PNG 1080×1350, sticker PNG 1080×964 see-through saved as `… (1).png` (the name clash rule), the sticker editor
+      (Android 9 has no Photo Picker: Android's file picker opens instead and works) → 1080×1920 PNG as `… (2).png`;
+      a 77-s session → celebration dialog "Your first session" → Profile → Recaps → Year in Focus card → Save PNG
+      `stoic_year_2026_1.png` 1080×1920. Studio grid, Profile, Settings, About fine. No Stoic crash in the log.
+    - Not tested on Android 9: Lock mode, the widget, Share to other apps (none installed), "Don't ask again" ticked
+      (then Save only shows the denied line; the only way back is Android's app settings: Stoic offers no link).
+    - Tab bar gap (owner, 23 Dec, seen on the F62): `StoicNavBar` added its 10 dp bottom padding *on top of* the
+      system navigation bar's inset, leaving an empty band above the system buttons. It now takes the larger of
+      the two (`WindowInsets.navigationBars.union(WindowInsets(bottom = 10.dp))`) and handles the inset itself;
+      `TabScaffold` and the showcase no longer add `navigationBarsPadding()`. F62: the tab items moved down 28 px
+      (selected box y 2132..2264, centre ≈2198; the old tap y 2175 still hits); same on Android 9.
 12. Firebase Crashlytics: on by default, switch in Settings, stated in the policy. The owner creates the
     Firebase project at this step (Claude writes the steps).
+    Done (23 Dec 2026, approved with "next"), tested on the F62 with the owner's Firebase project. Owner's answers: add all three (Firebase BoM 35.3.0 → firebase-crashlytics 21.1.1,
+    Google Services plugin 4.6.0, Crashlytics Gradle plugin 3.0.8, latest stable 23 Dec); **release builds
+    only** send reports.
+    - Build: both plugins declared at the root (`apply false`); `app/build.gradle.kts` applies them only
+      when `app/google-services.json` exists (gitignored; `docs/firebase-setup.md` tells the owner how to
+      make it). Without it the app builds and runs, no Firebase app is set up, crash reports stay off.
+      Manifest placeholder `crashReportsByDefault` (debug "false", release "true") →
+      `firebase_crashlytics_collection_enabled`. `firebase_sessions_enabled` = false (checked in
+      firebase-sessions 4.0.3's `LocalOverrideSettings`): Sessions would report every app start, and the
+      policy promises crash reports only. Crash reports and affected-phone counts still work; Firebase's
+      "crash-free sessions" figure doesn't.
+    - Code: `core/util/CrashReporter` (`available`, `setEnabled`) → `data/system/FirebaseCrashReporter`
+      (@Singleton; no Firebase app → does nothing; `available` = Firebase set up && !DEBUG; `setEnabled`
+      = `setCrashlyticsCollectionEnabled(enabled && available)`, and when off also `deleteUnsentReports()`,
+      because Crashlytics keeps crashes recorded while off and would send them once it's on again).
+      `UserSettings.crashReports` (DataStore `crash_reports`, default true). `KeepupApplication` follows the
+      setting from launch (`distinctUntilChanged` → `setEnabled`): every launch re-applies it, so crashes
+      kept from an "off" run are deleted. Crashlytics' own stored override applies "off" fully from the next
+      launch (a crash later in the same run waits on the phone, then is deleted at that launch).
+    - Settings (no Figma frame, Stoic card): "Crash reports" card after Storage: heading + "If Stoic crashes,
+      send a report so the problem can be fixed. It holds technical details only: no videos, photos or
+      session details." with a `StoicToggle`; the whole row toggles (Role.Switch). In builds that can't send
+      (debug, or no Firebase project): "This build never sends crash reports." (`crashReportsNote`, tested).
+    - About's privacy card no longer says "Nothing is uploaded": "…If Stoic crashes, it sends a crash report
+      with technical details only. You can turn that off in Settings." The privacy policy (B9) already matches.
+    - `docs/release-guide.md`: Data safety answers (Crash logs + Device or other IDs; collected, not shared,
+      optional, encrypted in transit, Analytics; no deletion request). `docs/firebase-setup.md`: project
+      "Stoic" with Analytics off, Android app `com.ayan.keepup`, `google-services.json` into `app/`, then the
+      test plan (release build over debug, `am crash`, logcat, console; switch off → nothing sent).
+    - Checked without the file (23 Dec): build + 278 unit tests pass; `assembleRelease` passes R8 (APK 8.3 MB,
+      B10: 8.1 MB); flags debug false/false, release true/false; permissions = B10's + INTERNET. Policy fix:
+      its "Background work" line now also says "run a task in the foreground" (FOREGROUND_SERVICE has come
+      with WorkManager since A6; the B9 wording left it out). F62 (debug): Settings card with the note, the
+      switch stored as `crash_reports` (off, then on again), About's new privacy text.
+    - With the owner's file (23 Dec, Firebase project `stoic-9a515`, package `com.ayan.keepup`): debug + 278
+      tests + release pass; `uploadCrashlyticsMappingFileRelease` runs in every release build (needs the
+      network). F62, release APK over the debug build (backup `C:\Users\ayank\stoic-db-backups\2026-12-23-before-B12\`,
+      DB identical to the A3 one), log levels raised with `setprop log.tag.FirebaseCrashlytics/Sessions/
+      Installations VERBOSE` (reset afterwards):
+      - Start: Crashlytics 21.1.1 on, "Sessions SDK disabled through settings API. Events will not be sent."
+      - Switch on + `adb shell am crash com.ayan.keepup` → "Sending report through Google DataTransport" in
+        the crashing process itself (Crashlytics now sends fatal crashes at once, `report_upload_variant` 2).
+        No Analytics ("no Firebase Analytics"), no user ID. The owner checks the console.
+      - Switch off (Settings card, release shows no note) + crash → "Completed exception processing", nothing
+        sent; relaunch → "Automatic data collection is disabled. Waiting for send/deleteUnsentReports" →
+        Stoic's delete; switching on again and a fresh launch → "No crash reports are available to be sent".
+      - Off at launch: Sessions "No Sessions subscribers… Events will not be sent", no settings request, no
+        installation-ID registration in the log.
+      - Restored: reports on, debug build back (logs "crash reports off": debug never sends), database and
+        settings byte-identical to the backup, thumbnails/time-lapses intact.
+      - Phone quirks: after `am crash` Android brings the previous app forward (the owner's Clock app, in the
+        task stack since B10; nothing tapped there) and, after a second crash, "Stoic keeps stopping" (Close app
+        dismisses it). Plain `dumpsys window | grep -m1 mCurrentFocus` then kept listing the dismissed dialog:
+        `phone.sh`'s guard now reads `dumpsys window displays` (display 0's real focus).
 
 Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for now)
 13. Google sign-in (Firebase Auth + Credential Manager), only for the Study circle; the app stays fully
     usable offline without an account. `google-services.json` is NOT committed (gitignored); Claude says
     where to put it.
+    Built and tested on the F62 (23 Dec 2026), awaiting the owner's "next". Owner's answers: add all four (Firebase BoM 35.3.0 → firebase-auth 25.0.0,
+    `androidx.credentials:credentials` + `credentials-play-services-auth` 1.6.0, `googleid` 1.2.1, latest stable
+    23 Dec); **Google only for now** (no email/password, no Sign up tab; email can come later).
+    - Build: `app/build.gradle.kts` reads the project's web OAuth client ID (google-services.json, `client_type` 3,
+      present once Google sign-in is on in the console) into `BuildConfig.GOOGLE_WEB_CLIENT_ID`; empty = "this
+      build can't sign in" (the app still builds without the file). Own `Task.awaitResult()` (data/account) instead
+      of kotlinx-coroutines-play-services.
+    - Code: `domain/model/Account` (uid, name, email, `shownName`), `SignInProblem` (NOT_AVAILABLE, NO_GOOGLE_ACCOUNT,
+      OFFLINE, FAILED); `domain/repository/AccountRepository` (`available`, `account` StateFlow, `signInWithGoogle(idToken)`,
+      `signOut`) → `data/account/FirebaseAccountRepository` (Firebase restores the user at launch; auth-state listener;
+      never logs names/emails/tokens; tag `KeepupAccount`); `core/util/GoogleAccountPicker` (`pick(activity)` →
+      `GooglePick` Token / Cancelled / Problem, `forget()`) → `data/account/CredentialManagerGooglePicker`
+      (`GetSignInWithGoogleOption`, the button flow that always asks which account; sign-out calls
+      `clearCredentialState`). No new permission.
+    - Sign-in screen (`feature/signin`, `SignInRoute`): Figma's "01 · Log in" (15:2) with Google only: dark masthead
+      (logo `StoicLogoSize.Header` + title "Study together" in `StoicType.Hero`, new token `StoicColors.OnMasthead`),
+      light status-bar icons while open; form sheet (FormSheet colour, top radius 24) with the intro "Sign in to join
+      study groups and compare focus time with friends." + three `SheetPoint`s (moved into `component/stoic`):
+      everything else works without it / videos stay on this phone / your Google name and email; at the bottom a
+      problem line, "Continue with Google" (Dark, 54, Google's "G" on a white disc: `StoicIcons.GoogleG`, colours in
+      `GoogleBrandColors`, drawn with `Image`; `StoicButton(leading = …)`), "Continue without an account" (Outline, 54)
+      and a "Privacy policy" link. `SignInViewModel` (JVM-tested with fakes + Robolectric for the Activity).
+    - Where: first launch, once, after the onboarding pages when this build can sign in and nobody is signed in
+      (Figma's prototype: onboarding → Log in; `onboardingDone` is set after it; Back returns to the last onboarding
+      page, `OnboardingScreen(startOnLastPage)`); Ranks' card "Sign in to compare with friends" + Dark "Sign in" (signed
+      in: "You're signed in" + "Study groups and the weekly leaderboard are on their way…"; `RanksViewModel`); Settings'
+      new first card "Account" (signed out: text + Soft "Sign in"; signed in: initial badge, name, email, "Signed in with
+      Google. Signing out keeps everything on this phone." + Soft "Sign out", no confirmation; no Firebase: "This build
+      can't sign in."); Profile's Study groups card says "Signed in as Ayan".
+    - Docs: `docs/firebase-setup.md` section 5 (turn on the Google provider with public name "Stoic", add the debug
+      SHA-1, download the file again; later the upload key's and Play's app-signing SHA-1s). Privacy policy
+      (`F:\stoic-privacy\index.html`): new "Your account (optional)" section (name, email, photo link, Google's account
+      ID, Firebase user ID, created/last sign-in; sign out in Settings; deletion by email within 30 days until step 18),
+      short version, network permission, deleting data, children; "Accounts in the future" removed. `docs/release-guide.md`:
+      Data safety additions for the sign-in build (Name, Email address, User IDs; account creation via OAuth) and App access.
+    - Permissions (owner: remove): the libraries brought USE_BIOMETRIC + USE_FINGERPRINT (androidx.biometric, via
+      Credential Manager) and READ_GSERVICES (reCAPTCHA, via firebase-auth); all three are `tools:node="remove"` in the
+      manifest, so the merged list is exactly B12's. Release APK 9.0 MB (B12: 8.3 MB).
+    - Build fix: `gradle.properties` `ksp.incremental=false`. Since the new libraries, incremental KSP failed after every
+      BuildConfig/manifest change ("Number of loaded files in snapshots differs", kspDebugKotlin/kspReleaseKotlin); clearing
+      `app/build/kspCaches/<variant>` only helped once.
+    - Checks: build + 286 unit tests (8 new: `SignInTextTest`, `SignInViewModelTest`; fakes `FakeAccountRepository`,
+      `FakeGoogleAccountPicker`) + release with R8. F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-23-before-C13\`,
+      identical to B12's): with the old google-services.json → "This build of Stoic can't sign in." (button off), Settings
+      "This build can't sign in."; after the owner turned on the Google provider, added the debug SHA-1 and replaced the
+      file (project `stoic-9a515`, OAuth clients type 1 with the debug key + type 3): "Continue with Google" → Google's
+      "Choose an account · to continue to Stoic" (GMS `GoogleSignInActivity`; Claude never screenshots it) → Back = no
+      message; the owner picked their account → screen closed, Ranks "You're signed in", Profile "Signed in as …", Settings
+      card (badge, name, email, Sign out); Sign out → all three signed out again (log `KeepupAccount: signed out`).
+      First launch (onboarding_done flipped false in the settings file, restored by the flow itself, byte-identical
+      afterwards): 01/04 → Skip → sign-in → Back → 04/04 → Get started → sign-in → Continue without an account → Progress.
+      Release build (not debuggable): sheet opens, owner signed in → Ranks signed in; debug build back, still signed in
+      (Firebase keeps the user in `shared_prefs/com.google.firebase.auth.api.*`, app-private, no backup). Database,
+      settings, thumbnails and time-lapses unchanged.
 14. Sync session metadata only (never video): deterministic session IDs (idempotent retries), one
     document per user per day; security rules check each write adds one valid session, raises the total
     by exactly its credit, total ≤ 24 h, no overlap (starts after the day's last end). Room v4 sync state.
@@ -457,7 +756,7 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
     best day), shareable as a story with the existing export.
 
 ## Redesign to "Stoic" (owner decisions, 14 Dec 2026)
-**Status (14 Dec 2026): R1–R5 done; R6 built (awaiting the owner's check).**
+**Status (22 Dec 2026): redesign complete (R1–R9 done; R8's choices approved by the owner: "ok do it all"); old design system deleted. Next: Phase 4 Tier 1.**
 New designs in Figma: https://www.figma.com/design/eFDQDFZSdLIUCTHEIiDv7p/Untitled (22 frames, one page).
 Read exact values with the claude.ai Figma connector (`get_design_context` per frame; signed in, no `/mcp`
 needed). The file has no Figma variables: the tokens below were taken from the frames' code.
@@ -569,7 +868,7 @@ with their subject/intention pickers, goal dots and the old window code moved he
   your session…". Pill: Recording / Paused (grey dot, Resume triangle) / On a break / Saving.
 - The session's subject is the last-used one (`lastSubject`, else "Study") until R5's category chips.
 - Sound pill centred above the controls (tap = off/on for the session). Preferences sheet
-  (`RecordPreferencesSheet`): Do Not Disturb + Lock mode faded "Coming soon" (A3/A4), Dim screen, Timer
+  (`RecordPreferencesSheet`): Do Not Disturb (works since A3) + Lock mode (works since A4), Dim screen, Timer
   (Stopwatch/Countdown/Pomodoro chips + number badges that step, hidden during a session), Sound; Done.
   Opens on a drag up of ≥48 dp anywhere or a tap on the hint; scrim/Back/Done close it.
 - Dimming: 5 s after the last touch, only while recording (not paused, not with the sheet open): brightness
@@ -653,6 +952,87 @@ R6 (built 14 Dec 2026): photo posts (Figma 03b / 03d).
   as the preview; then deleted), More apps → chooser with the PNG. Instagram/WhatsApp not installed: not tested.
 - Owner (14 Dec): gallery saves now go to **Movies/Stoic** and **Pictures/Stoic**, named `stoic_<yyyyMMdd_HHmm>.mp4/.png`
   (also the shared temp files). Files saved earlier stay in Movies/Keepup. Phase 2's notes above still say Keepup.
+R7a (built 21 Dec 2026): Productivity (Figma 05, `feature/progress`), the Progress tab; the old Journal
+(`feature/journal`, `JournalCalculator` and their tests) is deleted. No Room migration: R5 already stores the
+category in `subject` (decision 12 holds as is).
+- `domain/usecase/ProductivityCalculator` (JVM-tested, replaces `JournalCalculator`): `ProductivityRange` WEEK
+  (Mon–Sun) / MONTH (the calendar month) / ALL_TIME (first session's day … today). Total, active days (≥1 min),
+  sessions started in the range, current streak (`StreakCalculator`), today, categories (time in the range, most
+  first), best day (ties → the later day), day cells, bars (7 days / every day of the month / the last 6 months).
+  Change in % vs the same span of the previous week/month (Mon..same weekday, 1st..same date); hidden for All
+  time, without earlier history, or when that span was empty. Days via `DailyCredit` (midnight split).
+- Activity colour steps (from Figma's example week): <1 min none, <3 h, <4.5 h, <6 h, ≥6 h
+  (`activityLevel`). Today: its own fill + border.
+- `component/stoic/FocusCharts.kt`: `FocusBarChart` (Figma 32:316 in its own 310×83 units, stretched to the
+  width: guides at 6/35/64, bars 20 wide in 40-unit slots from x 25, thinner for a month, radius 4, min 2 tall,
+  best bar dark) and `ActivityCells` (rows of 7, calendar offset for a month). Axis top: `chartTopHours`
+  (even hours up to 24, then 10s, then 50s; at least 2 h); middle = half.
+- Not in Figma (own choices, same parts): Month = daily bars labelled 1/8/15/22/29 + a calendar of cells;
+  All time = 6 monthly bars, "Since Dec 1", no comparison, no cells (only "Best day"). Today row below the goal:
+  clock icon + "4h 00m to go" (Figma only shows the reached state). No sessions: zeros + "Nothing here yet.
+  Record a session to see it." under Focus by category. Range kept in SavedStateHandle.
+- F62 (21 Dec): Week (empty Monday), Month (Dec 13 cell, calendar starts Tuesday), All time ("Since Dec 13").
+R7b (built 22 Dec 2026): the Studio grid. The owner's Figma seat is View (the MCP can't write frames), so for this
+screen only the owner approved a phone still instead of a Figma frame (22 Dec).
+- `feature/studio/StudioGrid.kt` (`StudioGridContent`, `StudioSection`, `StudioClip`, `ClipState`) replaces the
+  interim list (`StudioRow`/`studioRows` deleted). Title "Studio" + "Your time-lapses, newest first."; sections
+  "This week" (started since this Monday) / "Earlier", newest first, caption "N sessions"; empty sections left
+  out; no sessions → "No time-lapses yet" card. 2 columns 12 apart; 4:5 thumbnails radius 14
+  (`StoicShapes.ClipCard`) with a compact "30s clip" pill, a bottom shade (TemplateBase 0→78% from 45%),
+  "FOCUS TIME" (`StoicType.OverlineSmall` 9/11 +1.3) + time Medium 20 white; title SemiBold 13
+  ("Evening physics" = `sessionLabel`, capitalised) + "Dec 13 · physics" 11. Tap → Time-lapse studio.
+- States (`studioClip`, JVM-tested): DONE → Ready (clip length from `TimelapsePlanner` on the credited time =
+  the saved video); FAILED → "Couldn't make it · Open to try again"; no credit or full video deleted → "No video";
+  MAKING or an export running → "Making… N%" (live `MakeTimelapse.progress`, capped at 99) or "Making…";
+  NONE → "Not made yet · Open to make it". Owner (22 Dec): time-lapses are still made only while Stoic is open.
+- Owner (22 Dec): `StoicTabPage` puts the status bar padding outside the scroll, so every tab page scrolls below
+  the status bar on the plain background.
+- F62 (22 Dec): 5 real sessions under "Earlier", thumbnails, lengths; tap → studio ("30s clip" matches), Back →
+  grid. Seen, not fixed (pre-existing): the thumbnail of one sideways recording (a 17-s Dec 13 session) shows rotated 90°.
+- Fixed during the phone check (22 Dec): `SessionPhoto` kept the previous picture when its path changed (a card
+  moved after a session was added/discarded showed the wrong photo). It now resets on a new path, and
+  `ThumbnailCache` keys entries on the file's modification time (SQLite can reuse a deleted session's id, so
+  `session_<id>.jpg` can be a new file). Grid cards use `key(sessionId)`. F62: 40-s test session → "Making… 41%" →
+  "15s clip"; 10-s session → "10s clip"; both discarded, all cards keep their own photos; Progress showed the
+  40 s at once. Progress/Profile are too short on the F62 to scroll, so the status-bar strip was only seen on Studio.
+R8 (built 22 Dec 2026): Profile, Settings, About.
+- Profile (Figma 06, `feature/profile`): title + gear (48 dp, Settings; decision 10), summary card (ProfileCard
+  radius 17, padding 16): name SemiBold 21 + "Only on this phone" + pill, then Focused / Sessions / Active days
+  (all time, `ProductivityCalculator` ALL_TIME); streak card ("6-day streak" / "One focus day from a full week" /
+  "6 / 7", `ProfileText.kt`, JVM-tested: no streak → "Focus for a minute today to start one", not yet today →
+  "Focus today to keep it going", past 7 → "…another full week", multiples of 7 → "N full weeks in a row");
+  Recent sessions = 3 newest (`SessionRow`, tap → studio), "View all ›" → Studio tab.
+  No accounts yet (Part C), so (Claude's choices, to confirm): the name is a local `UserSettings.displayName`
+  (DataStore `display_name`, ≤30 chars, saving it empty removes it; default "Your profile" with an "Add your
+  name" pill, then "Edit profile"), shown instead of the @handle line "Only on this phone"; Figma's "Night Owls"
+  card is "Study groups · Sign in to join one" → Ranks (its sign-in card). Shared `StoicTextInputDialog`
+  (also "New category" now).
+- Settings (no Figma frame, phone still): `StoicPushedPage` (new: 40 dp Tint back circle with `StoicIcons.Back`
+  + title Medium 29, scrolls under it) with `SectionCard`s (new: white, 1 dp border, radius 12, padding 14): Daily
+  goal 1/2/3/4/6/8 h (`DAILY_GOAL_CHOICES`, Productivity's chips in rows of 3; Progress follows at once), Full
+  recordings (rows of 2), Storage + "Clean up now" (Soft button), "About Stoic" link. Texts now sentence case
+  ("Cleaning up…", "open it in Studio once"). Crash reports wait for B12 (Crashlytics).
+- About (`feature/about`, `AboutRoute`): logo, one-line description, "Version 0.1.0 (1)" (BuildConfig), "Your
+  privacy" (stays on the phone; full policy with the first public release, B9), Sound credits (from
+  `AmbientSound.credit`, each row opens its page).
+- F62 (22 Dec): Profile (2m / 5 / 1, no streak, 3 recent), name set to "Tester" and cleared again, gear →
+  Settings, row → studio, View all → Studio, Study groups → Ranks; goal 2h → Progress "2h 00m to go", set back to
+  6h; About.
+R9 (built 22 Dec 2026): onboarding (Figma 38:6 / 38:10 / 38:14 / 38:18, `feature/onboarding/OnboardingScreen.kt`).
+- Shown once at the first launch, after the splash (`UserSettings.onboardingDone`, DataStore `onboarding_done`;
+  `MainActivity` shows it instead of the NavHost until it is done). Header (logo `StoicLogoSize.Onboarding` 30/22/5 +
+  "01 / 04"), a `HorizontalPager` with the 304-tall illustration panel (radius 22, Figma's 338×304 drawings with
+  absolute positions) + overline / title Medium 42/45 / body 15/20, then step dots (7×6, current 21 wide) and
+  Skip (Outline, 94×52) + Next → (Green, 52, trailing arrow). Back = previous page.
+- Own choices: Skip goes to the app (Figma: Log in, which comes in Part C); the last page says "Get started".
+  Page 03's leaderboard is Figma's illustration (made-up names inside a drawing, not a ranking).
+- New tokens: onboarding/illustration colours in `StoicColors`, `StoicType.OnboardingTitle/OnboardingBody/
+  OverlineWide/StepCounter/Illustration*`, `StoicShapes.Illustration/IllustrationInner/StepDot`, icons Arrow,
+  Crop, VideoCamera, Play, ShareSmall; `StoicButtonColor.Outline`, `StoicButton(trailingIcon)`.
+- F62: all 4 pages match Figma; swipe, Next, Back; "Get started" → Productivity; relaunch skips onboarding.
+Redesign cleanup (22 Dec 2026): the old design system is deleted (`theme/Color.kt`, `Type.kt`, `Shape.kt`,
+`Theme.kt`, `FocusIcons`, the old components and `DesignShowcase`); the sound icons moved to `StoicIcons`,
+`PhotoPlaceholder` into `SessionPhoto.kt` (now light green). Fraunces and Caveat fonts removed (Inter only).
 
 ### Stoic design tokens (read from Figma 14 Dec 2026; replace the "study aesthetic" tokens in R1)
 Frame node ids (for `get_design_context`): 00 Splash 38:2 · Onboarding 38:6 / 38:10 / 38:14 / 38:18 ·
@@ -730,7 +1110,8 @@ Shapes and sizes:
 - Bottom sheet: `#F8F8F2`, top radius 26, grabber 40×4 `#9CA99B` radius 3; preference rows 62 tall, 24 side padding.
 - Floating menu (breaks): `#F8F8F2`, radius 20, 342 wide; option tiles 98×55 radius 10 (selected `#31463A`, others `#E8EEE4`).
 - Close button: 40 circle `#E8EEE4` (menu: 36), 18 (16) icon.
-- Bottom nav: not floating any more. Full width, 19 side padding, 10 top/bottom, background `#F8F8F2`; 5 equal items
+- Bottom nav: not floating any more. Full width, 19 side padding, 10 top, below: the system nav bar's inset or 10 when
+  there is none (never both; owner, 23 Dec), background `#F8F8F2`; 5 equal items
   with 3 gap, icon 18 + 4 gap + label; selected item gets a `#E8EEE4` box with radius 11 and padding 6.
 - Screen padding: 26 sides, 16 top under the status bar; vertical gaps 13 (Productivity) / 21 (Profile).
 - Record controls: shutter ring 72 (2 dp white), record button 58 `#AEC4AC`; in session a 34 square radius 8
@@ -739,6 +1120,386 @@ Shapes and sizes:
   66.7%×71.1% of a square box) + "Stoic" in Inter Medium; gap ≈ 0.19 × the symbol box.
 Figma vs our decisions: Figma's Record says "1080p": we show "Rear camera · 720p" (decision 5). Figma
 frames have 28-radius corners and a fake status bar: ignore both (device frame, not app UI).
+
+## Phase 4 plan: Strava-style features (owner approved 21 Dec 2026; one step at a time)
+**Status (23 Dec 2026): T1–T5 done (T4 approved: "approved"; T5 approved with "next", keeping the week as of the session
+and 12 focus blocks). T6 done (approved 23 Dec: "right"), with the owner's 5-am rule for "Earliest start". T7 done (approved 23 Dec with "next",
+Claude's six choices kept). T8 done (approved 23 Dec with "next",
+Claude's four choices kept). T9 done (approved 23 Dec with "next",
+Claude's eight choices kept). Tier 1 complete. A3 (Do Not Disturb) done (approved 23 Dec with "next", Claude's four
+choices kept). A4 (Lock mode) done (approved 23 Dec: "go ahead", Claude's four choices kept). A6 (widget)
+done (approved 23 Dec with "next", Claude's four choices kept). Part A complete. B7 (icon; splash kept) done (approved 23 Dec with
+"next"). B9 (privacy policy + About links) done (approved 23 Dec with "next"; the owner publishes the
+`stoic-privacy` repo). B10 (release build + Play guide) done (approved 23 Dec: "ok"). B11 (Android 9 emulator + the tab bar gap
+fix) done (approved 23 Dec with "next"). B12 (Crashlytics; B8 was done as R9's onboarding) done (approved 23 Dec with "next"). Part B
+complete. Now: Part C. C13 (Google sign-in) built and tested on the F62, awaiting "next"; then C14 (sync).** Goal: Strava's features that make sense for focus/study
+sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
+beacon, gear tracking.
+
+Design reference (real #strava / @strava posts):
+- Most common: a transparent stat sticker (stats + orange route line + small logo) over the user's OWN photo
+  or video (selfie, shoes, road, sunrise). The user's photo is the post; the app is the overlay.
+- Milestone captions ("My first half-marathon", "Day One", "Broke the last record"); journey series week after
+  week ("Week 11 · 4 miles"); charts as content (splits stickers, annotated heart-rate graphs); year totals over
+  a photo ("1,392 hours · 6 countries"); funny custom titles; meme culture ("posting X stats like it's Strava").
+  Stoic = Strava-style stats for studying.
+
+Order:
+- Finish the redesign: R7 (Productivity, then the Studio grid; no Room migration needed, see R7a), R8 (Profile,
+  Settings, About), R9 (onboarding).
+- Then Tier 1 (T1–T9) → A3/A4 (DND, Lock) → A6 (widget) → Part B (release) → Part C (C13–C19) →
+  Tier 2 (S1–S8) → Tier 3 only when the owner asks.
+- Rules for every step: any screen or sticker layout not in the Figma file is first proposed as frames in the
+  Figma file (Figma MCP) in the Stoic style and approved before code; build + tests; check on the F62; wait
+  for "next"; never commit. Everything keeps working offline without an account.
+
+### Tier 1: offline, no account (Room v3→v4, one migration in T1)
+Data model: `ProductivitySession.title` (null = automatic) and `note` (already exists). New tables:
+`Journey(id, name, startDate, examDate?, archived)`, `Goal(id, period WEEK/MONTH/YEAR, category?, targetMinutes)`,
+`Achievement(key, earnedAt, sessionId?, value)` (badges, milestones and records, so each is celebrated only
+once), `StreakFreeze(month, day)`. DataStore: weekly streak target (default 3 days), last sticker layout.
+Computed, not stored: focus line, block chart, quality score, records, heatmap.
+- T1. Groundwork: migration + MigrationTest; pure-Kotlin calculators (JVM-tested): `SessionTitler` ("Evening
+  Study", "Late Night Deep Work" from time of day + category), `FocusLine` (timeline from segments + events:
+  flat = focus, dips = pauses/breaks; our version of Strava's route line), `RecordsCalculator` (longest session,
+  best day, best week, longest streak, earliest start, most sessions in a week), `MilestoneDetector`,
+  `WeeklyStreak` + freeze, `FocusQuality` (pauses, interruptions, length), `PeriodTotals`.
+  Built 22 Dec 2026: Room v4 (AutoMigration 3→4, `schemas/4.json`, MigrationTest): `sessions.title` (null = automatic;
+  written by `updateCore`), tables `journeys` (startEpochDay, examEpochDay, archived), `goals` (period WEEK/MONTH/YEAR,
+  category, targetMinutes), `achievements` (key PK, earnedAtMillis, sessionId, value), `streak_freezes` (month PK
+  "2026-12", epochDay); `ProgressDao` (no repository yet: added with the screens that use it). Domain:
+  `model/Progress.kt` (`Journey.dayNumber/daysToExam`, `Goal`, `GoalPeriod`); `SessionTitler` (Morning 5–11 /
+  Afternoon 12–16 / Evening 17–20 / Night 21–23 / Late Night 0–4 + title-cased category; the UI still uses
+  `sessionLabel` until T3); `PeriodTotals` (+ `GoalProgress`); `FocusLine` (`FocusSpan` FOCUS/PAUSE/BREAK from the
+  events + `blocks(n)` focus share per block); `FocusQuality` (100 − up to 40 for unrecorded time (breaks left out)
+  − 8 per pause per focus hour (≤30) − 10 if cut short − up to 10 under 15 min; ≥85 "Deep focus", ≥70 "Steady
+  focus", ≥50 "Good focus", else "Focus in short bursts"; null under 1 min); `RecordsCalculator` (+ `RecordKind`
+  keys, ties keep the older record, no "new record" on the very first session; owner, 23 Dec: "Earliest start" counts
+  the day from 5 am, where the titles switch from Late Night to Morning, so 5:00 am is the earliest possible start and
+  4:59 am the latest: a 2 am start is late, not early); `MilestoneDetector` (first
+  session, first 2-h session, 10/100/500 h, 7/30/100-day streak; `newlyReached` vs stored keys);
+  `StreakCalculator` freezes (a frozen day bridges, adds nothing; `longestStreak`; `freezeCandidate` = yesterday,
+  one per month); `WeeklyStreak` (target 3 by default, the week in progress doesn't break it). JVM tests in
+  `Tier1CalculatorsTest.kt`. F62: the real v3 database (backed up first) migrated to v4, 5 sessions intact.
+- T2. Stickers (top priority, this is what spreads the app): a "Sticker" tab in the Time-lapse studio next to
+  Video / Photo post; several layouts (focus time, category, date, streak or "Day N", focus line, small Stoic
+  wordmark); transparent PNG export. Sticker editor: pick an own photo/video (system Photo Picker, no
+  permission) or take one (CameraX ImageCapture, existing camera permission); move/pinch/rotate the sticker;
+  export a 9:16 story or 4:5 post (PNG for photos; MP4 via Transformer + OverlayEffect for videos).
+  T2 so far (22 Dec 2026): `domain/model/Sticker.kt` (`StickerLayout` Stats / Line / DayCount / Compact, `StickerInk`
+  Light (white + 50% black shadow, blur 6) / Dark (ink, no shadow), `StickerContent`), `data/timelapse/StickerPainter`
+  (Canvas, 300 design units wide; focus line = flat focus, pause dips 60%, break dips fully, start dot / end ring;
+  logo at the bottom). Debug still: `adb shell am start -n com.ayan.keepup/.debug.StickerStillActivity [--ez dark true]`.
+  T2 built (22 Dec 2026): studio tab "Sticker" (`StudioTab.Sticker`): 256×320 stage (light ink over the session photo,
+  dark over Surface), 4 layout tiles, Ink chips, "Add to a photo or video" + "Save sticker (PNG)" (see-through,
+  1080 wide, Pictures/Stoic). Layout + ink stored in DataStore (`sticker_layout`, `sticker_ink`). Content from
+  `BuildStickerContent` (SessionTitler, FocusLine spans, streak as of the session's day; JVM-tested). Editor
+  (`StickerParts.kt`, full screen over the studio): Story 9:16 / Post 4:5, background from the system Photo Picker
+  (images + videos, no permission) or the camera app (`TakePicture` into `cache/capture` via the FileProvider;
+  asks the existing CAMERA permission first, since a declared-but-denied permission blocks the camera intent:
+  simpler than an in-app CameraX ImageCapture screen); one/two-finger drag, pinch, twist (`StickerPlacement`
+  fractions, width 0.2..1.4, JVM-tested); `StickerPainter.drawPlaced` for preview and export. Export
+  `AndroidStickerMaker`: photo → PNG 1080×1920 / 1080×1350 (EXIF-upright, centre crop, `UserMedia`); video → MP4
+  720×1280 / 720×900, first 60 s, no sound (Presentation crop + static OverlayEffect). Share sheet = the post rows
+  (photo) or video rows (video), Save → Pictures/ or Movies/Stoic. `SaveStory.saveFile` / `ShareStory.shareFile`
+  are the generic versions the story export also uses.
+  F62 (22 Dec): Sticker tab on session 908 (real title/streak/line; the dip = its 23-s Pomodoro break), Save sticker →
+  1080×964 see-through PNG; editor: camera photo (upright) and Photo Picker photo, drag, Story/Post, Save PNG →
+  1080×1350 matching the preview; picked video → Save MP4 in ~7 s, 720×1280, 24 fps, 30 s; layout/ink remembered
+  across sessions and a reinstall; Back closes the editor. Fixed on the phone: `UserMedia.decodeImage` gave up on
+  every photo (decodeStream returns null with inJustDecodeBounds). Pinch/twist not testable over adb (one finger
+  only). Test files deleted; layout/ink set back to Stats/Light.
+- T3. Titles + notes: automatic title, editable in the studio, optional note; both shown on templates, posts
+  and stickers.
+  T3 built (22 Dec 2026): `ReviewSession.setTitle` (trimmed, ≤40 chars, blank or equal to the automatic title →
+  null, so it keeps following the category) / `setNote` (one line, whitespace collapsed, ≤80 chars, blank → null).
+  `SessionTitler.title` replaces `sessionLabel` everywhere (studio subtitle, Creating line, Studio grid, Profile
+  rows, templates; `partOfDay` in StudioText removed): "Night Physics", 0–4 h "Late Night". `TemplateContent.title`
+  + `note`. Studio: "Title · automatic" / "Note" card under the stats card (rows open `StoicTextInputDialog`, now
+  with `singleLine = false`, a helper line + "12 / 80" count, focus + keyboard on open, cursor at the end of
+  existing text). Templates: titles shrink to 72 % then end in "…" (`TextFit`; Minimal/Dial keep " / 13 DEC"
+  whole); the note = up to 3 lines Medium 9/12 white with a soft shadow, standing just above each template's
+  numbers (Halo/Flip/Dial centred; Film/Minimal/Ledger/Split/Stamp left). Line sticker: the title shrinks to fit,
+  the note (Regular 14/18, ≤2 lines) under "time · date", the layout grows (`StickerPainter.size(layout, content)`).
+  F62: all 8 templates + the Line sticker (both inks) checked with a 36-char title and a 55-char note, then cleared
+  again; 908's templates restored (Halo / Ledger), sticker choice Stats / Light.
+- T4. Journeys + milestones: a named goal "Day 47 of JEE prep", optional exam countdown "32 days to go", on
+  templates and stickers; milestone cards (first session, first 2-hour session, new record, 10/100/500 hours)
+  on the studio and as stickers.
+  T4 built (22 Dec 2026), no Figma frames (the owner's seat is View): phone stills shown for approval.
+  - Journeys: `JourneyRepository` (`RoomJourneyRepository`: current = newest active journey; save inserts when id 0,
+    else updates; end = `archived`). `Journey.stampOn(day)` → `JourneyStamp(name, day, daysToExam)`: "Day 47 of JEE
+    prep", "32 days to go" / "1 day to go" / "Exam day"; null before the start or after the exam. Name ≤30 chars.
+    A session gets the stamp of its start date in the current journey.
+  - Journey page (`feature/journey`, `JourneyRoute`): `StoicPushedPage("Your journey")`, intro line, hero "TODAY /
+    Day N / of name · countdown", Name field (placeholder "JEE prep"), rows Started (Change) / Exam or deadline (Add,
+    or Remove + Change), "Start journey" / "Save changes" (enabled when valid and changed), "End this journey" +
+    confirm ("Your videos, posts and stickers stop showing its day count. Your sessions stay as they are.").
+    Start: last 5 years up to today; exam: max(today, start) up to +5 years. New `StoicDatePickerDialog`
+    (`component/stoic`, Monday-first month grid, 36 dp days, picked PrimaryDark, today ringed, outside the range
+    `StoicColors.TextFaint` #ADB8AC). Opened from Profile (LinkCard with `StoicIcons.Flag` after the streak card:
+    "Start a journey · Count the days to an exam or goal" → "Day 22 of JEE prep · 83 days to go") and from the
+    studio's Journey row.
+  - Templates: `TemplateContent.journey/countdown`; `TemplatePainter.story()` draws "DAY 13 OF JEE PREP · 92 DAYS TO
+    GO" (Bold 8/10 caps, tracking 1, the note's shadow, shortened keeping the countdown whole) 3 units above the
+    note on all 8 templates. Stickers (`StickerContent.journey`): Line gets a caps journey line on top; Day count
+    shows the journey day + name + "92 days to go · 1m today" instead of the streak; Compact "Day 13 · JEE prep".
+  - Milestones (`domain/usecase/SessionMilestones`, JVM-tested; computed, nothing stored until T6): what this session
+    reached, from the counted history before vs. including it (sessions under 1 min get none): HOURS_500/100,
+    STREAK_100/30, HOURS_10, STREAK_7, FIRST_TWO_HOUR_SESSION, FIRST_SESSION, then new records (longest session
+    unless it is the first 2-h one; best day/week only when the date changed and the total beats this session
+    alone; most sessions in a week when the week changed; longest streak only without a streak milestone and when it
+    passes an older streak; earliest start). `MilestoneCard(key, kind MILESTONE/RECORD, badge, title, detail)`.
+  - Studio: milestone card under the stats card (42 dp ring with "1st"/"10h" or a star, "Milestone"/"New record",
+    title, detail, "Sticker" → Sticker tab with the Milestone layout, scrolled to the top). The title/note card has
+    a third row "Journey" (value or "Count the days to an exam or goal"; Set up / Edit). Sticker tab: a 5th tile
+    "Milestone" only when the session has one; picked per session (SavedStateHandle), never stored as the default
+    layout. Milestone sticker (300×196 units): "MILESTONE · DEC 13" caps, ring r 38 with the badge (or a star for
+    records), title SemiBold 22, detail 13, logo. Debug still: `StickerStillActivity --ez t4 true [--ez record true]`.
+  - F62 (22 Dec): journey from Profile (Dec 1 → Mar 15, 2027: "Day 22 · 83 days to go"); session 908 (Dec 13) shows
+    "Day 13 of JEE prep · 92 days to go" on all 8 templates and the Line / Day count / Compact stickers; milestone
+    "Your first session · Day one · 1m of focus" → Milestone sticker → Save → 1080×705 PNG (then deleted); edit view,
+    End journey. Afterwards the database was restored from the backup (byte-identical; no journey row), sticker
+    choice Stats/Light, 908 Halo/Ledger, category physics.
+- T5. Chart stickers: the session focus chart (focus vs pauses per block) and the week bar chart (like
+  Strava's splits sticker).
+  T5 built (23 Dec 2026), no Figma frames: phone stills shown for approval.
+  - `StickerLayout.FocusChart` ("Focus chart") and `WeekChart` ("Week chart"); `StickerContent.blocks: SessionBlocks?`
+    and `week: WeekBars?`, from `domain/usecase/ChartStickers` (JVM-tested) via `BuildStickerContent`.
+  - Focus chart (300×200 units): caps "NIGHT PHYSICS · DEC 13" (the date never cut), focus time Medium 30, "73% focused
+    · 1 break" ("no pauses" without any; any pause keeps it ≤99 %), 12 equal blocks of the session (`FocusLine.blocks`,
+    the ends labelled with clock times "11:10 pm" / "11:12 pm"): each bar 12 wide, filled from the bottom up to its
+    share of focus over a faint full-height track. Offered only when the session has a timeline.
+  - Week chart (300×210): "WEEK OF DEC 7", the week's total, "4 days of focus · 7 sessions" (a focus day = ≥1 min,
+    as on Productivity), a bar a day Monday first scaled to the best day; the session's day full ink with its total
+    above, the others softer (with the shadow), empty days a 3-unit stub. As of the session: later sessions are
+    left out, as the streak on the other stickers.
+  - New tokens: `StoicCameraColors.StickerTrack` (white 32 %) / `StickerBarSoft` (white 55 %), `StoicColors.StickerTrack`
+    (ink 14 %) / `StickerBarSoft` (ink 45 %).
+  - Sticker tab: the layout tiles now sit in rows of four (56-wide previews), "7 styles" with a milestone.
+  - Debug still: `StickerStillActivity` (its sample is now Friday Dec 18 with a week of Dec 14).
+  - F62 (23 Dec): stills in both inks; session 908: Focus chart "73% focused · 1 break, 11:10 pm–11:12 pm" (the last
+    blocks are its Pomodoro break), Week chart "WEEK OF DEC 7 · 2m · 1 day of focus · 5 sessions" with Sunday raised;
+    Save sticker → 1080×756 see-through PNG (then deleted). Sticker choice set back to Stats/Light.
+    Note: builds were very slow (30+ min) while another session copied large videos on drive F: (the USB SSD at
+    ~350 ms per write); the Kotlin daemon then hung on a file close. Stopping the stale Gradle/Kotlin daemons and
+    waiting for the drive fixed it.
+- T6. Records + badges: new records celebrated on the studio after a session; Records and a Trophy case
+  (first session, 10/100/500 h, 7/30/100-day streaks, records, milestones) on Profile.
+  T6 written (23 Dec 2026), no Figma frames: phone stills to show for approval. **To resume:** run `./gradlew assembleDebug
+  testDebugUnitTest` (new tests: `TrophiesTest.kt` = `TrophyCaseTest` + `CelebrationsTest`; `ReviewSessionTest` now passes a
+  `FakeAchievementRepository`), fix anything, install on the F62. Phone plan: back up the database first (as of 23 Dec it
+  is unchanged: sessions 18/902/903/905/908, no achievement rows). Check Profile's Trophy case card and the page (908 =
+  "First session" Dec 13, 6 records). Then record a ~70-s test session, Stop: after Creating, the dialog should show
+  "Longest session yet" plus "Earliest start yet" if it starts between 5:00 am and 11:10 pm (the focus day starts at
+  5 am since 23 Dec). Try "Make a sticker", check the `achievements` rows, Discard the session (its rows go), then
+  restore the backup.
+  Progress (23 Dec 2026): build + all 222 unit tests passed; the 5-am rule for "Earliest start" added (+1 test, 223 pass). Database
+  backed up to `C:\Users\ayank\stoic-db-backups\2026-12-23-before-T6\` (focus.db + -wal + -shm, app force-stopped first).
+  F62 (23 Dec): Profile card "1 of 8 badges · 6 records" + "1st" ring; Trophy case page (908 = First session Dec 13, 6 records,
+  Earliest start 11:10 pm); badge → 908's studio, no dialog. Test session 921 (11:23 am, 2m focus; the phone's timer is a
+  1-min × 2 Pomodoro from earlier tests, left as is) → Creating → dialog "Longest session yet · 2m · up from 1m" + row
+  "Earliest start yet · Started at 11:23 am · before 11:10 pm" (the 5-am rule) → Make a sticker → Sticker tab, Milestone
+  layout. Rows `record_longest_session` 120 / `record_earliest_start` 41004, written on closing. Trophy case updated live
+  (2m Dec 23, 11:23 am, week of Dec 21); reopening 921 showed no dialog; Discard removed 921, both rows, thumbnail and
+  time-lapse. Backup restored (byte-identical), camera set back to Front. Stills approved by the owner (23 Dec).
+  - Storage: `domain/model/Achievement`, `AchievementRepository` (`RoomAchievementRepository` on the T1 `achievements`
+    table: `addBadge` keeps the first row, `putRecord` replaces, `removeFor(sessionId)`). Rows are written only when a
+    celebration is closed; `ReviewSession.discard` removes the discarded session's rows (reaching it again is
+    celebrated again). `MilestoneCard.value` = a record's new value (seconds / days / count; earliest start as
+    seconds of the day).
+  - Celebration: `TimelapseStudioRoute(sessionId, justRecorded = false)`; only Record's Stop passes true.
+    `Celebrations.unseen` (JVM-tested): of `SessionMilestones.of(session)`, a badge with no row, a record with no row
+    or a row from an earlier session. `CelebrationDialog` (feature/studio): 96 dp `BadgeRing` (badge text in the new
+    `StoicType.BadgeLarge` Medium 28/34, or a star for a record), "MILESTONE" / "NEW RECORD", title, detail, any other
+    cards as small rows, "Nice" (Soft) + "Make a sticker" (Dark → Sticker tab with the Milestone layout). Shown once
+    the studio itself shows (after Creating), once per session (`KEY_CELEBRATED` in SavedStateHandle); closing it
+    stores the rows. Old sessions are never celebrated (no backfill).
+  - Trophy case (`feature/trophies`, `TrophiesRoute`, `StoicPushedPage("Trophy case")`): intro line; "Badges · N of 8"
+    card with rows of four 54 dp rings (earned: Primary ring + date; not yet: faint ring + "10h 55m so far" / "Best 3
+    days" / "2h in one go" / "No streak yet" / "Record a minute"); "Records" card: Longest session, Best day, Best week,
+    Longest streak, Earliest start, Most sessions in a week (value right in PrimaryDark, date or "Not set yet"). A badge
+    or a session record opens its session's studio. Computed live from the history (`domain/usecase/TrophyCase`,
+    JVM-tested; `MilestoneDetector.firstReached` walks the history oldest first), so a discarded session takes its
+    badges with it.
+  - Profile: "Trophy case" card after the journey card (new `StoicIcons.Trophy`, "N of 8 badges · M records", or
+    "Badges for your first session, hours and streaks" with nothing yet; the newest earned badges as 36 dp rings, up
+    to 6). Shared `component/stoic/BadgeRing` (earned / not yet; also used by the dialog).
+- T7. Weekly streak (weeks meeting a weekly target, so rest days don't break it) next to the daily streak +
+  one streak freeze a month; goals (week/month/year hours, overall or per category) with progress on
+  Productivity.
+  T7 built (23 Dec 2026), no Figma frames: phone stills approved by the owner ("next"), with these choices:
+  - Streak freeze: used by hand, not automatically. While yesterday was missed, a streak of ≥2 days would come back,
+    and the missed day's month has no freeze used yet (`StreakCalculator.freezeCandidate`), Profile's streak card shows
+    "Save your 5-day streak" / "You missed yesterday. Use December's streak freeze to keep it going." + Soft "Use
+    streak freeze" in place of the daily streak line. `StreakFreezeRepository` (`RoomStreakFreezeRepository` on the T1
+    `streak_freezes` table, one row per month, IGNORE on conflict). Frozen days feed every streak: Productivity,
+    Profile, the Trophy case (badges + Longest streak), milestones/celebrations and sticker streaks (`frozen` parameter
+    on `ProductivityCalculator.summarize`, `TrophyCase.of`, `SessionMilestones.of`, `BuildStickerContent`).
+  - Weekly streak: a second line in Profile's streak card (`StreakStatusCalculator` → `StreakStatus`): "4-week streak"
+    / "No weekly streak yet", "1 more focus day this week to keep it" / "…to start one" / "Done for this week · rest
+    days won't break it" / "Out of reach this week · a new week starts Monday", pill "2 / 3". Last line: "1 streak
+    freeze left in December · it can save a missed day" or "December's freeze saved Dec 22 · next one in January".
+    Settings card "Weekly streak": 1–6 days (`WEEKLY_TARGET_CHOICES`, rows of 3; DataStore `weekly_streak_target`,
+    default 3, read as 1..7).
+  - Goals: `GoalRepository` (`RoomGoalRepository`); `SaveGoal` keeps one goal per period + category (case and spaces
+    ignored; a goal changed into another one's scope replaces it). Productivity: "Goals" section with "+ Add goal"
+    after the Today card, the same whatever range is picked (week, month, year in order, all focus first): white cards
+    "All focus · this week" + "14h 20m of 20h", a progress line (new `StoicProgressBar`: ProgressTrack/ProgressFill,
+    Primary once reached) and "5h 40m to go · 4 days left" / "last day" / "✓ Goal reached"; no goals → one muted line.
+    Tap → the goal page.
+  - Goal page (`feature/goals`, `GoalRoute(goalId = 0)`, `StoicPushedPage` "New goal" / "Your goal"): intro line, hero
+    card "ALL FOCUS · THIS WEEK" + the hours between − / + (new `StoicStepper`, steps 1 h a week / 5 h a month / 25 h
+    a year, `GoalTargets`) + "About 2h 51m a day · 3h 20m so far"; "Every" Week/Month/Year (switching keeps about the
+    same amount: 20 h a week → 85 h a month); "Counts" chips All focus + the category chips; "Save goal" / "Save
+    changes" (enabled once changed); "Delete this goal" + confirm.
+  - The studio's category chip is now the shared `ChoiceChip` (`component/stoic/StoicChoices.kt`, same look).
+  - Tests: `T7StreaksAndGoalsTest.kt` (StreakStatusTest, FreezesAcrossTheAppTest, GoalsTest), `GoalTextTest`, new cases
+    in `ProfileTextTest` / `SettingsTextTest`; fakes `FakeGoalRepository`, `FakeSettingsRepository.setWeeklyStreakTarget`.
+    Build + 239 unit tests pass (builds took ~1–2 min again on 23 Dec).
+  - F62 (23 Dec): database backed up to `C:\Users\ayank\stoic-db-backups\2026-12-23-before-T7\` (same checksums as after
+    T6). Real data: streak card "No streak yet" / "No weekly streak yet · 3 more focus days this week to start one · 0 / 3" /
+    "1 streak freeze left in December…"; Settings target 1 day → Profile "0 / 1", set back to 3; Productivity's empty Goals
+    line. Seeded copy (two test sessions: Sun Dec 20 Study 2h, Mon Dec 21 physics 5h 30m, none on Dec 22): "Save your
+    2-day streak" → Use streak freeze → "2-day streak · Focus today to keep it going", "December's freeze saved Dec 22 ·
+    next one in January", Productivity "Current streak 2 days"; row `streak_freezes` ('2026-12', 20809). Goals: new goal
+    stepped 10h → 20h ("About 2h 51m a day · 5h 30m so far"), saved → "5h 30m of 20h · 14h 30m to go · 5 days left";
+    Month (10h → 45h) + physics, − to 5h (− fades at the minimum) → "5h 32m of 5h · ✓ Goal reached"; edit view ("Save
+    changes" off until changed), Delete + confirm → one goal left (also on the Month tab). Studio category chips unchanged.
+    Fixed on the phone: the stepper's light green circles vanished on the light green hero card; now white with the card
+    border. Backup restored (byte-identical), no leftover files, weekly target 3.
+- T8. "When you focus best" heatmap (weekday × hour) on Productivity; gentle focus-quality score per session
+  (never shaming, e.g. "steady focus").
+  T8 built (23 Dec 2026), no Figma frames: phone stills approved by the owner ("next"), with these choices:
+  - Heatmap (`domain/usecase/FocusHeatmap.kt`, JVM-tested): `FocusHeatmapCalculator.of(sessions, from, to, zone)` spreads each
+    session's credited time over the clock hours it ran through (in proportion, as `DailyCredit` does for days; parts add
+    up exactly) into 7 × 24 cells, Monday first, for the days of the picked range (Week / Month / All time, like the rest of
+    the page). Best weekday (ties → earlier) and best window: 2 hours with the most focus, may run past midnight; on a tie
+    the window that starts with more focus; 1 hour when its second hour is empty ("5–6 pm"). The window counts only
+    cells the grid shows (≥ a minute), so the words match the drawing. Colour steps
+    (`level`): under a minute none, then quarters of the busiest cell (the Activity colours).
+  - Productivity: "When you focus best" section at the bottom (after Activity): "Most focus on Mondays · 5–7 pm"
+    (`heatmapCaption`, `hourWindow`, `hourLabel`) + `FocusHeatmapGrid` (`component/stoic/FocusCharts.kt`: weekday letters,
+    24 cells per row 13 dp tall, 2 dp apart, radius 2.5, "12 am / 6 am / 12 pm / 6 pm" under their columns; one
+    content description). Nothing in the range → "Record a few sessions to see the days and hours you focus most."
+  - Focus quality (T1's `FocusQuality`, now also `cameraPercent`; it now leaves breaks out to the second with
+    `SessionStats.breakSeconds`, as a 23-s Pomodoro break rounded to 0 minutes read as off-camera time): a card under the
+    studio's stats card (white, studio border): 42 dp ring with the score, "Focus quality" + "How it works" link on one
+    line, the words ("Steady focus"), and facts only:
+    "On camera the whole time · 1 pause" (≥97 % reads as the whole time: the camera starts a moment after Start),
+    "On camera 84% of the time · no pauses", "· the phone ended it early" when interrupted. Tapping the card ("How it
+    works") shows: "It starts at 100 and drops a little for time off camera, pauses, and very short sessions. Breaks you
+    take never count against it." Sessions under a minute show no card.
+  - Tests: `T8FocusBestTest.kt` (FocusHeatmapTest, FocusQualityCameraShareTest), `FocusBestTextTest` (in GoalTextTest.kt),
+    `FocusQualityTextTest` (in StudioTextTest.kt); `SessionStatsCalculatorTest` checks `breakSeconds`. Build + 250 tests pass.
+  - F62 (23 Dec): backup `C:\Users\ayank\stoic-db-backups\2026-12-23-before-T8\` (identical to the T7 one). Real data: Week
+    → the empty line; Month → one cell (Sun 11 pm, session 908) and "Most focus on Sundays · 11 pm–12 am" (fixed on the
+    phone: it first said "10 pm–12 am" because of 905's blank 47-s cell). Studio 908: "90 · Deep focus · On camera the
+    whole time · no pauses" (fixed on the phone: it first said 71 % because of the rounded break; the link moved beside
+    "Focus quality" so the facts fit one line), How it works / Hide. Seeded copy (13 sessions in December, evening
+    weekdays + weekend mornings): Week "Mondays · 6–8 pm", Month "Mondays · 7–9 pm". Backup restored (byte-identical),
+    no leftover files.
+- T9. Monthly recap + "Year in Focus" (December): wrapped-style story cards (total hours, best month, top
+  category, longest session, streaks, records) through the existing story export, and a totals sticker over
+  an own photo ("1,392 hours · 312 sessions · 41-day streak").
+  T9 built (23 Dec 2026), no Figma frames: phone stills approved by the owner ("next"), with these choices:
+  - Numbers (`domain/usecase/Recap.kt`, JVM-tested in `T9RecapTest.kt` = `RecapCalculatorTest`): `RecapPeriod.Month(YearMonth)` /
+    `Year(Int)`; `RecapCalculator.of(history, period, today, zone, frozen)` → total, sessions started in the period, focus days
+    (≥1 min, `DailyCredit` split), daily (and for a year monthly) seconds, best day (ties → later), best month (ties → later),
+    categories, longest session (ties → earlier), longest streak with its dates (frozen days bridge, add nothing; clipped to the
+    period), heatmap (T8), and badges/records set inside the period as they stood at its end (`TrophyCase` over the history up
+    to then; Best week / Most sessions in a week count when the week overlaps the period; Longest streak is left out, the
+    Focus days card shows it). The month in progress counts "so far" (`through` = today); a comparison ("18% more than
+    November") only once the period is over and the one before had focus. `available()`: the Year in Focus is offered from
+    December 1 (and for past years), months with a minute of focus newest first, the current month included.
+  - Cards (`domain/model/RecapCard.kt`, `feature/recap/RecapText.kt`, JVM-tested in `RecapTextTest`): Cover (Dark), Total
+    (Light: bars per day or per month, best one dark, note "Best day · Sun, Dec 13 · 2m" / "Best month · September · 22h 30m"),
+    Longest session (Dark), Top category (Tint, rows with bars, "all of your focus" or "N% of your focus"), Trophies (Deep, only
+    when something new: "NEW IN DECEMBER", rings + record rows), Focus days (Light: month calendar or a year grid of 12 rows,
+    future days outlined, levels relative to the busiest day; "out of 23 so far"; "Longest streak · 7 days · Dec 13 – 19" from
+    2 days), Focus best (Tint, the T8 heatmap; only with a best hour of ≥1 min), Summary (Dark, 2×3 cells). Totals from 100 h
+    read in whole hours ("161 hours", "1,392 hours"). `data/timelapse/RecapPainter` draws them in 360×640 units (content in
+    Instagram's safe band, top row logo + "DEC 2026"); PNG 1080×1920 via `AndroidRecapCardMaker` (`RecapCardMaker`).
+  - Totals sticker: `StickerLayout.Totals` (only for recaps, never offered in the studio) + `StickerContent.totals`
+    (`TotalsSticker`): caps label ("DECEMBER 2026" / "YEAR IN FOCUS · 2026"), total Medium 60, "109 sessions · 7-day streak"
+    (or "N days of focus" without a 2-day streak), the bars, logo. Light ink by default (kept per page in SavedStateHandle).
+  - Screens: Profile "Recaps" LinkCard (StoicIcons.Photo, after the Trophy case, only when there is a recap: "Your Year in
+    Focus 2026 is ready" / "December so far, as story cards to share") → `RecapsRoute` (`StoicPushedPage("Recaps")`: a hero
+    card for the newest Year in Focus "See your year", "Months" rows with total and "17 sessions · so far", "Earlier years")
+    → `RecapRoute(year, month = 0)`: subtitle "Dec 1 – 23, 2026 · so far", a `HorizontalPager` of the cards (peeking
+    neighbours), `StepDots` (moved from onboarding into `component/stoic`), "Share this card" → sheet Instagram Story /
+    WhatsApp Status / More apps / Save PNG (Pictures/Stoic `stoic_recap_2026_12_3.png`, `stoic_year_2026_8.png`); then
+    "Totals sticker" with Light/Dark ink, "Add to a photo or video" (the T2 editor, Story/Post, own photo/video or camera;
+    its share rows are the studio's photo/video ones) and "Save sticker (PNG)". Shared code: `SaveStory.saveNamed`,
+    `ShareStory.shareNamed`, `RecordingFiles.temporaryStoryPath`, `rememberBackgroundPickers` (StickerParts.kt).
+  - Known difference (since T1): records and badges leave out sessions under a minute, totals don't. With the owner's
+    sub-minute Dec 13 test sessions the Total card says "Best day · 2m" and the Trophies card "Best day 1m"; with real
+    sessions (over a minute) they agree.
+  - Tests: 267 pass (17 new). F62 (23 Dec): backup `C:\Users\ayank\stoic-db-backups\2026-12-23-before-T9\` (same as the T8 one).
+    Real data: Profile card, list (Year 2026 + December), all 8 cards of both, card share sheet, Save PNG → 1080×1920 (same as
+    the preview), Save sticker → 1080×705 see-through PNG, More apps → chooser with the PNG. Seeded copy (`seed_t9.py`, 2026
+    from March, 161 h, 109 sessions, Dec 13–19 streak): year cards ("161 hours", best month September, 5 badges · 5 records),
+    December cards (ties right: best day Dec 21, longest session Dec 19), stickers in both inks, editor with a generated
+    test picture (drag, Post 4:5 → 1080×1350 PNG matching the preview). Saved files and the test picture deleted; backup
+    restored (byte-identical); thumbnails/time-lapses unchanged. Note: this phone's Photo Picker is Google Photos (shows the
+    owner's own photos): never screenshot it.
+Screens (Figma first): sticker tab + editor, session details (title/note/quality), journey setup, milestone
+card, records, trophy case, goals, heatmap, recaps. Changed: Time-lapse studio, Productivity, Profile,
+Settings, video templates and photo posts.
+New dependencies/permissions: none expected (Photo Picker, CameraX ImageCapture, Transformer already in).
+
+### Tier 2: needs Part C (Firestore; Part C's sync state is Room v5)
+Collections: `users/{uid}` (name, private flag, hide-from-leaderboards), `users/{uid}/followers|following|
+requests|blocked`, `sessions/{id}` (metadata only: title, note, category, times, credited, visibility, tiny
+thumbnail), `sessions/{id}/kudos/{uid}` (doc ID = uid → one per person), `sessions/{id}/comments`,
+`inbox/{uid}/items` (notifications), `groups/{gid}` + `members`, `groups/{gid}/meetups` (scheduled "join at
+8 pm"), `challenges/{cid}` + `participants/{uid}`, `stats/{uid}/days/{date}` (Part C's per-day document,
+reused for leaderboards), `reports/{id}` (write-only).
+- S1. Following + followers; private accounts need approval.
+- S2. Feed of friends' sessions: time-lapse thumbnail, title, note, stats, kudos count, comments.
+- S3. Kudos + comments + notifications (Part C's 15-min background check, no FCM).
+- S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.
+- S5. Monthly challenges ("100 hours in January", "Consistency: 20 days"): join, progress, badge.
+- S6. Category leaderboards + "Library Legend" (most active days in a category over 90 days); only
+  camera-verified credited time counts.
+- S7. "Studied together" (opt-in): friends recording at the same time get linked sessions; worked out when
+  reading overlapping sessions of mutual follows, nothing extra written.
+- S8. Privacy: private sessions, hide from leaderboards, approve followers, blur the camera image on shared
+  cards, block, report.
+Until Part C, every Tier 2 entry point shows a friendly "Sign in to …" state in the Figma style (as Ranks).
+Screens (Figma first): feed, session detail with kudos/comments, other people's profiles + follow, requests,
+notifications, group detail, challenges, leaderboard tabs.
+
+### Tier 3: later, only when the owner asks
+AI weekly insights, brand-sponsored challenges, a paid "Stoic Plus" plan.
+
+### Risks
+- Cheating: rules can only check that writes are well formed (Part C step 14); a modified app could fake
+  sessions. Mitigations: Firebase App Check with Play Integrity, caps (≤24 h/day, no overlap), "Library
+  Legend" counts days instead of hours, report button.
+- Cost: no Cloud Functions on Spark, so aggregates (leaderboards, kudos counts, 90-day windows) are written by
+  clients and checked by rules. Cloud Storage needs Blaze, so feed thumbnails are a small JPEG inside the
+  session document (owner's choice). Feed reads count against the 50k/day free reads.
+- Privacy: photos never leave the phone unless the user shares; blur option; many users are minors
+  (JEE/NEET students) on a social feed.
+- Instagram: time-lapses are 15–30 s; Stories may limit shared background videos (to check in the research).
+
+### Research before deciding (item 21, no code until the owner decides)
+Share a sticker straight into Instagram Stories over the user's own background (`com.instagram.share.ADD_TO_STORY`
+with `interactive_asset_uri`). Needs a Meta App ID in `source_application` (free: Meta for Developers account →
+create app). To check in Meta's current docs: size and length limits, whether the app must be Live, policy
+requirements. Fallback without it (what works today): save PNG / share sheet.
+
+### Owner's answers (21 Dec 2026)
+1. A3/A4 (DND, Lock), A6 (widget) and Part B (release) stay before Part C: they come after Tier 1.
+2. "Day N" = calendar days since the journey started (the start day is Day 1).
+3. Weekly streak target: default 3 days a week, changeable in Settings.
+4. Focus quality: words together with a 0–100 score (e.g. "Steady focus · 82"), still never shaming.
+5. T2 includes stickers on the user's own video (MP4 export), not only photos.
+6. Feed thumbnails: the free option, a tiny JPEG (≈20–30 KB, well under Firestore's 1 MiB document limit)
+   stored inside the Firestore session document. No Blaze, no Cloud Storage.
+7. Leaderboards: friends, groups AND Global. Global needs Firebase App Check with Play Integrity (a new
+   dependency: ask before adding it in Part C/S6), plus opt-in as in redesign decision 6.
 
 ## Decisions log
 - Kotlin pinned to 2.4.x: Hilt 2.61 (latest) can't read Kotlin 2.5 metadata.
@@ -821,7 +1582,8 @@ frames have 28-radius corners and a fake status bar: ignore both (device frame, 
 
 ## Out of scope (do NOT build yet)
 Accounts / backend, real social data (Study circle stays fake),
-widgets, foreground service / background export, audio recording, Journal thumbnails.
+foreground service / background export, audio recording, Journal thumbnails.
+Never (Phase 4, owner): GPS, maps, routes, safety beacon, gear tracking.
 (Time-lapse, exported overlays, saving and sharing moved into Phase 2.)
 
 ## TODO (later, owner asked)

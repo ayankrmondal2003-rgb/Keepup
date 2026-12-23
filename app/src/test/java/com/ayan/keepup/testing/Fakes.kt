@@ -161,6 +161,7 @@ class FakeRecordingFiles(var freeBytes: Long = 10L * 1024 * 1024 * 1024) : com.a
     override fun thumbnailPath(sessionId: Long) = "/thumbs/session_$sessionId.jpg"
     override fun timelapsePath(sessionId: Long) = "/timelapses/session_$sessionId.mp4"
     override fun storyPath(sessionId: Long, extension: String) = "/cache/stories/session_$sessionId.$extension"
+    override fun temporaryStoryPath(fileName: String) = "/cache/stories/$fileName"
     override fun sharedStoryPath(fileName: String) = "/cache/shared/$fileName"
     val sharedCleanups = mutableListOf<Long>()
     override fun deleteTemporaryStoriesOlderThan(cutoffMillis: Long) {
@@ -203,7 +204,110 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
     override suspend fun setAmbientSound(sound: com.ayan.keepup.domain.model.AmbientSound) {
         state.value = state.value.copy(ambientSound = sound)
     }
+    override suspend fun setDisplayName(name: String) { state.value = state.value.copy(displayName = name.trim().ifEmpty { null }) }
     override suspend fun setTimer(timer: com.ayan.keepup.domain.model.TimerSettings) {
         state.value = state.value.copy(timer = timer)
+    }
+
+    override suspend fun setSticker(layout: com.ayan.keepup.domain.model.StickerLayout, ink: com.ayan.keepup.domain.model.StickerInk) {
+        state.value = state.value.copy(stickerLayout = layout, stickerInk = ink)
+    }
+
+    override suspend fun setOnboardingDone() {
+        state.value = state.value.copy(onboardingDone = true)
+    }
+
+    override suspend fun setWeeklyStreakTarget(days: Int) {
+        state.value = state.value.copy(weeklyStreakTarget = days.coerceIn(1, 7))
+    }
+
+    override suspend fun setDoNotDisturb(enabled: Boolean) {
+        state.value = state.value.copy(doNotDisturb = enabled)
+    }
+
+    override suspend fun setLockMode(enabled: Boolean) {
+        state.value = state.value.copy(lockMode = enabled)
+    }
+
+    override suspend fun setCrashReports(enabled: Boolean) {
+        state.value = state.value.copy(crashReports = enabled)
+    }
+}
+
+/** The achievements table in memory (T6). */
+class FakeAchievementRepository : com.ayan.keepup.domain.repository.AchievementRepository {
+    val rows = MutableStateFlow<Map<String, com.ayan.keepup.domain.model.Achievement>>(emptyMap())
+
+    override fun observeAll(): Flow<List<com.ayan.keepup.domain.model.Achievement>> =
+        rows.map { all -> all.values.sortedByDescending { it.earnedAtMillis } }
+
+    override suspend fun getAll() = rows.value.values.toList()
+
+    override suspend fun addBadge(achievement: com.ayan.keepup.domain.model.Achievement) {
+        if (achievement.key !in rows.value) rows.value = rows.value + (achievement.key to achievement)
+    }
+
+    override suspend fun putRecord(achievement: com.ayan.keepup.domain.model.Achievement) {
+        rows.value = rows.value + (achievement.key to achievement)
+    }
+
+    override suspend fun removeFor(sessionId: Long) {
+        rows.value = rows.value.filterValues { it.sessionId != sessionId }
+    }
+}
+
+/** The goals table in memory (T7). */
+class FakeGoalRepository : com.ayan.keepup.domain.repository.GoalRepository {
+    val goals = MutableStateFlow<List<com.ayan.keepup.domain.model.Goal>>(emptyList())
+    private var nextId = 1L
+
+    override fun observeGoals(): Flow<List<com.ayan.keepup.domain.model.Goal>> = goals
+
+    override suspend fun save(goal: com.ayan.keepup.domain.model.Goal): Long {
+        val id = if (goal.id == 0L) nextId++ else goal.id
+        goals.value = goals.value.filter { it.id != id } + goal.copy(id = id)
+        return id
+    }
+
+    override suspend fun delete(id: Long) {
+        goals.value = goals.value.filter { it.id != id }
+    }
+}
+
+/** Part C: an account kept in memory. [nextProblem] is what the next sign-in returns (null = it works). */
+class FakeAccountRepository(
+    override val available: Boolean = true,
+    signedIn: com.ayan.keepup.domain.model.Account? = null,
+) : com.ayan.keepup.domain.repository.AccountRepository {
+    private val current = MutableStateFlow(signedIn)
+    override val account: kotlinx.coroutines.flow.StateFlow<com.ayan.keepup.domain.model.Account?> = current
+    var nextProblem: com.ayan.keepup.domain.model.SignInProblem? = null
+    val tokensSeen = mutableListOf<String>()
+    var signOuts = 0
+
+    override suspend fun signInWithGoogle(idToken: String): com.ayan.keepup.domain.model.SignInProblem? {
+        tokensSeen += idToken
+        val problem = nextProblem
+        if (problem == null) current.value = com.ayan.keepup.domain.model.Account("uid-1", "Test Person", "test@example.com")
+        return problem
+    }
+
+    override suspend fun signOut() {
+        signOuts++
+        current.value = null
+    }
+}
+
+/** Part C: Android's account sheet, answering with [next]. */
+class FakeGoogleAccountPicker(var next: com.ayan.keepup.core.util.GooglePick = com.ayan.keepup.core.util.GooglePick.Token("token-1")) :
+    com.ayan.keepup.core.util.GoogleAccountPicker {
+    var shown = 0
+    var forgotten = 0
+    override suspend fun pick(activity: android.app.Activity): com.ayan.keepup.core.util.GooglePick {
+        shown++
+        return next
+    }
+    override suspend fun forget() {
+        forgotten++
     }
 }

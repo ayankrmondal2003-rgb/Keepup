@@ -46,6 +46,9 @@ enum class StoicLogoSize(val symbol: Dp, val textSp: Float, val gap: Dp) {
     /** Header of Log in / Sign up. */
     Header(29.dp, 23.46f, 5.dp),
 
+    /** Onboarding header (symbol 30, "Stoic" Medium 22, gap 5). */
+    Onboarding(30.dp, 22f, 5.dp),
+
     /** Corner of a video template (replaces "made with Keepup"). */
     Template(16.571.dp, 16.94f, 3.13.dp),
 }

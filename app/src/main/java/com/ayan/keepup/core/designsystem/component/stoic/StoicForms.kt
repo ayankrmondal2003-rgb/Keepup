@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,7 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -54,14 +59,27 @@ fun StoicTextField(
         keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
     ),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    /** False: the text wraps onto up to four lines and the field grows (a session's note). */
+    singleLine: Boolean = true,
+    /** Lets a dialog put the cursor in the field (and open the keyboard) as it opens. */
+    focusRequester: FocusRequester? = null,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
+    // The text and cursor. Text that is already there (editing a title) starts with the cursor at
+    // its end; when the caller changes or trims the text, the cursor moves to the end again.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(label, style = StoicType.RowTitleSmall, color = StoicColors.Ink)
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
+            value = field,
+            onValueChange = { next ->
+                field = next
+                if (next.text != value) onValueChange(next.text)
+            },
+            modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
+            singleLine = singleLine,
+            maxLines = if (singleLine) 1 else 4,
             textStyle = StoicType.Input.copy(color = StoicColors.Ink),
             cursorBrush = SolidColor(StoicColors.Primary),
             keyboardOptions = keyboardOptions,
@@ -71,11 +89,11 @@ fun StoicTextField(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(53.dp)
+                        .then(if (singleLine) Modifier.height(53.dp) else Modifier.heightIn(min = 53.dp))
                         .clip(StoicShapes.Input)
                         .background(StoicColors.InputFill)
                         .border(1.dp, StoicColors.BorderForm, StoicShapes.Input)
-                        .padding(horizontal = 15.dp),
+                        .padding(horizontal = 15.dp, vertical = if (singleLine) 0.dp else 15.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

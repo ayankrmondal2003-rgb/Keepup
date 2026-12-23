@@ -81,6 +81,23 @@ object StoicType {
     val BreakTimerColon = stoic(64f, FontWeight.Medium, 74f, -2.56f)
     /** "Resume whenever you're ready." (Regular 15/17). */
     val BodyLarge = stoic(15f, lineHeightSp = 17f)
+    /** Onboarding title ("Record at your own pace.") Medium 42/45, −1.47. */
+    val OnboardingTitle = stoic(42f, FontWeight.Medium, 45f, -1.47f)
+    /** Onboarding text under the title, Regular 15/20. */
+    val OnboardingBody = stoic(15f, lineHeightSp = 20f)
+    /** "RECORDING" above the onboarding title: SemiBold 10/13, +1.55. */
+    val OverlineWide = stoic(10f, FontWeight.SemiBold, 13f, 1.55f)
+    /** "01 / 04": Medium 11/14, +1. */
+    val StepCounter = stoic(11f, FontWeight.Medium, 14f, 1f)
+    /** Onboarding 04's example total ("24h 40m"): Medium 29/38, −1.015. */
+    val IllustrationNumber = stoic(29f, FontWeight.Medium, 38f, -1.015f)
+    /** The story card's time (02): SemiBold 16/21. */
+    val IllustrationValue = stoic(16f, FontWeight.SemiBold, 21f)
+    /** Leaderboard rows in onboarding 03: SemiBold / Medium 12/16. */
+    val IllustrationRow = stoic(12f, FontWeight.SemiBold, 16f)
+    val IllustrationRowMedium = stoic(12f, FontWeight.Medium, 16f)
+    /** "FOCUS TIME" in onboarding 04: SemiBold 9/12, +1.2. */
+    val IllustrationOverline = stoic(9f, FontWeight.SemiBold, 12f, 1.2f)
     /** "Recording is paused." (Regular 14/16). */
     val BodyMedium = stoic(14f, lineHeightSp = 16f)
     /** "New session" over the camera (22/28). */
@@ -89,6 +106,8 @@ object StoicType {
     // ---- Numbers --------------------------------------------------------------
     /** "24h 40m" focus total (34/43, −1.19). */
     val HeroNumber = stoic(34f, FontWeight.Medium, 43f, -1.19f)
+    /** The badge in a celebration's big ring: "1st", "100h" (T6, not in Figma). */
+    val BadgeLarge = stoic(28f, FontWeight.Medium, 34f, -0.84f)
     /** Summary metrics "6", "12", "108h 25m" (20/25). */
     val MetricValue = stoic(20f, FontWeight.Medium, 25f)
     /** Studio session stats "2h 00m" (SemiBold 15/19). */
@@ -132,8 +151,12 @@ object StoicType {
     val CaptionStrong = stoic(10f, FontWeight.SemiBold, 13f)
     /** "FOCUS TIME" small caps over a card (SemiBold 10/13, +1.45). */
     val Overline = stoic(10f, FontWeight.SemiBold, 13f, 1.45f)
+    /** Smaller small caps over a photo: "FOCUS TIME" on a Studio card (SemiBold 9/11, +1.3; not in Figma). */
+    val OverlineSmall = stoic(9f, FontWeight.SemiBold, 11f, 1.3f)
     /** Chart axis "8h", day letters "M" (9/11). */
     val Axis = stoic(9f, lineHeightSp = 11f)
+    /** Week letters in onboarding 04: Medium 9/12. */
+    val AxisTall = stoic(9f, FontWeight.Medium, 12f)
     val AxisMedium = stoic(9f, FontWeight.Medium, 11f)
 
     // ---- Controls -------------------------------------------------------------

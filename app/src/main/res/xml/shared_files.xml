@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The only files other apps can be given: story videos made for "Share to story". -->
+<!-- The only files other apps can be given: story videos/posts made for sharing, and the camera
+     app's photo for a sticker background (it writes into cache/capture). -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <cache-path name="capture" path="capture/" />
 </paths>

@@ -7,7 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ayan.keepup.BuildConfig
 import com.ayan.keepup.core.util.AmbientPlayer
+import com.ayan.keepup.core.util.DoNotDisturb
 import com.ayan.keepup.core.util.Haptics
+import com.ayan.keepup.core.util.IoDispatcher
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.data.camera.CameraLenses
 import com.ayan.keepup.data.camera.CameraProblem
@@ -23,6 +25,7 @@ import com.ayan.keepup.domain.recording.SessionManager
 import com.ayan.keepup.domain.recording.StartResult
 import com.ayan.keepup.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Why the Record screen can't show the camera or start, explained on the screen. */
@@ -60,6 +64,8 @@ class RecordViewModel @Inject constructor(
     private val time: TimeSource,
     haptics: Haptics,
     private val ambientPlayer: AmbientPlayer,
+    private val doNotDisturb: DoNotDisturb,
+    @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
     val engine: StateFlow<RecordingState> = manager.state
@@ -79,6 +85,21 @@ class RecordViewModel @Inject constructor(
 
     /** True between tapping Start and the engine answering (so a double tap starts once). */
     private var starting = false
+
+    /** The Do Not Disturb row: on only when wanted and allowed (A3). */
+    val doNotDisturbUi: StateFlow<DoNotDisturbRowUi> =
+        combine(settings.settings.map { it.doNotDisturb }, doNotDisturb.accessGranted) { wanted, granted ->
+            doNotDisturbRow(doNotDisturb.supported, wanted, granted)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, doNotDisturbRow(doNotDisturb.supported, false, false))
+
+    /** The sheet that explains Do Not Disturb access before Android's own screen. */
+    val doNotDisturbSheet: StateFlow<Boolean> = savedState.getStateFlow(KEY_DND_SHEET, false)
+
+    /** The sheet that explains Lock mode's limits before it is turned on (A4). */
+    val lockModeSheet: StateFlow<Boolean> = savedState.getStateFlow(KEY_LOCK_SHEET, false)
+
+    /** What was last asked of the rule, so closing the screen can switch it off. */
+    @Volatile private var doNotDisturbOn = false
 
     init {
         // The camera can report trouble at any time (e.g. a video call grabs it).
@@ -105,10 +126,22 @@ class RecordViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collect { sound -> if (sound == AmbientSound.Silence) ambientPlayer.pause() else ambientPlayer.play(sound) }
         }
+        // Do Not Disturb follows the same rule: on only while the camera records (A3).
+        viewModelScope.launch {
+            combine(manager.state, settings.settings.map { it.doNotDisturb }, doNotDisturb.accessGranted, ::doNotDisturbNow)
+                .distinctUntilChanged()
+                .collect { on ->
+                    doNotDisturbOn = on
+                    // One at a time, in order (collect waits for each).
+                    withContext(io) { doNotDisturb.setActive(on) }
+                }
+        }
     }
 
     override fun onCleared() {
         ambientPlayer.release()
+        // The session ends with the screen, so this is only a safety net.
+        if (doNotDisturbOn) doNotDisturb.setActive(false)
     }
 
     fun nowElapsedMs(): Long = time.elapsedRealtimeMs()
@@ -206,6 +239,41 @@ class RecordViewModel @Inject constructor(
 
     // ---- preferences (saved at once, so they're remembered and read when Start is tapped) ----
 
+    /** The Do Not Disturb switch. Turning it on without Android's access explains it first. */
+    fun setDoNotDisturb(enabled: Boolean) {
+        viewModelScope.launch {
+            settings.setDoNotDisturb(enabled)
+            // Switched off: tidy Stoic's rule out of the phone's Do Not Disturb settings
+            // (after the setting, so a session in progress has already let it go).
+            if (!enabled) withContext(io) { doNotDisturb.removeRule() }
+        }
+        if (enabled && !doNotDisturb.accessGranted.value) savedState[KEY_DND_SHEET] = true
+    }
+
+    /**
+     * Closes the explanation: "Allow in settings" ([allow], the screen then opens Android's
+     * page; the switch turns on by itself once the access is there) or "Not now" (stays off).
+     */
+    fun closeDoNotDisturbSheet(allow: Boolean) {
+        savedState[KEY_DND_SHEET] = false
+        if (!allow) viewModelScope.launch { settings.setDoNotDisturb(false) }
+    }
+
+    /** The screen is shown again (maybe back from Android's access page): read the access again. */
+    fun refreshDoNotDisturbAccess() = doNotDisturb.refreshAccess()
+
+    /** The Lock mode switch: turning it on explains pinning first ([closeLockModeSheet] turns it on). */
+    fun setLockMode(enabled: Boolean) {
+        if (enabled) savedState[KEY_LOCK_SHEET] = true
+        else viewModelScope.launch { settings.setLockMode(false) }
+    }
+
+    /** "Turn on" ([turnOn]) or "Not now" in the Lock mode sheet. */
+    fun closeLockModeSheet(turnOn: Boolean) {
+        savedState[KEY_LOCK_SHEET] = false
+        if (turnOn) viewModelScope.launch { settings.setLockMode(true) }
+    }
+
     fun setDimScreen(enabled: Boolean) {
         viewModelScope.launch { settings.setDimScreenWhileRecording(enabled) }
     }
@@ -240,6 +308,8 @@ class RecordViewModel @Inject constructor(
     private companion object {
         const val KEY_STARTED = "started"
         const val KEY_BREAK_MINUTES = "breakMinutes"
+        const val KEY_DND_SHEET = "doNotDisturbSheet"
+        const val KEY_LOCK_SHEET = "lockModeSheet"
         const val DEFAULT_SUBJECT = "Study"
     }
 }

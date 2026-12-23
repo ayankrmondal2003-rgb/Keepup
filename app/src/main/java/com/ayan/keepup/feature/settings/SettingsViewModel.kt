@@ -2,9 +2,13 @@ package com.ayan.keepup.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ayan.keepup.core.util.CrashReporter
 import com.ayan.keepup.core.util.IoDispatcher
+import com.ayan.keepup.domain.model.Account
 import com.ayan.keepup.domain.model.KeepFullRecordings
+import com.ayan.keepup.domain.model.UserSettings
 import com.ayan.keepup.domain.model.StorageUsage
+import com.ayan.keepup.domain.repository.AccountRepository
 import com.ayan.keepup.domain.repository.RecordingFiles
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.usecase.CleanUpRecordings
@@ -27,23 +31,61 @@ data class SettingsUiState(
     /** Old sessions that keep their full video because their time-lapse isn't made yet. */
     val waitingForTimelapse: Int = 0,
     val cleaning: Boolean = false,
+    /** The daily goal for "Today · 2h 00m" on Progress. */
+    val dailyGoalMinutes: Int = UserSettings.DEFAULT_DAILY_GOAL_MINUTES,
+    /** Focus days a week for the weekly streak on Profile (T7). */
+    val weeklyStreakTarget: Int = UserSettings.DEFAULT_WEEKLY_STREAK_TARGET,
     /** The last cleanup started from this screen, if any. */
     val lastCleanup: CleanupResult? = null,
+    /** Settings → Crash reports (B12), on by default. */
+    val crashReports: Boolean = true,
+    /** False when this build never sends them (debug builds, or no Firebase project). */
+    val crashReportsAvailable: Boolean = true,
+    /** The signed-in account (Part C step 13), or null. */
+    val account: Account? = null,
+    /** False when this build can't sign in at all (no Firebase project). */
+    val accountAvailable: Boolean = true,
+    val signingOut: Boolean = false,
 )
 
-/** Settings (opened from the Journal gear): how long full recordings stay, and storage. */
+/** Settings (opened from Profile): daily goal, how long full recordings stay, and storage. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val files: RecordingFiles,
     private val cleanUp: CleanUpRecordings,
+    crashReporter: CrashReporter,
+    private val accounts: AccountRepository,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val local = MutableStateFlow(SettingsUiState())
+    private val local = MutableStateFlow(
+        SettingsUiState(
+            crashReportsAvailable = crashReporter.available,
+            account = accounts.account.value,
+            accountAvailable = accounts.available,
+        ),
+    )
 
-    val state: StateFlow<SettingsUiState> = combine(settings.settings, local) { s, l -> l.copy(keep = s.keepFullRecordings) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+    val state: StateFlow<SettingsUiState> = combine(settings.settings, accounts.account, local) { s, account, l ->
+        l.copy(
+            keep = s.keepFullRecordings,
+            dailyGoalMinutes = s.dailyGoalMinutes,
+            weeklyStreakTarget = s.weeklyStreakTarget,
+            crashReports = s.crashReports,
+            account = account,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
+
+    /** Signs out of Stoic. Sessions, videos and settings stay on the phone. */
+    fun signOut() {
+        if (local.value.signingOut) return
+        local.value = local.value.copy(signingOut = true)
+        viewModelScope.launch {
+            accounts.signOut()
+            local.value = local.value.copy(signingOut = false)
+        }
+    }
 
     init {
         viewModelScope.launch { measure() }
@@ -55,6 +97,19 @@ class SettingsViewModel @Inject constructor(
             settings.setKeepFullRecordings(keep)
             runCleanup()
         }
+    }
+
+    fun pickDailyGoal(minutes: Int) {
+        viewModelScope.launch { settings.setDailyGoalMinutes(minutes) }
+    }
+
+    fun pickWeeklyTarget(days: Int) {
+        viewModelScope.launch { settings.setWeeklyStreakTarget(days) }
+    }
+
+    /** KeepupApplication passes the new value on to Crashlytics. */
+    fun setCrashReports(enabled: Boolean) {
+        viewModelScope.launch { settings.setCrashReports(enabled) }
     }
 
     fun cleanUpNow() {

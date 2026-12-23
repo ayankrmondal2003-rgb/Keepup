@@ -13,6 +13,7 @@ package com.ayan.keepup.domain.model
  *   polaroid caption). Shown on the dark sticky note while recording; null if left empty.
  * @property note written afterwards on the recap screen.
  * @property media thumbnail, time-lapse and recap look (Phase 2); see [SessionMedia].
+ * @property title the user's own title; null = automatic ([com.ayan.keepup.domain.usecase.SessionTitler]).
  */
 data class ProductivitySession(
     val id: Long = 0,
@@ -25,6 +26,7 @@ data class ProductivitySession(
     val intention: String? = null,
     val note: String? = null,
     val media: SessionMedia = SessionMedia(),
+    val title: String? = null,
 ) {
     val wasInterrupted: Boolean get() = interruptionReason != null
 }

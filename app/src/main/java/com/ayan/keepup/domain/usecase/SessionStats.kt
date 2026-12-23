@@ -9,8 +9,10 @@ import kotlin.math.roundToLong
  * @property pauses times recording stopped mid-session other than for a break: the
  *   Pause/problem pauses and leaving the app.
  * @property breakMinutes time spent on breaks (picked or Pomodoro), to the nearest minute.
+ * @property breakSeconds the same exactly, for the focus quality score (T8): a 23-s Pomodoro
+ *   break rounds to 0 minutes but must still not count as time off camera.
  */
-data class SessionStats(val pauses: Int, val breakMinutes: Int)
+data class SessionStats(val pauses: Int, val breakMinutes: Int, val breakSeconds: Long = breakMinutes * 60L)
 
 object SessionStatsCalculator {
     /** The engine writes this reason (plus details) when a break pauses recording. */
@@ -31,6 +33,6 @@ object SessionStatsCalculator {
                 else -> Unit
             }
         }
-        return SessionStats(pauses, (breakMs / 60_000.0).roundToLong().toInt())
+        return SessionStats(pauses, (breakMs / 60_000.0).roundToLong().toInt(), breakMs / 1000)
     }
 }
