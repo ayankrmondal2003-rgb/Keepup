@@ -25,6 +25,11 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Part C step 14: checks the published Firestore rules (logcat KeepupSyncProbe); no UI. -->
+        <activity
+            android:name=".debug.SyncRulesProbeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".debug.StickerStillActivity"
             android:exported="true"

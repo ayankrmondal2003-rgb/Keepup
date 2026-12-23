@@ -139,6 +139,40 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 4 to 5 keeps sessions and adds the sync table`() {
+        helper.createDatabase(4).apply {
+            execSQL(
+                """
+                INSERT INTO sessions (id, subject, startTimeMillis, endTimeMillis, status, interruptionReason, creditedSeconds,
+                    intention, note, timelapseStatus, timelapseLengthSeconds, recapStyle, recapFrame, title)
+                VALUES (18, 'physics', 1000, 18000, 'SAVED', NULL, 17, NULL, 'mine', 'DONE', 15, 'Halo', 'Ledger', 'My title')
+                """,
+            )
+            execSQL("INSERT INTO achievements (key, earnedAtMillis, sessionId, value) VALUES ('first_session', 1, 18, 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(5)
+        try {
+            db.prepare("SELECT subject, creditedSeconds, title FROM sessions WHERE id = 18").use {
+                assertTrue(it.step())
+                assertEquals("physics", it.getText(0))
+                assertEquals(17L, it.getLong(1))
+                assertEquals("My title", it.getText(2))
+            }
+            assertEquals(1L, db.count("achievements"))
+            assertEquals(0L, db.count("synced_sessions"))
+            db.execSQL(
+                "INSERT INTO synced_sessions (uid, sessionKey, day, category, creditedSeconds, refused) " +
+                    "VALUES ('u1', '1000', 20261213, 'physics', 17, NULL)",
+            )
+            assertEquals(1L, db.count("synced_sessions"))
+        } finally {
+            db.close()
+        }
+    }
+
     private fun SQLiteConnection.count(table: String): Long =
         prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
 

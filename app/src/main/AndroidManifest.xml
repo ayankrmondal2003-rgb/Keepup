@@ -15,6 +15,10 @@
     <!-- "Do Not Disturb" in the Record preferences (Phase 3 A3): lists Stoic under Android's
          "Do Not Disturb access", where the user allows it once. Not asked in a dialog. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <!-- Session sync (Part C step 14): to sync again as soon as the phone gets a connection
+         (ConnectivityManager's network callback). A normal permission, granted without asking;
+         WorkManager (from the widget library) already brought it, this states Stoic's own use. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Google sign-in (Part C step 13, owner: remove): libraries it brings declare permissions
          Stoic never uses. androidx.biometric (via Credential Manager, for passkey/password
          prompts) adds the fingerprint ones; Google's reCAPTCHA (via firebase-auth, for email and

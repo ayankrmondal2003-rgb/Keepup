@@ -132,3 +132,19 @@ data class StreakFreezeEntity(
     @PrimaryKey val month: String,
     val epochDay: Long,
 )
+
+/**
+ * Part C step 14: a session this phone has put into an account's day documents in Firestore, with
+ * the [category] sent; or tried to, when [refused] names why it can't be synced. [sessionKey] is
+ * the session's start time (epoch ms, as text), [day] its day document (yyyymmdd). Kept per
+ * account ([uid]): another account signing in on this phone gets the sessions too.
+ */
+@Entity(tableName = "synced_sessions", primaryKeys = ["uid", "sessionKey"])
+data class SyncedSessionEntity(
+    val uid: String,
+    val sessionKey: String,
+    val day: Int,
+    val category: String,
+    val creditedSeconds: Long,
+    val refused: String?,
+)

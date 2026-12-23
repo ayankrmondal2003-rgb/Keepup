@@ -15,15 +15,20 @@ import androidx.room.RoomDatabase
  * - 3: + sessions media columns (thumbnail, time-lapse status/path/error/length, recap
  *   style and frame, full-video deletion time). AutoMigration; defaults fill old rows.
  * - 4: + sessions.title, + journeys, goals, achievements, streak_freezes (Phase 4 T1). AutoMigration.
+ * - 5: + synced_sessions (Part C step 14: what was synced to the account). AutoMigration.
  */
 @Database(
     entities = [
         SessionEntity::class, SegmentEntity::class, SessionEventEntity::class, TodoEntity::class,
         JourneyEntity::class, GoalEntity::class, AchievementEntity::class, StreakFreezeEntity::class,
+        SyncedSessionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class FocusDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
@@ -31,6 +36,7 @@ abstract class FocusDatabase : RoomDatabase() {
     abstract fun sessionEventDao(): SessionEventDao
     abstract fun todoDao(): TodoDao
     abstract fun progressDao(): ProgressDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val NAME = "focus.db"

@@ -31,6 +31,8 @@ firebaseCrashlyticsPlugin = "3.0.8"
 # BoM above picks firebase-auth 25.0.0; Credential Manager shows Android's Google account sheet.
 credentials = "1.6.0"
 googleId = "1.2.1"
+# Session sync (Part C step 14, approved 23 Dec 2026): the Firebase BoM above picks
+# firebase-firestore 27.3.0 (Cloud Firestore, database in asia-south1).
 junit = "4.13.2"
 androidxTestCore = "1.7.0"
 robolectric = "4.18.1"
@@ -94,6 +96,7 @@ androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidge
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore" }
 
 # Google sign-in through Credential Manager (Part C)
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }

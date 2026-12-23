@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// Stoic's Cloud Firestore security rules (Part C step 14).
+// To publish: Firebase console → Firestore Database → Rules → replace everything with this file → Publish.
+// (Part C step 17 adds emulator tests for these rules.)
+//
+// Each signed-in user has one document per day holding that day's sessions. Only session details,
+// never videos or photos:
+//
+//   stats/{uid}/days/{yyyymmdd} = {
+//     totalSeconds: int,   focus time of the day's sessions
+//     sessionCount: int,
+//     lastEnd:      int,   when the latest session added to the day ended (epoch ms)
+//     changed:      string the key of the session this write touched
+//     sessions: {
+//       "<start epoch ms>": { start: int (ms), end: int (ms), credited: int (s), category: string, tz: int (minutes) }
+//     }
+//   }
+//
+// A session belongs to the day it started on, in the phone's time zone (tz = the UTC offset then).
+// Every write must do exactly one of these:
+//   - add one valid session: it starts after the day's last end (no overlap), the total rises by
+//     exactly its focus time and stays at or under 24 hours;
+//   - remove one session: the total drops by exactly its focus time;
+//   - change one session's category, nothing else.
+// The app checks the same before writing (DayRules in domain/usecase/SessionSync.kt).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /stats/{uid}/days/{day} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && day.matches('^[0-9]{8}$')
+        && addsOneSession(day, emptyDay(), request.resource.data);
+      allow update: if isOwner(uid) && (
+        addsOneSession(day, resource.data, request.resource.data)
+        || removesOneSession(resource.data, request.resource.data)
+        || recategorizesOneSession(resource.data, request.resource.data));
+      allow delete: if false;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function emptyDay() {
+      return {'totalSeconds': 0, 'sessionCount': 0, 'lastEnd': 0, 'sessions': {}};
+    }
+
+    function wellFormedDay(d) {
+      return d.keys().hasOnly(['totalSeconds', 'sessionCount', 'lastEnd', 'sessions', 'changed'])
+        && d.keys().hasAll(['totalSeconds', 'sessionCount', 'lastEnd', 'sessions', 'changed'])
+        && d.totalSeconds is int && d.sessionCount is int && d.lastEnd is int
+        && d.sessions is map && d.changed is string;
+    }
+
+    function wellFormedSession(s) {
+      return s is map
+        && s.keys().hasOnly(['start', 'end', 'credited', 'category', 'tz'])
+        && s.keys().hasAll(['start', 'end', 'credited', 'category', 'tz'])
+        && s.start is int && s.end is int && s.credited is int && s.tz is int
+        && s.category is string && s.category.size() >= 1 && s.category.size() <= 40;
+    }
+
+    // Its key is its start time; it lies in the past (10 minutes' leeway for the phone's clock),
+    // on this document's day, and its focus time fits inside it (a minute's leeway).
+    function validSession(day, key, s) {
+      let local = timestamp.value(s.start + s.tz * 60000);
+      return wellFormedSession(s)
+        && key == string(s.start)
+        && s.start >= 1704067200000
+        && s.end > s.start
+        && s.end <= request.time.toMillis() + 600000
+        && s.tz >= -720 && s.tz <= 840
+        && s.credited >= 1
+        && s.credited * 1000 <= s.end - s.start + 60000
+        && local.year() * 10000 + local.month() * 100 + local.day() == int(day);
+    }
+
+    function addsOneSession(day, before, after) {
+      let key = after.changed;
+      let s = after.sessions[key];
+      let diff = after.sessions.diff(before.sessions);
+      return wellFormedDay(after)
+        && diff.addedKeys().hasOnly([key]) && diff.addedKeys().size() == 1
+        && diff.removedKeys().size() == 0 && diff.changedKeys().size() == 0
+        && validSession(day, key, s)
+        && s.start >= before.lastEnd
+        && after.totalSeconds == before.totalSeconds + s.credited
+        && after.totalSeconds <= 86400
+        && after.sessionCount == before.sessionCount + 1
+        && after.lastEnd == s.end
+        && after.sessions.size() <= 200;
+    }
+
+    function removesOneSession(before, after) {
+      let key = after.changed;
+      let old = before.sessions[key];
+      let diff = after.sessions.diff(before.sessions);
+      return wellFormedDay(after)
+        && diff.removedKeys().hasOnly([key]) && diff.removedKeys().size() == 1
+        && diff.addedKeys().size() == 0 && diff.changedKeys().size() == 0
+        && after.totalSeconds == before.totalSeconds - old.credited
+        && after.sessionCount == before.sessionCount - 1
+        && after.lastEnd == before.lastEnd;
+    }
+
+    function recategorizesOneSession(before, after) {
+      let key = after.changed;
+      let old = before.sessions[key];
+      let s = after.sessions[key];
+      let diff = after.sessions.diff(before.sessions);
+      return wellFormedDay(after)
+        && diff.changedKeys().hasOnly([key]) && diff.changedKeys().size() == 1
+        && diff.addedKeys().size() == 0 && diff.removedKeys().size() == 0
+        && wellFormedSession(s)
+        && s.start == old.start && s.end == old.end && s.credited == old.credited && s.tz == old.tz
+        && after.totalSeconds == before.totalSeconds
+        && after.sessionCount == before.sessionCount
+        && after.lastEnd == before.lastEnd;
+    }
+  }
+}

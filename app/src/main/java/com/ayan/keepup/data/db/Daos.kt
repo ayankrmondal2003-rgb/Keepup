@@ -168,3 +168,15 @@ interface ProgressDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertStreakFreeze(freeze: StreakFreezeEntity): Long
     @Query("SELECT * FROM streak_freezes") fun observeStreakFreezes(): Flow<List<StreakFreezeEntity>>
 }
+
+/** Part C step 14: what this phone has synced to each account. */
+@Dao
+interface SyncDao {
+    @Query("SELECT * FROM synced_sessions WHERE uid = :uid ORDER BY sessionKey")
+    suspend fun forAccount(uid: String): List<SyncedSessionEntity>
+
+    @Upsert suspend fun upsert(row: SyncedSessionEntity)
+
+    @Query("DELETE FROM synced_sessions WHERE uid = :uid AND sessionKey = :key")
+    suspend fun delete(uid: String, key: String)
+}

@@ -37,7 +37,11 @@ class SignInTextTest {
         assertEquals("Signed in as Ayan", groupsCardLine(account))
         assertTrue(ranksSignedInText(account).contains("You're signed in as Ayan"))
         assertTrue(accountCardBody(null).startsWith("Sign in with Google"))
-        assertEquals("Signed in with Google. Signing out keeps everything on this phone.", accountCardBody(account))
+        assertEquals(
+            "Signed in with Google. Each session's times, focus time and category sync to your account, never videos or " +
+                "photos. Signing out keeps everything on this phone.",
+            accountCardBody(account),
+        )
         assertNull(accountNote(available = true))
         assertEquals("This build can't sign in.", accountNote(available = false))
     }

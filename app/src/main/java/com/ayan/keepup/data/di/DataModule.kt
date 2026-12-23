@@ -80,6 +80,7 @@ object DatabaseModule {
     @Provides fun provideSessionEventDao(db: FocusDatabase): SessionEventDao = db.sessionEventDao()
     @Provides fun provideTodoDao(db: FocusDatabase): TodoDao = db.todoDao()
     @Provides fun provideProgressDao(db: FocusDatabase): ProgressDao = db.progressDao()
+    @Provides fun provideSyncDao(db: FocusDatabase): com.ayan.keepup.data.db.SyncDao = db.syncDao()
 
     /** Only one DataStore may exist per file, hence @Singleton. */
     @Provides
@@ -159,6 +160,14 @@ abstract class BindingsModule {
 
     @Binds @Singleton
     abstract fun bindGoogleAccountPicker(impl: com.ayan.keepup.data.account.CredentialManagerGooglePicker): com.ayan.keepup.core.util.GoogleAccountPicker
+
+    @Binds @Singleton
+    abstract fun bindSyncRecordRepository(
+        impl: com.ayan.keepup.data.repository.RoomSyncRecordRepository,
+    ): com.ayan.keepup.domain.repository.SyncRecordRepository
+
+    @Binds @Singleton
+    abstract fun bindDayStore(impl: com.ayan.keepup.data.sync.FirestoreDayStore): com.ayan.keepup.domain.repository.DayStore
 
     @Binds @Singleton
     abstract fun bindCrashReporter(impl: com.ayan.keepup.data.system.FirebaseCrashReporter): com.ayan.keepup.core.util.CrashReporter

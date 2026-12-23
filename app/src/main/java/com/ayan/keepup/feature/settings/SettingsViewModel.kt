@@ -8,11 +8,14 @@ import com.ayan.keepup.domain.model.Account
 import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.model.UserSettings
 import com.ayan.keepup.domain.model.StorageUsage
+import com.ayan.keepup.domain.model.SyncPhase
+import com.ayan.keepup.domain.model.SyncStatus
 import com.ayan.keepup.domain.repository.AccountRepository
 import com.ayan.keepup.domain.repository.RecordingFiles
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.usecase.CleanUpRecordings
 import com.ayan.keepup.domain.usecase.CleanupResult
+import com.ayan.keepup.domain.usecase.SyncSessions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,6 +49,8 @@ data class SettingsUiState(
     /** False when this build can't sign in at all (no Firebase project). */
     val accountAvailable: Boolean = true,
     val signingOut: Boolean = false,
+    /** Session sync for the signed-in account (Part C step 14). */
+    val sync: SyncStatus = SyncStatus(SyncPhase.SIGNED_OUT),
 )
 
 /** Settings (opened from Profile): daily goal, how long full recordings stay, and storage. */
@@ -56,6 +61,7 @@ class SettingsViewModel @Inject constructor(
     private val cleanUp: CleanUpRecordings,
     crashReporter: CrashReporter,
     private val accounts: AccountRepository,
+    sync: SyncSessions,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -67,8 +73,9 @@ class SettingsViewModel @Inject constructor(
         ),
     )
 
-    val state: StateFlow<SettingsUiState> = combine(settings.settings, accounts.account, local) { s, account, l ->
+    val state: StateFlow<SettingsUiState> = combine(settings.settings, accounts.account, sync.status, local) { s, account, syncStatus, l ->
         l.copy(
+            sync = syncStatus,
             keep = s.keepFullRecordings,
             dailyGoalMinutes = s.dailyGoalMinutes,
             weeklyStreakTarget = s.weeklyStreakTarget,

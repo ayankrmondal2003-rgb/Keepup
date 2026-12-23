@@ -137,8 +137,12 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
     address** and **User IDs** (Google's account ID and the Firebase user ID). For each: Collected
     **Yes** · Shared **No** (Firebase is a service provider) · Processed ephemerally **No** · **Users
     can choose** (accounts are optional) · Purpose → **Account management** (+ **App functionality**:
-    study groups). Later Part C steps add the synced session data (focus times etc.): update the form
-    with each one.
+    study groups).
+  - **From the sync build (Part C step 14), also tick:** **App activity → Other actions** (each kept
+    session's start and end time, focus time, category and time zone offset, synced to the account).
+    Collected **Yes** · Shared **No** · Processed ephemerally **No** · **Users can choose** (only when
+    signed in) · Purpose → **App functionality** (study groups and leaderboards later). Later Part C
+    steps (groups, names shown to others) update the form again.
   These answers were checked against Play's Data safety help and Firebase's data disclosure page on
   23 Dec 2026; Play changes the form's wording now and then, so match by meaning.
 - **App category:** Productivity. **Contact details:** the email above.

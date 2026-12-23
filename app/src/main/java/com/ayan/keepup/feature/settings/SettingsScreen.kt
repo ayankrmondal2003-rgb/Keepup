@@ -43,6 +43,7 @@ import com.ayan.keepup.domain.usecase.CleanupResult
 import com.ayan.keepup.feature.signin.accountCardBody
 import com.ayan.keepup.feature.signin.accountInitial
 import com.ayan.keepup.feature.signin.accountNote
+import com.ayan.keepup.feature.signin.syncStatusText
 
 /**
  * Settings, opened from the gear on Profile (decision 10; no Figma frame, the Stoic cards and chips):
@@ -83,6 +84,9 @@ private fun SettingsContent(
         SectionCard {
             CardHeading("Account", accountCardBody(state.account))
             state.account?.let { AccountRow(it) }
+            if (state.account != null) {
+                syncStatusText(state.sync)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+            }
             when {
                 state.account != null ->
                     StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, enabled = !state.signingOut)

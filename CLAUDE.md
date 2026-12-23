@@ -29,6 +29,8 @@ on camera counts), a playable recording, and (later) a shareable time-lapse.
   Crashlytics (3.0.8) Gradle plugins (approved for Part B step 12 on 23 Dec 2026); no Analytics, Sessions off
 - Google sign-in (approved for Part C step 13 on 23 Dec 2026): firebase-auth (25.0.0 from the BoM),
   `androidx.credentials:credentials` + `credentials-play-services-auth` 1.6.0, `googleid` 1.2.1
+- Session sync (approved for Part C step 14 on 23 Dec 2026): firebase-firestore (27.3.0 from the BoM),
+  database `(default)` in asia-south1 (Mumbai)
 - Room (sessions, segments, events); DataStore for settings
 - Coroutines + Flow
 - Gradle version catalog (`gradle/libs.versions.toml`)
@@ -685,7 +687,8 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
 13. Google sign-in (Firebase Auth + Credential Manager), only for the Study circle; the app stays fully
     usable offline without an account. `google-services.json` is NOT committed (gitignored); Claude says
     where to put it.
-    Built and tested on the F62 (23 Dec 2026), awaiting the owner's "next". Owner's answers: add all four (Firebase BoM 35.3.0 → firebase-auth 25.0.0,
+    Done (23 Dec 2026, approved with "next"; Claude's choices kept: title "Study together", sign-in once after
+    onboarding, no sign-out confirmation, deletion by email within 30 days until step 18). Owner's answers: add all four (Firebase BoM 35.3.0 → firebase-auth 25.0.0,
     `androidx.credentials:credentials` + `credentials-play-services-auth` 1.6.0, `googleid` 1.2.1, latest stable
     23 Dec); **Google only for now** (no email/password, no Sign up tab; email can come later).
     - Build: `app/build.gradle.kts` reads the project's web OAuth client ID (google-services.json, `client_type` 3,
@@ -743,6 +746,55 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
     document per user per day; security rules check each write adds one valid session, raises the total
     by exactly its credit, total ≤ 24 h, no overlap (starts after the day's last end). Room v4 sync state.
     Past sessions are synced too on first sign-in.
+    Built and tested on the F62 (23 Dec 2026), awaiting the owner's "next". Owner's answers: add Firestore (27.3.0 via the
+    BoM); sync **times, focus time and category only** (titles and notes stay on the phone until a feed needs them);
+    database in **asia-south1 (Mumbai)**; rules **pasted in the console now** (`firestore.rules` at the repo root), emulator
+    tests stay in C17. Sync state is Room **v5** (v4 was taken by T1).
+    - Firestore: `stats/{uid}/days/{yyyymmdd}` = `totalSeconds`, `sessionCount`, `lastEnd` (ms), `changed` (the session key
+      the write touched), `sessions` map key = start ms → `{start, end, credited (s), category, tz (UTC offset minutes)}`.
+      A session belongs to the day it started on in the phone's zone (a session past midnight counts on its start day).
+      Rules: read own days only; create/update must add exactly one session (key == string(start), start ≥ 2024, end >
+      start, end ≤ server time + 10 min, credited ≥ 1 and ≤ span + 1 min, tz −720..840, category 1–40 chars, its local
+      date == the doc ID via `timestamp.value(start + tz·60000)`, start ≥ lastEnd, total' = total + credited ≤ 86,400,
+      count + 1, lastEnd' = end, ≤ 200 sessions), or remove exactly one (total − credited, count − 1, lastEnd kept), or
+      change only one session's category; no deletes. Uses MapDiff (`diff().addedKeys()` etc.).
+    - Domain: `model/Sync.kt` (`SyncedEntry` with `key`/`day`, `DayDocument`, `SyncRecord`, `SyncRefusal` OVERLAPS /
+      OVER_A_DAY / TOO_MANY_IN_A_DAY / NOT_VALID, `SyncProblem` OFFLINE / NO_DATABASE / NOT_ALLOWED / FAILED, `StoreOutcome`,
+      `SyncStatus`); `usecase/SessionSync.kt`: `DayRules` (the rules' checks, run by the app inside the transaction so a
+      refusal is recorded instead of retried, and PERMISSION_DENIED always means "not set up"), `SyncPlanner` (SAVED +
+      INTERRUPTED with ≥1 s credited sync; PENDING_REVIEW waits for the studio to close; category trimmed to 40, blank →
+      "Other"; order: discards, category changes, new sessions oldest first; refused ones skipped, forgotten once
+      discarded); `usecase/SyncSessions` (@Singleton, Mutex, one change at a time, stops at the first problem; `status`).
+    - Data: `synced_sessions` (uid, sessionKey, day, category, creditedSeconds, refused; PK uid+sessionKey; per account,
+      so another account signing in gets the sessions too) + `SyncDao` + `RoomSyncRecordRepository`;
+      `data/sync/FirestoreDayStore` (transaction: read day → `DayRules` → set whole doc; memory cache only; error codes →
+      `SyncProblem`), `DayDocumentMapper` (Longs, so the rules' `is int` holds), `SessionSyncRunner` (started by
+      `KeepupApplication`; while the app process runs, no background job: account + synced sessions' start/subject/credit +
+      network callback → 1.5 s settle → run; retries 30 s doubling to 15 min; a connection coming back retries at once).
+      Manifest declares ACCESS_NETWORK_STATE (already merged from WorkManager): permission list unchanged.
+    - UI: Settings' Account card: signed-in body "Signed in with Google. Each session's times, focus time and category sync
+      to your account, never videos or photos. Signing out keeps everything on this phone." + a sync line under the
+      account (`syncStatusText`: "5 sessions synced · up to date" / "Syncing 3 sessions…" / "2 sessions waiting for a
+      connection" / "1 session not synced yet · Stoic will try again" / "+. 1 session can't sync: …"). Sign-in screen's
+      second point: "Only each session's times, focus time and category go to your account. Never videos or photos."
+    - Docs: `docs/firebase-setup.md` section 6 (create the database, paste the rules); privacy policy ("Your sessions" in
+      the account card, short version, network, deletion); `docs/release-guide.md` Data safety: App activity → Other
+      actions from the sync build.
+    - Debug: `adb shell am start -n com.ayan.keepup/.debug.SyncRulesProbeActivity --es mode dump` lists the account's day
+      documents (logcat KeepupSyncProbe); `--es mode probe --es day <yyyymmdd of an existing day>` sends 18 writes/reads
+      the rules must refuse (new days in 2025/2023/the future, another uid, an existing day's overlap/totals/delete).
+    - Checks: build + 309 unit tests (23 new: `SessionSyncTest.kt` = SyncedEntry, DayRules, SyncPlanner, SyncSessions with
+      `FakeDayServer` + `FakeSyncRecordRepository`, DayDocumentMapper, SyncStatusText; MigrationTest 4→5). F62 (backup
+      `C:\Users\ayank\stoic-db-backups\2026-12-23-before-C14\`, identical to C13's): before the database existed →
+      "PERMISSION_DENIED: Permission denied on the service" → NOT_ALLOWED, "5 sessions not synced yet · Stoic will try
+      again", nothing marked refused. After the owner created the database and published the rules: the 5 past sessions →
+      day 20261213, 156 s, 5 sessions (keys = starts). Test session (45 s): not synced while the studio was open; Back →
+      day 20261223; probe: all 18 refused, own read allowed; category Reading → synced; Discard → removed (the day stays
+      as an empty document: total 0, no sessions; the rules allow no deletes). Settings "5 sessions synced · up to date".
+      Database: sessions and every other table identical to the backup (v4 → v5, + 5 `synced_sessions` rows); settings
+      restored from the backup (the studio's category pick had changed `lastSubject`).
+      Release build (R8, 9.7 MB, permissions unchanged): a 30-s test session → Back → synced; Discard → removed. Debug
+      build back, still signed in; database tables and settings identical to the backup, thumbnails/time-lapses intact.
 15. Study circle as designed: invite by App Link (Firebase Hosting) or username, group weekly goal +
     contributions, "in the library now" (heartbeat, ~10-min expiry), cheers, nudges. Comments
     ("3 notes") not now: hide that button.
@@ -1132,7 +1184,7 @@ done (approved 23 Dec with "next", Claude's four choices kept). Part A complete.
 "next"). B9 (privacy policy + About links) done (approved 23 Dec with "next"; the owner publishes the
 `stoic-privacy` repo). B10 (release build + Play guide) done (approved 23 Dec: "ok"). B11 (Android 9 emulator + the tab bar gap
 fix) done (approved 23 Dec with "next"). B12 (Crashlytics; B8 was done as R9's onboarding) done (approved 23 Dec with "next"). Part B
-complete. Now: Part C. C13 (Google sign-in) built and tested on the F62, awaiting "next"; then C14 (sync).** Goal: Strava's features that make sense for focus/study
+complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) built and tested on the F62, awaiting "next".** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

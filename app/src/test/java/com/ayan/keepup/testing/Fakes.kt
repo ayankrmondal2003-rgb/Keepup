@@ -311,3 +311,51 @@ class FakeGoogleAccountPicker(var next: com.ayan.keepup.core.util.GooglePick = c
         forgotten++
     }
 }
+
+/** Part C step 14: this phone's notes of what was synced, in memory (per account). */
+class FakeSyncRecordRepository : com.ayan.keepup.domain.repository.SyncRecordRepository {
+    val rows = mutableMapOf<Pair<String, String>, com.ayan.keepup.domain.model.SyncRecord>()
+
+    override suspend fun records(uid: String) = rows.filterKeys { it.first == uid }.values.sortedBy { it.key }
+    override suspend fun put(uid: String, record: com.ayan.keepup.domain.model.SyncRecord) { rows[uid to record.key] = record }
+    override suspend fun remove(uid: String, key: String) { rows.remove(uid to key) }
+}
+
+/**
+ * A pretend Firestore: day documents per account, changed through the same [com.ayan.keepup.domain.usecase.DayRules]
+ * as the real store. [down] makes every call fail with that problem (offline…); [writes] counts real writes.
+ */
+class FakeDayServer(override val available: Boolean = true) : com.ayan.keepup.domain.repository.DayStore {
+    val days = mutableMapOf<Pair<String, Int>, com.ayan.keepup.domain.model.DayDocument>()
+    var down: com.ayan.keepup.domain.model.SyncProblem? = null
+    var writes = 0
+
+    fun day(uid: String, day: Int) = days[uid to day] ?: com.ayan.keepup.domain.model.DayDocument()
+
+    override suspend fun add(uid: String, entry: com.ayan.keepup.domain.model.SyncedEntry, nowMillis: Long) =
+        change(uid, entry.day) { com.ayan.keepup.domain.usecase.DayRules.add(it, entry, nowMillis) }
+
+    override suspend fun recategorize(uid: String, entry: com.ayan.keepup.domain.model.SyncedEntry) =
+        change(uid, entry.day) { com.ayan.keepup.domain.usecase.DayRules.recategorize(it, entry.key, entry.category) }
+
+    override suspend fun remove(uid: String, day: Int, key: String) =
+        change(uid, day) { com.ayan.keepup.domain.usecase.DayRules.remove(it, key) }
+
+    private fun change(
+        uid: String,
+        day: Int,
+        decide: (com.ayan.keepup.domain.model.DayDocument) -> com.ayan.keepup.domain.usecase.DayChange,
+    ): com.ayan.keepup.domain.model.StoreOutcome {
+        down?.let { return com.ayan.keepup.domain.model.StoreOutcome.Unavailable(it) }
+        return when (val decision = decide(day(uid, day))) {
+            is com.ayan.keepup.domain.usecase.DayChange.Write -> {
+                days[uid to day] = decision.document
+                writes++
+                com.ayan.keepup.domain.model.StoreOutcome.Applied
+            }
+            com.ayan.keepup.domain.usecase.DayChange.NothingToDo -> com.ayan.keepup.domain.model.StoreOutcome.Applied
+            com.ayan.keepup.domain.usecase.DayChange.Missing -> com.ayan.keepup.domain.model.StoreOutcome.Missing
+            is com.ayan.keepup.domain.usecase.DayChange.Refused -> com.ayan.keepup.domain.model.StoreOutcome.Refused(decision.why)
+        }
+    }
+}

@@ -1,4 +1,4 @@
-# Firebase setup (Part B step 12: crash reports; Part C step 13: Google sign-in)
+# Firebase setup (Part B step 12: crash reports; Part C step 13: Google sign-in; step 14: Firestore)
 
 Stoic uses two Firebase products: **Crashlytics** (crash reports, B12) and **Authentication** with
 Google sign-in (the optional account, C13). No Google Analytics. Later Part C steps add Firestore to
@@ -102,11 +102,37 @@ People who sign in appear under **Authentication → Users** (email, provider, c
 Firebase user ID). Deleting someone there deletes their Stoic account (until Part C step 18 adds
 "Delete account" to the app).
 
+## 6. Cloud Firestore for syncing sessions (Part C step 14)
+
+Signed-in users' session details (start and end time, focus time, category; never videos, photos,
+titles or notes) go into Cloud Firestore, one document per day. It needs a database and the rules in
+`F:\Stoic\firestore.rules`. About 5 minutes; free on the Spark plan.
+
+1. **Create the database.** Console menu → **Build** → **Firestore Database** (or search for
+   "Firestore") → **Create database**.
+   - If it asks for an **edition**: **Standard edition**.
+   - **Database ID:** leave `(default)`.
+   - **Location:** **asia-south1 (Mumbai)**. This can never be changed later.
+   - **Security rules:** **Start in production mode** (everything locked until step 2).
+   - **Create.** It takes a minute.
+2. **Publish Stoic's rules.** In Firestore Database, tab **Rules** → select everything in the editor
+   and delete it → paste the whole of `F:\Stoic\firestore.rules` → **Publish**. If the editor marks
+   an error, don't publish: copy the message to Claude.
+3. Tell Claude it's done. Claude rebuilds, and the sessions on the F62 sync by themselves (you're
+   signed in). They show under **Firestore Database → Data → stats → (your user ID) → days**, one
+   document per day (for example `20261213`).
+
+Leave the rest alone: no indexes are needed, and the **Usage** tab shows reads and writes against
+the free daily limits (50,000 reads, 20,000 writes).
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
 Google's ID for that account, Firebase's own user ID, and when it was created and last signed in.
-Nothing else is synced in step 13.
+
+For each session of a signed-in user (Firestore, from step 14): when it started and ended, its
+focus time, its category and the phone's time zone offset, plus each day's total. Titles, notes,
+journeys, goals, videos and photos stay on the phone.
 
 For crash reports, see the privacy policy's "Crash reports" section. In short:
 - what crashed and where in the code;
