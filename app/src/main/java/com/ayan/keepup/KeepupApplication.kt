@@ -4,6 +4,7 @@ import android.app.Application
 import com.ayan.keepup.core.util.ApplicationScope
 import com.ayan.keepup.core.util.CrashReporter
 import com.ayan.keepup.core.util.DoNotDisturb
+import com.ayan.keepup.core.util.FirebaseEmulator
 import com.ayan.keepup.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -48,6 +49,9 @@ class KeepupApplication : Application() {
     @Inject @IoDispatcher lateinit var io: CoroutineDispatcher
 
     override fun onCreate() {
+        // Debug builds only (Part C step 17): the Firebase emulators on the PC when switched on.
+        // Before Hilt, which already creates objects that use Firebase.
+        FirebaseEmulator.connectIfOn(this)
         super.onCreate() // Hilt fills in the @Inject fields here.
         // Crash reports (B12) follow Settings → Crash reports: once at every launch (which also
         // deletes crashes kept from a run with them off), then on every change of the switch.

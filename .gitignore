@@ -25,6 +25,10 @@ google-services.json
 .firebase/
 firebase-debug.log
 firebase-debug.*.log
+# Rules tests (Part C step 17): packages and the emulators' logs
+firestore-tests/node_modules/
+firestore-debug.log
+ui-debug.log
 
 # Original sound downloads (large; the app ships small converted copies in res/raw)
 /sound effects/

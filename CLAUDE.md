@@ -33,6 +33,8 @@ on camera counts), a playable recording, and (later) a shareable time-lapse.
   database `(default)` in asia-south1 (Mumbai)
 - Notifications (approved for Part C step 16 on 24 Dec 2026): `androidx.work:work-runtime-ktx` 2.12.0 as a direct
   dependency (no hilt-work: the worker gets its objects through a Hilt EntryPoint)
+- Rules tests (approved for Part C step 17 on 24 Dec 2026), development only, never in the app: `firestore-tests/`
+  with npm `@firebase/rules-unit-testing` 6.0.0 + `firebase` 13.5.1, Node's built-in test runner
 - Room (sessions, segments, events); DataStore for settings
 - Coroutines + Flow
 - Gradle version catalog (`gradle/libs.versions.toml`)
@@ -1026,8 +1028,8 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
       before), database byte-identical to the backup, thumbnails/time-lapses intact. Left: WorkManager's own database in
       `no_backup/` (harmless). Not seen: Stoic's notifications in the owner's real shade (Claude doesn't scroll it; the
       `still` shows the small icon faint on dark mode).
-App Distribution (the owner's plan, 24 Dec 2026, done before C17; waiting for the owner's commit and the hosting deploy
-approval). Test builds for friends through **Firebase App Distribution with the CLI only** (no SDK, no Gradle plugin, no new
+App Distribution (the owner's plan, 24 Dec 2026, done before C17; committed by the owner as 1cc2ca3, hosting deployed the
+same day). Test builds for friends through **Firebase App Distribution with the CLI only** (no SDK, no Gradle plugin, no new
 dependency). Full guide: `docs/app-distribution.md`.
     - Privacy page moved into this repo: `hosting/public/privacy.html` + `privacy.css` (the CSP allows no inline styles) +
       `favicon.svg` (also linked from index/join), served at https://stoic-9a515.web.app/privacy (`cleanUrls`). Updated for
@@ -1035,7 +1037,10 @@ dependency). Full guide: `docs/app-distribution.md`.
       section (from Firebase's own list: email, name if given, Android's secure ID, Firebase installation ID, tester feedback;
       kept until the tester is removed, then deleted within 180 days). The URL replaced the github.io one in `AboutLinks.kt`,
       `hosting/public/index.html`, `join.html`, `docs/release-guide.md` and here. `F:\stoic-privacy` is no longer the source
-      (the owner may retire that GitHub Pages site). **Hosting deploy waits for the owner's approval.**
+      (the owner may retire that GitHub Pages site). Hosting deployed 24 Dec 2026 after the owner's "yes, deploy the hosting
+      site" (`firebase deploy --only hosting`, 9 files, 5 new): live /privacy, /privacy.css, /favicon.svg, /, /join/ABC234
+      and assetlinks.json all 200; /privacy.html 301 → /privacy; CSP, Referrer-Policy and nosniff headers present; the live
+      /privacy and privacy.css are byte-identical to the repo files.
     - Version **0.5.0 / versionCode 500**.
     - `scripts/distribute.ps1` (ASCII, Windows PowerShell 5.1): JAVA_HOME → Android Studio's jbr when unset; stops on
       uncommitted changes (`git status --porcelain`); `testDebugUnitTest` then `assembleRelease` (stops on failure); prints the
@@ -1046,6 +1051,10 @@ dependency). Full guide: `docs/app-distribution.md`.
       pass, 0.5.0 (500), 9.4 MB, CN=Android Debug, SHA-256 1fa89143…397b (= `assetlinks.json`).
     - Tester group: alias `friends` ("Friends"), made with `firebase appdistribution:group:create` (0 testers). **Tester emails
       never go into the repo, logs or this file (public repo)**: the owner adds them in the console or in a terminal.
+    - First upload (24 Dec 2026, owner: "publish the app in distribution"): `scripts/distribute.ps1` on the clean commit
+      1cc2ca3 → tests + release pass → 0.5.0 (500), 9.4 MB, debug key → "uploaded new release 0.5.0 (500)", release notes
+      added, "distributed to testers/groups" (the group had 1 tester, added by the owner). The "yes" was piped in by Claude
+      after the owner's request.
     - Signing: still this PC's debug key (`C:\Users\ayank\.android\debug.keystore`, never copied into the repo); the guide
       says how to back it up and what breaks without it (updates, Google sign-in SHA-1, invite links).
     - F62 release check (24 Dec; backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-AD\`; the settings file there
@@ -1063,6 +1072,60 @@ dependency). Full guide: `docs/app-distribution.md`.
       release build (needs another account; friends' cheers will do it), a fresh Google sign-in (C13 checked it in release).
 17. Firestore security rules + tests on the emulator (Firebase CLI + `@firebase/rules-unit-testing`,
     development only, approved).
+    Owner's answers (24 Dec 2026): **rules tests + an app check**: Node tests for every rule (2–3 person cases too), plus
+    a debug-only switch that points the app at the emulators on this PC, run on the Android 9 emulator (never the F62, so
+    the owner's account and data stay untouched), with a script playing friends who join, focus, cheer and nudge. **Add
+    `firebase` 13.5.1** (the JS SDK, the peer of `@firebase/rules-unit-testing` 6.0.0), both only in the test folder,
+    never in the app; Node's built-in test runner (no extra package). **Fixed rules are pasted by the owner** in the
+    console as before (`firebase.json` keeps leaving the rules out).
+    Built and checked (24 Dec 2026), waiting for the owner's "next". Guide: `docs/rules-tests.md`.
+    - `firestore-tests/` (npm, dev only; `node_modules/` and `firestore-debug.log` gitignored): `package.json` (exact
+      versions, `package-lock.json` committed), `firebase.json` for the emulators only (Firestore 8080, Auth 9099, no UI;
+      **no rules path**: the CLI refuses files outside its folder, so the tests and `friends.mjs` load `../firestore.rules`
+      themselves). `npm test` = `firebase emulators:exec --only firestore --project demo-stoic "node --test
+      --test-concurrency=1 test/*.test.js"` (needs JAVA_HOME = Android Studio's jbr; ~20 s). `RULES_FILE` loads another
+      rules file (for weakened copies).
+    - Tests (123): `test/setup.js` helpers write exactly what the app writes (`makeGroup`/`joinGroup`/`leaveGroup` =
+      FirestoreGroupRepository's batches and transaction, `withAdded`/`withRemoved`/`withCategory` = DayRules); `days`
+      (39: every session check incl. tz −720..840, start day, 24 h, 200 sessions, 10-min clock leeway, a minute's credit
+      leeway, never deleted, owner only), `groups` (make/code/join/leave/50 members/no kicking/other collections), `members`
+      (own line only, server-time heartbeat and updatedAt, bounds, code and joinedAt fixed), `goals` (goal 0–500 by self,
+      reached mark range dayNumber(now−180 h)…(now+14 h)), `notes` (one a day per pair and type, signed by sender ID +
+      name, nudge only under 60 s today, today somewhere UTC−12…+14, private, closed by either, leaving takes them).
+      **No holes found** (all pass on the published rules). Weakened-copy check (scratchpad script, not in the repo): 27
+      copies with one check removed → 25 caught; the 2 not caught are backed up by other rules (`!exists(group)` on a new
+      code; `isOwner(uid)` on a new member line), so they can't fail alone. `firestore.rules` changed only in its header
+      comment (points to the tests): no re-publish needed.
+    - App check (debug only): `core/util/FirebaseEmulator` (`connectIfOn` first thing in `KeepupApplication.onCreate`,
+      before Hilt: Auth `useEmulator(host, 9099)` + Firestore `(host, 8080)` when the private prefs
+      `debug_firebase_emulator` hold a host; `BuildConfig.DEBUG` guard, so R8 removes it: the release APK has no trace of
+      it, 9.4 MB as before). Debug `EmulatorSwitchActivity` (logcat KeepupEmulator): `--es mode on [--es host 10.0.2.2]`
+      (refused while a real account is signed in), `signin --es name Sam` (a made-up Google token as plain JSON, which the
+      Auth emulator accepts; one-word names: adb splits at spaces), `status`, `off` (signs the made-up account out; the
+      process ends in onDestroy, after Android has flushed Firebase's background save: ending it at once kept the account
+      signed in, found on the emulator, the real project then refused its writes). Debug manifest
+      `networkSecurityConfig` = `res/xml/debug_network_security.xml` (cleartext only to 10.0.2.2/127.0.0.1/localhost).
+      `firestore-tests/friends.mjs` plays friends ("friend-<name>" IDs via rules-unit-testing contexts on project
+      stoic-9a515, real rules loaded on every run): make, join, time, focus, stop, cheer, nudge, goal, leave, show.
+      `npm run emulators` = Auth + Firestore for the app's project ID; the Firestore emulator allows everything until a
+      `friends.mjs` command loads the rules.
+    - Android 9 emulator check (`stoic_api28`, IST, the B11 data; F62 untouched apart from the new debug build): mode on →
+      "using the Firebase emulators at 10.0.2.2" → signed in as Sam → the 2 B11 sessions synced to the emulator → made
+      "Test Circle" (NWB 4BD) → Maya and Leo joined with the code → board 3 members, Maya "1 focusing now" + face "36m
+      today" → on Progress: banner "Maya cheered you on · In Test Circle"; Priya joined + nudged → banners "Priya joined
+      Test Circle · 4 members now" then "Priya nudged you · Test Circle · A short session still counts today" → Ranks
+      inbox "Maya cheered you on / Priya and Leo nudged you to focus today / In Test Circle" → Maya's member card "Cheer
+      Maya on" (no nudge: 38m today) → the note arrived → Maya's 20 h goal: "Set by Maya", "2h 16m of 20h together", shares
+      bar, "17h 43m to go · 4 days left" → NudgeCard "Leo hasn't focused yet today" → Nudge → arrived, card moved to Priya
+      → Home, Leo cheered + Zoe joined → `AlertsProbeActivity check`: "2 notifications shown (joined, cheer)", shade "Leo
+      cheered you on / In Test Circle" → Priya made "Exam Crew", its link opened "Join Exam Crew?" → joined (2 members) →
+      Record: both groups showed Sam "focusing since 2:01:42 pm" within 2 s, Back → cleared (11-s session left on the
+      emulator) → mode off. Observation (C16 behaviour, not changed): a newer banner interrupts the one showing, which comes
+      back afterwards for its full 4.5 s. Cleanup: emulators stopped (a leftover Java process on 8080 ended by its PID),
+      Android emulator shut down. F62: new debug build installed over the old one (data kept), Stoic started; no emulator
+      line, no emulator prefs, the rules probe's `dump` read the account's 3 day documents from the real project.
+    - Docs: `docs/rules-tests.md` (running, what's covered, what the rules can't check, the app check);
+      `docs/firebase-setup.md` §11 (test before publishing). Checks: build + 376 unit tests + 123 rules tests.
 18. Privacy controls: private profile, leave group, delete account and all synced data.
 19. Sunday wrap (last step of Part C): every Sunday a weekly summary card (group total vs goal, my hours,
     best day), shareable as a story with the existing export.
@@ -1446,8 +1509,10 @@ done (approved 23 Dec with "next", Claude's four choices kept). Part A complete.
 fix) done (approved 23 Dec with "next"). B12 (Crashlytics; B8 was done as R9's onboarding) done (approved 23 Dec with "next"). Part B
 complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) done (approved 23 Dec: "ok"). Now: C15 (Study circle): C15a (groups, invite codes, weekly leaderboard) done (approved 24 Dec with "next"). C15b (focusing now, group goal, cheers, nudges, App Link) done (approved 24 Dec with "next"). Next (from 25 Dec):
 C16 (notifications) done (approved 24 Dec with "next"). App Distribution (the owner's plan, before C17) built and checked
-on the F62 (24 Dec 2026): waiting for the owner's commit and the hosting deploy approval (the privacy page's new home);
-nothing is uploaded to testers without the owner's OK. Then C17.** Goal: Strava's features that make sense for focus/study
+on the F62 (24 Dec 2026), committed by the owner (1cc2ca3); **0.5.0 (500) uploaded to "friends" on 24 Dec** at the owner's
+request ("publish the app in distribution"); hosting deployed the same day, so https://stoic-9a515.web.app/privacy is live.
+Every later upload needs the owner's OK. C17 (rules tests on the emulator + the app with made-up friends on the Android 9
+emulator) built and checked on 24 Dec 2026, waiting for the owner's "next"; then C18.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

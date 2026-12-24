@@ -2,7 +2,8 @@ rules_version = '2';
 
 // Stoic's Cloud Firestore security rules (Part C steps 14, 15a, 15b and 16).
 // To publish: Firebase console → Firestore Database → Rules → replace everything with this file → Publish.
-// (Part C step 17 adds emulator tests for these rules.)
+// Tests (Part C step 17): firestore-tests/, `npm test` on the emulator (docs/rules-tests.md). Run them
+// before every publish; the tests write exactly what the app writes.
 //
 // Each signed-in user has one document per day holding that day's sessions. Only session details,
 // never videos or photos:

@@ -2,7 +2,8 @@
 <!-- Debug builds only: a test screen for the time-lapse engine and the Stoic design-system
      showcase, both started over adb. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- Part C step 17: plain HTTP only to the PC's Firebase emulators (res/xml/debug_network_security.xml). -->
+    <application android:networkSecurityConfig="@xml/debug_network_security">
         <activity
             android:name=".debug.TimelapseSpikeActivity"
             android:exported="true"
@@ -43,6 +44,13 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Part C step 17: the Firebase emulators on the PC instead of the real project, made-up accounts
+             there (logcat KeepupEmulator); no UI. -->
+        <activity
+            android:name=".debug.EmulatorSwitchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".debug.StickerStillActivity"

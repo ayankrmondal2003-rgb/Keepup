@@ -191,6 +191,14 @@ Before Play, friends get test builds through Firebase App Distribution: no SDK, 
 uploads the release APK to the tester group `friends`. Everything is in `docs/app-distribution.md`
 (adding testers, `scripts\distribute.ps1`, what testers do, backing up the signing key).
 
+## 11. Testing the rules before publishing them (Part C step 17)
+
+`firestore-tests/` runs `firestore.rules` on the Firestore emulator on this PC (nothing touches the
+real database): `npm test` there, after `npm ci` once. **Whenever the rules change, the tests must
+pass before the rules are pasted into the console.** The same folder lets a debug build on the
+Android emulator talk to the emulators, with made-up friends who join, cheer and nudge. Everything
+is in `docs/rules-tests.md`.
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
