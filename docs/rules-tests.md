@@ -27,7 +27,7 @@ npm test
 ```
 
 `npm test` starts the emulator, runs every `test/*.test.js` file and stops it again. The end of the
-output should say `ℹ fail 0` (24 Dec 2026: 123 tests, about 20 seconds). The first run downloads the
+output should say `ℹ fail 0` (24 Dec 2026: 134 tests since step 18, about 20 seconds). The first run downloads the
 emulator (about 60 MB, into Firebase's own cache).
 
 **Run them whenever `firestore.rules` changes, before pasting the rules into the Firebase console**
@@ -38,11 +38,12 @@ leaves them out on purpose.
 
 | File | What it covers |
 | --- | --- |
-| `test/days.test.js` | Synced sessions (`stats/{uid}/days/{day}`): adding one session, removing one, changing a category; the day is the start day in the session's time zone; no overlaps, ≤ 24 h, ≤ 200 sessions, nothing before 2024 or in the future; only the owner reads or writes; never deleted. |
+| `test/days.test.js` | Synced sessions (`stats/{uid}/days/{day}`): adding one session, removing one, changing a category; the day is the start day in the session's time zone; no overlaps, ≤ 24 h, ≤ 200 sessions, nothing before 2024 or in the future; only the owner reads, writes or deletes (step 18: only "Delete account" deletes). |
 | `test/groups.test.js` | Making a group (with its invite code, the maker's line and list entry in one batch), looking a code up, joining with it, the 50-member limit, leaving, the last member deleting the group and its code; nobody reads a group they aren't in, lists groups or codes, kicks someone or joins without the code. |
 | `test/members.test.js` | Member lines: each member writes only their own name, week and today totals, "focusing now" and its heartbeat (server time only). |
 | `test/goals.test.js` | The weekly goal (any member, 0–500 h, signed with their own user ID) and its "reached" mark. |
 | `test/notes.test.js` | Cheers and nudges: one of each a day per pair, signed with the sender's ID and name, nudges only to someone with under a minute today, private to sender and receiver, closed by either, gone when someone leaves. |
+| `test/privacy.test.js` | Step 18: a private line holds only the name and week (no today, no "focusing now", with them it's refused), turned on and off the app's way, a true/false flag only its member sets; nobody nudges a private member, cheers still go, a private member can nudge others; only the owner deletes synced days; "Delete account" the app's way (leave each group, then delete the days) leaves nothing of that person behind while the others' groups and notes stay. |
 | `test/setup.js` | Helpers that write exactly what the Android app writes (`FirestoreGroupRepository`, `DayDocumentMapper`). |
 
 The tests were also checked against **weakened copies of the rules** (24 Dec 2026): 27 copies, each
@@ -52,7 +53,9 @@ tested. The other two remove a check that other rules back up, so nothing can ge
 it: `!exists(group)` when a new invite code is made (a group's code can never change, and a code is
 only made or deleted together with its group), and `isOwner(uid)` when a member line is made (only
 the person themselves can add the group to their list, and the count only rises with the sender's
-own line). The tests found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
+own line). Step 18 added 4 more weakened copies (anyone may delete a day; a private line keeps today;
+`private` not a true/false; a nudge ignores a private profile): each made 1–2 tests fail. The tests
+found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
 `$env:RULES_FILE = "C:\path\to\copy.rules"` before `npm test` (remove it afterwards with
 `Remove-Item Env:RULES_FILE`).
 
@@ -116,8 +119,25 @@ join your group, appear as "focusing now", and cheer or nudge you. It uses the *
    node friends.mjs cheer Maya
    node friends.mjs nudge Leo
    node friends.mjs make Priya "Exam Crew"  # prints a link to join from Stoic
+   node friends.mjs private Leo on          # step 18: Leo shares only name + week
    node friends.mjs show
+   node friends.mjs days                    # who still has synced days / a group list
    ```
+
+   **Delete account on the emulator** (step 18): on the emulators Google's account sheet is skipped
+   (the Android emulator has no Google account); the signed-in made-up person confirms themselves. To
+   see the "different Google account" message, make the next pick someone else first:
+   `adb -s emulator-5580 shell am start -n com.ayan.keepup/.debug.EmulatorSwitchActivity --es mode
+   confirmas --es name Zoe`. After a delete, `node friends.mjs days` should list no synced days or
+   group list for that person, and the Auth emulator no account for them.
+
+   **Emulator quirk** (firebase-tools' Firestore emulator, seen 24 Dec 2026): when a listener loses
+   access to a group (leaving it) or an app process is killed with listeners open (`adb install -r`),
+   the emulator keeps that listen stream registered, and later writes to documents it watched are
+   applied but answered with an error ("Stream is already completed" / "call already cancelled" in
+   `firestore-debug.log`). Firestore then retries and the rules refuse the retry (Stoic logs "leave:
+   already left" and carries on; a join may say it failed although it worked). Restart the emulators
+   after reinstalling the app, and don't reinstall in the middle of a check.
 
 4. Back to the real project: `--es mode off` (signs Sam out first, then Stoic stops; `--es mode
    status` should then say "emulators off, signed in: nobody"). Closing the emulators window

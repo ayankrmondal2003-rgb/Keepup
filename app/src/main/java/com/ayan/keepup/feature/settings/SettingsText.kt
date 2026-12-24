@@ -1,6 +1,9 @@
 package com.ayan.keepup.feature.settings
 
 import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.DeleteProblem
+import com.ayan.keepup.domain.model.Group
+import com.ayan.keepup.domain.model.Live
 import com.ayan.keepup.domain.model.NotificationAccess
 import com.ayan.keepup.domain.model.QuietHours
 import com.ayan.keepup.domain.model.KeepFullRecordings
@@ -49,6 +52,50 @@ fun weeklyTargetLabel(days: Int): String = if (days == 1) "1 day" else "$days da
 /** Under "Show when I'm focusing" in Settings (Part C step 15b). */
 const val SHOW_FOCUSING_BODY =
     "While you record, your study groups see that you're focusing. Off: they see only your focus time."
+
+/** Under "Private profile" in Settings → Privacy (Part C step 18). */
+const val PRIVATE_PROFILE_BODY =
+    "Your study groups see only your name and this week's focus time. Today's time and when you're focusing stay on this phone, and nobody can nudge you."
+
+/** "Show when I'm focusing" while the profile is private: off, and it can't be turned on. */
+fun showFocusingBody(privateProfile: Boolean): String =
+    if (privateProfile) "Off while your profile is private." else SHOW_FOCUSING_BODY
+
+/** Settings → Privacy → Your study groups, when there is no list to show. */
+fun privacyGroupsNote(groups: Live<List<Group>>?): String? = when (groups) {
+    null, Live.Loading -> "Loading your groups…"
+    is Live.Failed -> "Couldn't load your groups. Check your connection."
+    is Live.Ready -> if (groups.value.isEmpty()) "You're not in a study group." else null
+}
+
+/**
+ * The question before deleting (step 18): what goes, what stays, and that Google asks next.
+ * [groupCount] null: the groups haven't loaded yet.
+ */
+fun deleteAccountMessage(groupCount: Int?): String {
+    val groups = when (groupCount) {
+        0 -> ""
+        null -> " and your place in your study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
+        1 -> " and your place in your study group, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
+        else -> " and your place in your $groupCount study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
+    }
+    return "This deletes your Stoic account and what it keeps online: your synced sessions$groups. " +
+        "Sessions and videos on this phone stay. You can't undo this.\n\nNext, pick your Google account to confirm it's you."
+}
+
+/** The Account card while deleting, after it, or when something stopped it. */
+fun deleteStatusText(deleting: Boolean, deleted: Boolean, problem: DeleteProblem?, email: String?): String? = when {
+    deleting -> "Deleting your account…"
+    deleted -> "Your account was deleted. Your sessions and videos are still on this phone."
+    problem == null -> null
+    else -> when (problem) {
+        DeleteProblem.OFFLINE -> "You're offline. Try again when you're connected: Stoic carries on where it stopped."
+        DeleteProblem.WRONG_ACCOUNT ->
+            "That's a different Google account. Pick the one you're signed in with" + (email?.let { ": $it." } ?: ".")
+        DeleteProblem.NOT_SIGNED_IN -> "You're not signed in."
+        DeleteProblem.FAILED -> "Your account couldn't be deleted completely. Try again: Stoic carries on where it stopped."
+    }
+}
 
 /** Under "Crash reports" in Settings (B12); the privacy policy says the same in more detail. */
 const val CRASH_REPORTS_BODY =

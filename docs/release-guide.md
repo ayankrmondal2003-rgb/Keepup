@@ -114,12 +114,15 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
     over HTTPS).
   - Accounts: none in v0.4. **From the first build with sign-in (Part C step 13):** "Does your app
     allow users to create an account?" → Yes, with **OAuth (Sign in with Google)**; the deletion link
-    is the privacy policy's "Your account (optional)" section (users email to have it deleted, within
-    30 days), until step 18 adds "Delete account" to the app.
+    is the privacy policy's "Your account (optional)" section,
+    https://stoic-9a515.web.app/privacy. Since step 18 it says how to delete the account in the app
+    (Profile → Settings → Account → Delete account: the account, its synced sessions and its place in
+    study groups, at once) and keeps the email route, within 30 days, for people who no longer have
+    the app (Play wants a way that works without it).
   - "Do you provide a way for users to request that their data is deleted?" → **No** for v0.4. Crash
     reports aren't linked to a person, so a user's own can't be found; Google deletes them after 90
     days and the switch stops new ones. (The privacy policy says the same.) **From the sign-in build:
-    Yes** (the account, by email; see above).
+    Yes** (the account, by email; from step 18 also in the app; see above).
   - Data types, tick two:
     - **App info and performance → Crash logs** (the crash, the stack trace and the phone's state
       at that moment: model, Android version, memory, storage, background or not).

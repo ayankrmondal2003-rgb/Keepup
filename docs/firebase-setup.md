@@ -199,6 +199,19 @@ pass before the rules are pasted into the console.** The same folder lets a debu
 Android emulator talk to the emulators, with made-up friends who join, cheer and nudge. Everything
 is in `docs/rules-tests.md`.
 
+## 12. Privacy controls: rules again (Part C step 18)
+
+Step 18 changed `firestore.rules`: a member line may say `private: true` (then it may not hold today's
+time or "focusing now"), nobody may nudge a member whose line is private, and a user may delete their
+own synced days (only "Delete account" does). The rules tests pass with them (134 tests).
+
+1. Firebase console → **Firestore Database → Rules**: replace everything with the new
+   `firestore.rules` from the repo, then **Publish**.
+2. Until then the old rules refuse a private line, so turning on Private profile while in a group
+   fails quietly (Stoic retries with the next change), and Delete account stops at the synced days
+   ("couldn't be deleted completely") after having left the groups. Nothing else changes: an open
+   profile's writes are allowed by both versions.
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
@@ -213,14 +226,18 @@ its member count and (15b) its weekly goal with the user ID of who set it (shown
 they show in groups (their Profile name), the group's code, when they joined, this week's focus time
 (with the week it belongs to), (15b) today's focus time (with the date), and while recording when
 the session started and the last heartbeat (every 5 minutes; "focusing now" ends 10 minutes after
-it; off in Settings → "Show when I'm focusing"). Cheers and nudges (15b): type, sender (ID and name
+it; off in Settings → Privacy → "Show when I'm focusing"). Cheers and nudges (15b): type, sender (ID and name
 in groups), receiver ID, the sender's day and the time; only the two of them can read one. Only
 members can read a group and its members; anyone signed in who knows a code can see which group it
 opens and that group's name. Each user's list of their groups is readable only by them. Step 16
 adds only the week a group reached its goal (`goalReachedWeek`); notifications are made on the
 phone from what it reads, and nothing about them is stored in Firebase. Leaving a
 group deletes the member's line and the cheers and nudges they sent or got there; the last member
-leaving deletes the group, its code and all its notes. Invite link pages (Hosting) have no cookies
+leaving deletes the group, its code and all its notes. Step 18: a member line with a private profile
+holds `private: true` and only the name and week (no today, no "focusing now"); a group keeps the user
+IDs in `createdBy` and `goalSetBy` after that member leaves or deletes their account (random IDs that
+show no name). Delete account removes the member lines, notes, own list, synced days and the
+Authentication account. Invite link pages (Hosting) have no cookies
 or trackers; Hosting keeps the usual web request logs.
 
 For crash reports, see the privacy policy's "Crash reports" section. In short:

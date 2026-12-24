@@ -1078,7 +1078,7 @@ dependency). Full guide: `docs/app-distribution.md`.
     `firebase` 13.5.1** (the JS SDK, the peer of `@firebase/rules-unit-testing` 6.0.0), both only in the test folder,
     never in the app; Node's built-in test runner (no extra package). **Fixed rules are pasted by the owner** in the
     console as before (`firebase.json` keeps leaving the rules out).
-    Built and checked (24 Dec 2026), waiting for the owner's "next". Guide: `docs/rules-tests.md`.
+    Done (24 Dec 2026, approved with "next"; committed by the owner as 916750b). Guide: `docs/rules-tests.md`.
     - `firestore-tests/` (npm, dev only; `node_modules/` and `firestore-debug.log` gitignored): `package.json` (exact
       versions, `package-lock.json` committed), `firebase.json` for the emulators only (Firestore 8080, Auth 9099, no UI;
       **no rules path**: the CLI refuses files outside its folder, so the tests and `friends.mjs` load `../firestore.rules`
@@ -1120,13 +1120,91 @@ dependency). Full guide: `docs/app-distribution.md`.
       → Home, Leo cheered + Zoe joined → `AlertsProbeActivity check`: "2 notifications shown (joined, cheer)", shade "Leo
       cheered you on / In Test Circle" → Priya made "Exam Crew", its link opened "Join Exam Crew?" → joined (2 members) →
       Record: both groups showed Sam "focusing since 2:01:42 pm" within 2 s, Back → cleared (11-s session left on the
-      emulator) → mode off. Observation (C16 behaviour, not changed): a newer banner interrupts the one showing, which comes
-      back afterwards for its full 4.5 s. Cleanup: emulators stopped (a leftover Java process on 8080 ended by its PID),
+      emulator) → mode off. Observation: a newer banner interrupted the one showing, which came back afterwards for its full
+      4.5 s (C16 behaviour; changed with the owner's "next", see "Banners in order" below). Cleanup: emulators stopped (a leftover Java process on 8080 ended by its PID),
       Android emulator shut down. F62: new debug build installed over the old one (data kept), Stoic started; no emulator
       line, no emulator prefs, the rules probe's `dump` read the account's 3 day documents from the real project.
     - Docs: `docs/rules-tests.md` (running, what's covered, what the rules can't check, the app check);
       `docs/firebase-setup.md` §11 (test before publishing). Checks: build + 376 unit tests + 123 rules tests.
+    - Banners in order (24 Dec 2026, the owner with C17's "next": "a new one waits for the current one to finish and
+      none shows twice"; approved with "next" the same day): `AlertBanners` keeps `BannerQueue(current, waiting)`: news joins the end of the line in the
+      order it happened (a batch sorted by `atMillis`); news of a kind and group already waiting merges into it in its
+      place; the banner on screen never changes, so news of its own kind waits as a new banner; at most 5 waiting, the
+      newest kept. `AlertBannerHost` calls `showNext()` when the spot is free, shows `current` 4.5 s + 0.4 s slide out,
+      then `finished(current)`; a tap, or leaving the page (Ranks, a session) while one is on screen, also counts as
+      shown (`DisposableEffect`). `takeAll()` (Stoic going to the background) returns only what never reached the screen.
+      Each tab page has its own host and two are composed while pages cross-fade, so `showNext()` returns the banner to
+      the host that took it and only that host shows it (found in review: otherwise the new page also showed the
+      leaving page's banner and, with nothing waiting, left it on screen). Tests: 3 new in `AlertBannersTest`
+      (replacing "newest first"), 378 in all. Android 9 emulator (made-up friends, top strip captured every ~0.25 s):
+      5 news in 2.6 s → Priya's cheer 2.0–6.3 s, "Leo and Maya joined … 4 members now" (Leo's join merged into Maya's
+      waiting one) 7.1–11.3, Priya's nudge 12.1–16.2, Maya's cheer (arrived during Priya's: waited) 17.0–21.4, then
+      20 s of nothing; Studio tapped mid-banner with nothing waiting → Studio clear; Profile tapped mid-banner with one
+      waiting → the waiting one on Profile, the first never again; Record opened mid-banner, Back → only the waiting
+      nudge. Cleanup: mode off ("signed in: nobody"), emulators stopped (the Firestore Java process by its PID), Android
+      emulator shut down. F62: new debug build installed, Stoic started. Sheet: scratchpad `banners-sheet.png`.
 18. Privacy controls: private profile, leave group, delete account and all synced data.
+    Owner's answers (24 Dec 2026): **private profile = week total only**: one "Private profile" switch; groups see only
+    the name and week total (the board needs them); today's time and "focusing now" are never sent; nobody can nudge a
+    private member (the rules refuse it, a nudge needs today's time); cheers still work; later it also keeps the user off
+    the Global ranking. **Delete account = account + synced data**: leaves every group (as Leave does), deletes every synced
+    day and the Firebase account; videos and sessions on the phone stay and Stoic keeps working offline; needs a
+    connection and a fresh Google pick (Firebase wants a recent sign-in). **A Privacy card in Settings** (signed in): Private
+    profile, "Show when I'm focusing" (moved in), the user's groups each with Leave; Delete account at the bottom of the
+    Account card; Leave in Ranks stays. **Delete tested on the emulator only**: rules tests first (the owner pastes the new
+    rules), the full delete with made-up friends on the Android 9 emulator; on the F62 the delete dialog is only opened and
+    cancelled, the real account is never deleted.
+    Built (24 Dec 2026), awaiting the owner's check; no Figma frames (phone/emulator stills). **The new `firestore.rules` must
+    be pasted in the console before a build with step 18 goes to anyone** (old rules: a private line is refused, Delete account
+    stops at the synced days before anything changed).
+    - Rules (`firestore.rules`): member lines may hold `private` (bool); when true no `todayDate`/`todaySeconds`/`focusingSince`/
+      `beatAt`; a nudge is refused when the target's line is private; `stats/{uid}/days` deletable by its owner. Tests:
+      `firestore-tests/test/privacy.test.js` (11) + days.test.js changed → 134 pass; 4 weakened copies all caught.
+      `friends.mjs` gained `private <name> [on|off]` and `days` (who still has synced days / a group list).
+    - Private profile: `UserSettings.privateProfile` (DataStore `private_profile`, default off); `StudyGroups.myStats` then
+      returns name + week only (`MemberStats.isPrivate`); `FirestoreGroupRepository.publish/newMember` write `private: true` and
+      delete the four fields (open lines delete `private`, which the old rules also allow); `GroupStatsPublisher` sends no
+      heartbeat while private and its stamp includes the flag; `GroupMember.isPrivate` read back; `Nudges.canNudge` false for a
+      private member; Ranks' member card "30m this week · Private profile" (no nudge), `whoSeesWhat(name, private)`.
+    - Settings: Privacy card (signed in): Private profile, "Show when I'm focusing" (moved in; off and faded with "Off while
+      your profile is private."), "Your study groups" rows (name, members, Leave → the Ranks leave dialog; "You left …");
+      "Delete account" (a quiet link, `TextAction`, under Sign out) → dialog `deleteAccountMessage(groupCount)` ("Keep it" /
+      "Delete account") → Google's account sheet → `DeleteAccount`; status line `deleteStatusText` (Deleting… / deleted /
+      offline / different Google account: <email> / couldn't be deleted completely). Texts in `SettingsText.kt`.
+    - `domain/usecase/DeleteAccount` (@Singleton, Mutex): confirm (`AccountRepository.confirm`: Stoic first compares the picked
+      token's `sub` (`data/account/GoogleTokens`) with the signed-in Google ID, so another person's token is never sent; then
+      `reauthenticate`, ERROR_USER_MISMATCH matched by error code: Firebase throws it as
+      FirebaseAuthInvalidCredentialsException) → `SyncSessions.deleteAll` (closes sync to that uid, deletes every day from the
+      server in batches of 400, forgets the records) → leave every group (`myGroupIds`, now its own server query with a limit so a
+      lagging listener can't answer it) → read the list again, account only when empty → `AccountRepository.delete` → forget the
+      alert marks. Any failure after the days reopens sync (the days come back). Logs without names. Phone data stays; the Profile
+      name (a local setting) stays too.
+    - `FirestoreGroupRepository.leave`: a refusal when the user's own list entry is already gone on the server = already left
+      (a lost answer that Firestore retried), logged "leave: already left".
+    - Debug: on the emulators `CredentialManagerGooglePicker` skips Google's sheet (`FirebaseEmulator.madeUpPick`: the signed-in
+      made-up account confirms itself; `EmulatorSwitchActivity --es mode confirmas --es name Zoe` makes the next pick someone
+      else, once). Release builds: always null (BuildConfig.DEBUG guard in `FirebaseEmulator`).
+    - Docs: privacy policy (short version, Private profile paragraph, nudges, stored data, Leave in Settings, the `createdBy`/
+      `goalSetBy` IDs a group keeps, in-app deletion with email kept as the fallback; still dated 24 Dec 2026; **not deployed**),
+      `docs/firebase-setup.md` §12 (paste the rules) + what Firebase stores, `docs/rules-tests.md` (privacy tests, weakened
+      copies, Delete account on the emulator, the emulator quirk), `docs/release-guide.md` Data safety (deletion in the app).
+    - Checks: build + 394 unit tests (`PrivacyTest.kt`: PrivateProfileTest 3, DeleteAccountTest 9 incl. a missed group in the
+      list read; `GoogleTokensTest` 3; a DataStore round trip) + 134 rules tests. Android 9 emulator (made-up friends): Leo
+      private → his nudge card gone, card "30m this week · Private profile", cheer sent; Sam private → all 3 lines "private
+      profile", Leo's nudge to Sam refused by the rules, Maya's cheer went, a 18-s recording sent no "focusing" (session
+      discarded), private off → today back; Leave from Privacy (Exam Crew, alone) → group and code gone; Delete with made-up Zoe
+      picked → "That's a different Google account… sam@example.com", no Zoe account created, nothing deleted; Delete → "Your
+      account was deleted…", days 0, own list 0, Night Owls kept Leo and Maya, Quiet Room and its code gone, Auth account gone;
+      Progress/Profile kept the 3 sessions, Ranks the sign-in card. Found and fixed on the way: (1) the mismatch exception class;
+      (2) the Auth emulator **creates an account** for a picked other Google account on re-sign-in (fixed by the `sub` check);
+      (3) the Firestore emulator fails writes after a listener lost access or an app process was killed (see
+      `docs/rules-tests.md`): a join reported failed though it worked, the live list then lagged and a delete **left 0 groups
+      and deleted the account** while Sam was still in Night Owls (fixed by the separate list query and the second list read;
+      unit-tested); (4) Delete now deletes the days first (old rules stop it before any change). Final build re-checked on a
+      fresh emulator run (2 groups → all gone). F62: final debug build installed; Settings shows the Privacy card ("You're not
+      in a study group.") and the dialog, opened and closed with "Keep it" (no confirm/delete in the log; still signed in).
+      Cleanup: emulator mode off, emulators stopped (leftover Firestore Java processes ended by PID), Android emulator shut
+      down, emulator logs deleted. Stills: scratchpad `c18-sheet.png`, `f62-c18.png` (may be cleared).
 19. Sunday wrap (last step of Part C): every Sunday a weekly summary card (group total vs goal, my hours,
     best day), shareable as a story with the existing export.
 
@@ -1512,7 +1590,9 @@ C16 (notifications) done (approved 24 Dec with "next"). App Distribution (the ow
 on the F62 (24 Dec 2026), committed by the owner (1cc2ca3); **0.5.0 (500) uploaded to "friends" on 24 Dec** at the owner's
 request ("publish the app in distribution"); hosting deployed the same day, so https://stoic-9a515.web.app/privacy is live.
 Every later upload needs the owner's OK. C17 (rules tests on the emulator + the app with made-up friends on the Android 9
-emulator) built and checked on 24 Dec 2026, waiting for the owner's "next"; then C18.** Goal: Strava's features that make sense for focus/study
+emulator) done (approved 24 Dec with "next", committed as 916750b); banners now queue in order (the owner's request with
+that "next"), approved with "next" on 24 Dec. C18 (privacy controls) built 24 Dec, awaiting the owner's check, the new rules
+pasted in the console, and the hosting deploy of the policy (ask first).** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

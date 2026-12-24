@@ -1,6 +1,7 @@
 package com.ayan.keepup.domain.repository
 
 import com.ayan.keepup.domain.model.Account
+import com.ayan.keepup.domain.model.DeleteProblem
 import com.ayan.keepup.domain.model.SignInProblem
 import kotlinx.coroutines.flow.StateFlow
 
@@ -20,4 +21,16 @@ interface AccountRepository {
 
     /** Signs out of Stoic (the Google account stays on the phone). Nothing on the phone is deleted. */
     suspend fun signOut()
+
+    /**
+     * Confirms it's the signed-in person with a fresh Google ID token (Part C step 18): Firebase
+     * deletes an account only shortly after a sign-in. Null when it worked.
+     */
+    suspend fun confirm(idToken: String): DeleteProblem?
+
+    /**
+     * Deletes the signed-in Firebase account itself, which signs out. Its synced data must go first:
+     * afterwards nobody may touch it any more. Null when it worked.
+     */
+    suspend fun delete(): DeleteProblem?
 }

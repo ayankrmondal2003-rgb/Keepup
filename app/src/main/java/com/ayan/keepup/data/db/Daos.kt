@@ -182,4 +182,7 @@ interface SyncDao {
 
     @Query("DELETE FROM synced_sessions WHERE uid = :uid AND sessionKey = :key")
     suspend fun delete(uid: String, key: String)
+
+    @Query("DELETE FROM synced_sessions WHERE uid = :uid")
+    suspend fun deleteAccount(uid: String)
 }

@@ -76,4 +76,23 @@ class DataStoreSettingsRepositoryTest {
         assertNull(DataStoreGroupMemory.decode("{not json"))
         assertEquals(marks, DataStoreGroupMemory.decode(DataStoreGroupMemory.encode(marks)))
     }
+
+    @Test
+    fun `the private profile starts off and is remembered, and a deleted account's memory is forgotten (step 18)`() = runTest {
+        val file = File(folder.root, "settings.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = DataStoreSettingsRepository(dataStore)
+        assertFalse(repo.settings.first().privateProfile)
+        repo.setPrivateProfile(true)
+        assertTrue(repo.settings.first().privateProfile)
+
+        val memory = DataStoreGroupMemory(dataStore)
+        memory.setAlertMarks(AlertMarks("me", 1_000L, mapOf("g1" to GroupMarks(4, 900L))))
+        memory.setLastPublished("me|Ayan|20261221|300|0|0|null|true")
+        memory.forget()
+        assertNull(memory.alertMarks.first())
+        assertNull(memory.lastPublished())
+        // Settings in the same file stay.
+        assertTrue(repo.settings.first().privateProfile)
+    }
 }

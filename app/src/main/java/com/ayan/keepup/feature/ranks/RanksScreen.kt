@@ -165,7 +165,7 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             placeholder = "Night Owls",
             confirmText = "Create",
             maxLength = Group.MAX_NAME_LENGTH,
-            helper = whoSeesWhat(state.myName),
+            helper = whoSeesWhat(state.myName, state.myPrivate),
             onConfirm = { viewModel.create(it); close() },
             onDismiss = close,
         )
@@ -212,7 +212,7 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
     state.activity.joinPreview?.let { preview ->
         StoicConfirmDialog(
             title = "Join ${preview.name}?",
-            message = whoSeesWhat(state.myName),
+            message = whoSeesWhat(state.myName, state.myPrivate),
             confirmText = "Join",
             dismissText = "Cancel",
             onConfirm = viewModel::confirmJoin,
@@ -572,7 +572,7 @@ internal fun MemberDialog(member: GroupMember, state: RanksUiState, onCheer: () 
             Spacer(Modifier.height(10.dp))
             Text(member.name, style = StoicType.SectionTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            Text(memberStatsText(weekSeconds, todaySeconds), style = StoicType.Body, color = StoicColors.Muted, textAlign = TextAlign.Center)
+            Text(memberStatsText(weekSeconds, todaySeconds, member.isPrivate), style = StoicType.Body, color = StoicColors.Muted, textAlign = TextAlign.Center)
             if (focusing) {
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -237,6 +237,10 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
         state.value = state.value.copy(showFocusing = enabled)
     }
 
+    override suspend fun setPrivateProfile(enabled: Boolean) {
+        state.value = state.value.copy(privateProfile = enabled)
+    }
+
     override suspend fun setNotesSeenAt(millis: Long) {
         state.value = state.value.copy(notesSeenAt = maxOf(state.value.notesSeenAt, millis))
     }
@@ -321,6 +325,23 @@ class FakeAccountRepository(
         signOuts++
         current.value = null
     }
+
+    /** Step 18: [confirmProblem] / [deleteProblem] answer the next calls; [calls] records them in order. */
+    var confirmProblem: com.ayan.keepup.domain.model.DeleteProblem? = null
+    var deleteProblem: com.ayan.keepup.domain.model.DeleteProblem? = null
+    val calls = mutableListOf<String>()
+
+    override suspend fun confirm(idToken: String): com.ayan.keepup.domain.model.DeleteProblem? {
+        calls += "confirm $idToken"
+        return confirmProblem
+    }
+
+    override suspend fun delete(): com.ayan.keepup.domain.model.DeleteProblem? {
+        calls += "delete"
+        val problem = deleteProblem
+        if (problem == null) current.value = null
+        return problem
+    }
 }
 
 /** Part C: Android's account sheet, answering with [next]. */
@@ -346,6 +367,7 @@ class FakeSyncRecordRepository : com.ayan.keepup.domain.repository.SyncRecordRep
     override fun observe(uid: String) = kotlinx.coroutines.flow.flow { changes.collect { emit(records(uid)) } }
     override suspend fun put(uid: String, record: com.ayan.keepup.domain.model.SyncRecord) { rows[uid to record.key] = record; changes.value++ }
     override suspend fun remove(uid: String, key: String) { rows.remove(uid to key); changes.value++ }
+    override suspend fun removeAll(uid: String) { rows.keys.removeAll { it.first == uid }; changes.value++ }
 }
 
 /**
@@ -367,6 +389,12 @@ class FakeDayServer(override val available: Boolean = true) : com.ayan.keepup.do
 
     override suspend fun remove(uid: String, day: Int, key: String) =
         change(uid, day) { com.ayan.keepup.domain.usecase.DayRules.remove(it, key) }
+
+    override suspend fun deleteAll(uid: String): com.ayan.keepup.domain.model.SyncProblem? {
+        down?.let { return it }
+        days.keys.removeAll { it.first == uid }
+        return null
+    }
 
     private fun change(
         uid: String,
@@ -422,7 +450,7 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
             val lines = groups[groupId]?.members.orEmpty().map { (uid, s) ->
                 com.ayan.keepup.domain.model.GroupMember(
                     uid, s.name, s.weekStart, s.weekSeconds, s.todayDate, s.todaySeconds, s.focusingSince, beats["$groupId/$uid"],
-                    joinedAt["$groupId/$uid"],
+                    joinedAt["$groupId/$uid"], isPrivate = s.isPrivate,
                 )
             }
             emit(com.ayan.keepup.domain.model.Live.Ready(lines))
@@ -481,7 +509,14 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
         com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
     }
 
-    override suspend fun myGroupIds(uid: String) = answer { com.ayan.keepup.domain.model.GroupResult.Ok(joinedBy[uid].orEmpty().toList()) }
+    /** Step 18: the next list read answers this instead (a read that missed a group), once. */
+    var staleIdsOnce: List<String>? = null
+
+    override suspend fun myGroupIds(uid: String) = answer {
+        val ids = staleIdsOnce ?: joinedBy[uid].orEmpty().toList()
+        staleIdsOnce = null
+        com.ayan.keepup.domain.model.GroupResult.Ok(ids)
+    }
 
     override suspend fun publish(uid: String, groupId: String, me: com.ayan.keepup.domain.model.MemberStats) = answer {
         groups.getValue(groupId).members[uid] = me
@@ -505,6 +540,7 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
     private fun lines(groupId: String) = groups[groupId]?.members.orEmpty().map { (uid, s) ->
         com.ayan.keepup.domain.model.GroupMember(
             uid, s.name, s.weekStart, s.weekSeconds, s.todayDate, s.todaySeconds, s.focusingSince, beats["$groupId/$uid"], joinedAt["$groupId/$uid"],
+            isPrivate = s.isPrivate,
         )
     }
 
@@ -546,10 +582,10 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
 
     override fun notesSent(uid: String, groupId: String, day: Int) = noteList(groupId) { it.from == uid && it.day == day }
 
-    /** As the rules: one of each kind a day; a nudge only to someone with under a minute that day. */
+    /** As the rules: one of each kind a day; a nudge only to someone with under a minute that day and an open profile. */
     override suspend fun send(note: com.ayan.keepup.domain.model.GroupNote) = answer {
         val target = groups[note.groupId]?.members?.get(note.to)
-        val focused = target != null && target.todayDate == note.day && target.todaySeconds >= 60
+        val focused = target != null && (target.isPrivate || (target.todayDate == note.day && target.todaySeconds >= 60))
         if (note.id in notes || target == null || (note.type == com.ayan.keepup.domain.model.NoteType.NUDGE && focused)) {
             com.ayan.keepup.domain.model.GroupResult.Problem(com.ayan.keepup.domain.model.GroupProblem.NOT_ALLOWED)
         } else {
@@ -575,6 +611,10 @@ class FakeGroupMemory : com.ayan.keepup.domain.repository.GroupMemoryRepository 
     override suspend fun setAlertMarks(marks: com.ayan.keepup.domain.model.AlertMarks) { this.marks.value = marks }
     override suspend fun lastPublished(): String? = published
     override suspend fun setLastPublished(stamp: String?) { published = stamp }
+    override suspend fun forget() {
+        marks.value = null
+        published = null
+    }
 }
 
 /** Notifications in memory (step 16): what [show] would put in the shade, merged as the real one does. */

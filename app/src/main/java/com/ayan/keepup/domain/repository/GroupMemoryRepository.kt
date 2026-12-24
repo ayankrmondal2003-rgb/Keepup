@@ -18,4 +18,7 @@ interface GroupMemoryRepository {
     suspend fun lastPublished(): String?
 
     suspend fun setLastPublished(stamp: String?)
+
+    /** Forgets both (the account was deleted, step 18). */
+    suspend fun forget()
 }

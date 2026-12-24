@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Stoic's Cloud Firestore security rules (Part C steps 14, 15a, 15b and 16).
+// Stoic's Cloud Firestore security rules (Part C steps 14, 15a, 15b, 16 and 18).
 // To publish: Firebase console → Firestore Database → Rules → replace everything with this file → Publish.
 // Tests (Part C step 17): firestore-tests/, `npm test` on the emulator (docs/rules-tests.md). Run them
 // before every publish; the tests write exactly what the app writes.
@@ -25,6 +25,8 @@ rules_version = '2';
 //   - remove one session: the total drops by exactly its focus time;
 //   - change one session's category, nothing else.
 // The app checks the same before writing (DayRules in domain/usecase/SessionSync.kt).
+// Its owner may delete a day: only "Delete account" does (step 18), with all of them, before the
+// account itself goes.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -37,7 +39,7 @@ service cloud.firestore {
         addsOneSession(day, resource.data, request.resource.data)
         || removesOneSession(resource.data, request.resource.data)
         || recategorizesOneSession(resource.data, request.resource.data));
-      allow delete: if false;
+      allow delete: if isOwner(uid);
     }
 
     function isOwner(uid) {
@@ -126,9 +128,11 @@ service cloud.firestore {
     //                                  weeklyGoalHours?, goalSetBy? (a uid),
     //                                  goalReachedWeek? (the Monday, yyyymmdd, step 16) }      its members read it
     //   groups/{gid}/members/{uid} = { name, code, joinedAt, weekStart, weekSeconds, updatedAt,
-    //                                  todayDate?, todaySeconds?, focusingSince?, beatAt? }       its members read them;
-    //                                each member writes only their own line (name, this week's and today's focus
-    //                                time, and while recording when they started + a heartbeat at server time)
+    //                                  todayDate?, todaySeconds?, focusingSince?, beatAt?, private? }  its members read
+    //                                them; each member writes only their own line (name, this week's and today's focus
+    //                                time, and while recording when they started + a heartbeat at server time). A
+    //                                private line (step 18: private: true) has no today and no "focusing now", and
+    //                                nobody can nudge its member
     //   groups/{gid}/notes/{type_from_to_day} = { type, from, fromName, to, day, at }  a cheer or nudge; only its
     //                                sender and receiver read it, either deletes it, one of each kind a day
     //   inviteCodes/{code}         = { groupId, name }  anyone signed in who knows a code can read it; nobody can list them
@@ -167,7 +171,7 @@ service cloud.firestore {
 
     function validMember(d) {
       return d.keys().hasOnly(['name', 'code', 'joinedAt', 'weekStart', 'weekSeconds', 'updatedAt',
-                               'todayDate', 'todaySeconds', 'focusingSince', 'beatAt'])
+                               'todayDate', 'todaySeconds', 'focusingSince', 'beatAt', 'private'])
         && d.keys().hasAll(['name', 'code', 'joinedAt', 'weekStart', 'weekSeconds', 'updatedAt'])
         && validName(d.name)
         && d.code is string
@@ -179,6 +183,9 @@ service cloud.firestore {
         && (d.get('focusingSince', null) == null
           || (d.focusingSince is timestamp && d.focusingSince <= request.time + duration.value(10, 'm')))
         && (d.get('beatAt', null) == null || d.beatAt is timestamp)
+        && d.get('private', false) is bool
+        // A private profile (step 18) shares only the name and the week: no today, no "focusing now".
+        && (d.get('private', false) == false || !d.keys().hasAny(['todayDate', 'todaySeconds', 'focusingSince', 'beatAt']))
         && d.updatedAt == request.time;
     }
 
@@ -194,8 +201,9 @@ service cloud.firestore {
         || day == dayNumber(request.time + duration.value(14, 'h'));
     }
 
-    // A cheer to anyone, or a nudge to someone with under a minute of focus on that day; signed with
-    // the sender's own name in the group; the document's ID makes it one of each kind per day.
+    // A cheer to anyone, or a nudge to someone with under a minute of focus on that day who doesn't
+    // keep a private profile (step 18: their line has no today); signed with the sender's own name in
+    // the group; the document's ID makes it one of each kind per day.
     function validNote(gid, noteId, n) {
       return n.keys().hasOnly(['type', 'from', 'fromName', 'to', 'day', 'at'])
         && n.keys().hasAll(['type', 'from', 'fromName', 'to', 'day', 'at'])
@@ -208,8 +216,9 @@ service cloud.firestore {
         && exists(memberPath(gid, n.to))
         && n.fromName == get(memberPath(gid, request.auth.uid)).data.name
         && (n.type == 'cheer'
-          || get(memberPath(gid, n.to)).data.get('todayDate', 0) != n.day
-          || get(memberPath(gid, n.to)).data.get('todaySeconds', 0) < 60);
+          || (get(memberPath(gid, n.to)).data.get('private', false) == false
+            && (get(memberPath(gid, n.to)).data.get('todayDate', 0) != n.day
+              || get(memberPath(gid, n.to)).data.get('todaySeconds', 0) < 60)));
     }
 
     match /groups/{gid} {
@@ -280,11 +289,12 @@ service cloud.firestore {
             || (exists(groupPath(gid))
               && getAfter(groupPath(gid)).data.memberCount == get(groupPath(gid)).data.memberCount + 1));
 
-        // A member updates only their own name, focus times and "focusing now"; a heartbeat is server time.
+        // A member updates only their own name, focus times, "focusing now" and whether their profile is
+        // private (step 18); a heartbeat is server time.
         allow update: if isOwner(uid)
           && validMember(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
-            ['name', 'weekStart', 'weekSeconds', 'todayDate', 'todaySeconds', 'focusingSince', 'beatAt', 'updatedAt'])
+            ['name', 'weekStart', 'weekSeconds', 'todayDate', 'todaySeconds', 'focusingSince', 'beatAt', 'updatedAt', 'private'])
           && (!('beatAt' in request.resource.data.diff(resource.data).affectedKeys())
             || request.resource.data.beatAt == request.time);
 

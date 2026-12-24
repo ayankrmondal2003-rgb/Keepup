@@ -40,7 +40,8 @@ import kotlinx.coroutines.launch
 /**
  * Keeps the user's line in each of their groups current (Part C step 15a), while Stoic runs: their
  * name, this week's and today's focus time as synced to the account, and "focusing now" (step 15b).
- * Writes when a sync records a change, the Profile name or the "show focusing" setting changes, a
+ * Writes when a sync records a change, the Profile name, the "show focusing" or the private profile
+ * setting (step 18: then only the name and week, never "focusing now") changes, a
  * new day starts, or recording starts or stops; while recording, again every 5 minutes (the
  * heartbeat other phones check). Skips groups that already have these numbers from this run of the
  * app, and (step 16) the whole run when an earlier run already wrote them to every group: the
@@ -83,10 +84,13 @@ class GroupStatsPublisher @Inject constructor(
                             records.observe(account.uid)
                                 .map { list -> list.filter { it.refused == null }.map { it.day to it.credited } }
                                 .distinctUntilChanged(),
-                            settings.settings.map { it.displayName to it.showFocusing }.distinctUntilChanged(),
+                            settings.settings.map { Triple(it.displayName, it.showFocusing, it.privateProfile) }.distinctUntilChanged(),
                             days(),
                             heartbeats(),
-                        ) { _, names, _, beat -> Triggered(account, if (names.second) beat else null) }
+                        ) { _, shown, _, beat ->
+                            // "Focusing now" only with the switch on and an open profile.
+                            Triggered(account, if (shown.second && !shown.third) beat else null)
+                        }
                     }
                 }
                 .collectLatest { trigger ->
@@ -138,7 +142,7 @@ class GroupStatsPublisher @Inject constructor(
 
     /** The account and every number of the line (a heartbeat-free line). */
     private fun lineStamp(uid: String, me: MemberStats) =
-        "$uid|${me.name}|${me.weekStart}|${me.weekSeconds}|${me.todayDate}|${me.todaySeconds}|${me.focusingSince}"
+        "$uid|${me.name}|${me.weekStart}|${me.weekSeconds}|${me.todayDate}|${me.todaySeconds}|${me.focusingSince}|${me.isPrivate}"
 
     private suspend fun sessionStart(id: Long): Long =
         sessionStarts.getOrPut(id) { sessions.getSession(id)?.startTimeMillis ?: time.currentTimeMillis() }

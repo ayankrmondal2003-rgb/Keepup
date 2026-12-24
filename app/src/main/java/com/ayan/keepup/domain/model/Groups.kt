@@ -54,6 +54,11 @@ data class GroupMember(
     val beatAt: Long? = null,
     /** When they joined (server time, epoch ms); step 16 reads it to name new members. */
     val joinedAt: Long? = null,
+    /**
+     * A private profile (step 18): the line holds only the name and week, so [todayDate] and
+     * [focusingSince] are empty, and nobody can nudge them.
+     */
+    val isPrivate: Boolean = false,
 )
 
 /** What this phone publishes about its user to each of their groups. */
@@ -65,6 +70,8 @@ data class MemberStats(
     val todaySeconds: Long = 0,
     /** When the session being recorded started (epoch ms); null when not recording or hidden. */
     val focusingSince: Long? = null,
+    /** Settings → Privacy → Private profile (step 18): only [name] and the week are sent. */
+    val isPrivate: Boolean = false,
 )
 
 /** A cheer or nudge for the user, with the name of the group it came in. */

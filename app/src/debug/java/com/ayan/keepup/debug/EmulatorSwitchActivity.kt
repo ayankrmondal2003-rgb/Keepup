@@ -11,7 +11,6 @@ import com.ayan.keepup.data.account.awaitResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 /**
  * Debug builds only (Part C step 17): points this device's Stoic at the Firebase emulators on the
@@ -21,12 +20,17 @@ import org.json.JSONObject
  *
  *   adb shell am start -n com.ayan.keepup/.debug.EmulatorSwitchActivity --es mode on [--es host 10.0.2.2]
  *   adb shell am start -n com.ayan.keepup/.debug.EmulatorSwitchActivity --es mode signin --es name Sam
+ *   adb shell am start -n com.ayan.keepup/.debug.EmulatorSwitchActivity --es mode confirmas --es name Leo
  *   adb shell am start -n com.ayan.keepup/.debug.EmulatorSwitchActivity --es mode status
  *   adb shell am start -n com.ayan.keepup/.debug.EmulatorSwitchActivity --es mode off
  *
  * "on" refuses while a real account is signed in (sign out in Settings first), so the owner's
  * account never meets the emulators. "on" and "off" end Stoic's process: Firebase reads the
  * setting only at launch, so the next start uses it.
+ *
+ * Step 18: on the emulators Google's account sheet is skipped (there is no Google account): the
+ * signed-in made-up account confirms itself for Delete account. "confirmas" makes the next pick
+ * another made-up person, once, to see the "different Google account" message.
  */
 class EmulatorSwitchActivity : ComponentActivity() {
 
@@ -54,6 +58,16 @@ class EmulatorSwitchActivity : ComponentActivity() {
                 Log.i(TAG, "emulators off (the real project again): Stoic stops now, start it again")
                 restart()
             }
+            "confirmas" -> {
+                if (host == null) {
+                    Log.w(TAG, "only on the emulators (mode on first)")
+                } else {
+                    val name = intent.getStringExtra("name") ?: "Leo"
+                    prefs.edit().putString(FirebaseEmulator.KEY_NEXT_PICK, name).commit()
+                    Log.i(TAG, "the next account pick is the made-up \"$name\"")
+                }
+                finish()
+            }
             "signin" -> {
                 if (host == null) {
                     Log.w(TAG, "emulators are off: made-up accounts only work there (nothing changed)")
@@ -75,13 +89,7 @@ class EmulatorSwitchActivity : ComponentActivity() {
      * signature), so this signs in the same way the app does after Google's account picker.
      */
     private fun signIn(auth: FirebaseAuth, name: String) {
-        val id = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        val token = JSONObject()
-            .put("sub", "test-$id")
-            .put("email", "$id@example.com")
-            .put("email_verified", true)
-            .put("name", name)
-            .toString()
+        val token = FirebaseEmulator.madeUpToken(name)
         lifecycleScope.launch {
             try {
                 val user = auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).awaitResult().user

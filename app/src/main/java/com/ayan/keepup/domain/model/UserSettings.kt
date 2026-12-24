@@ -36,6 +36,11 @@ data class UserSettings(
     val crashReports: Boolean = true,
     /** Study groups see "focusing now" while this phone records (Part C step 15b): on by default, Settings → Study groups. */
     val showFocusing: Boolean = true,
+    /**
+     * Settings → Privacy → Private profile (Part C step 18), off by default: study groups then see only the
+     * name and this week's focus time (no today, no "focusing now"), and nobody can nudge the user.
+     */
+    val privateProfile: Boolean = false,
     /** Cheers and nudges sent up to this server time (epoch ms) were closed on Ranks (step 15b). */
     val notesSeenAt: Long = 0L,
     /** Settings → Notifications (Part C step 16): which kinds notify, each on by default. */

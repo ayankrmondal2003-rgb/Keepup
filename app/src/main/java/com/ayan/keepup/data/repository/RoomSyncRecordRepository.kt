@@ -37,4 +37,6 @@ class RoomSyncRecordRepository @Inject constructor(private val dao: SyncDao) : S
     )
 
     override suspend fun remove(uid: String, key: String) = dao.delete(uid, key)
+
+    override suspend fun removeAll(uid: String) = dao.deleteAccount(uid)
 }

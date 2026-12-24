@@ -282,9 +282,9 @@ describe('an existing day', () => {
     await assertFails(write(withCategory(oneSession, KEY, 'x'.repeat(41))));
   });
 
-  it('can never be deleted', async () => {
-    await assertFails(deleteDoc(dayRef(alice(), 'alice', DAY_ID)));
+  it('is deleted only by its owner (Delete account, step 18)', async () => {
     await assertFails(deleteDoc(dayRef(as(env, 'mallory'), 'alice', DAY_ID)));
+    await assertSucceeds(deleteDoc(dayRef(alice(), 'alice', DAY_ID)));
   });
 
   it("nobody else can add to it", async () => {

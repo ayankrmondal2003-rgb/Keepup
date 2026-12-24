@@ -156,6 +156,20 @@ class FirestoreGroupRepository @Inject constructor(
     }
 
     override suspend fun leave(uid: String, groupId: String): GroupResult<Unit> = call("leave") { db ->
+        try {
+            leaveNow(db, uid, groupId)
+        } catch (e: FirebaseFirestoreException) {
+            // Refused, but maybe because it already happened: a leave whose answer got lost (a dropped
+            // connection; on the emulator, a closed listener) is tried again by Firestore, and by then
+            // the group is no longer readable. Gone from the user's own list (from the server) = left.
+            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+            if (myGroup(db, uid, groupId).get(Source.SERVER).awaitResult().exists()) throw e
+            log.info(TAG, "leave: already left")
+        }
+        GroupResult.Ok(Unit)
+    }
+
+    private suspend fun leaveNow(db: FirebaseFirestore, uid: String, groupId: String) {
         val ref = db.collection("groups").document(groupId)
         // Cheers and nudges go first, while the rules still see a member: the last member takes all
         // of the group's with it (Firestore doesn't delete a document's subcollections with it),
@@ -185,7 +199,6 @@ class FirestoreGroupRepository @Inject constructor(
                 null
             },
         ).awaitResult()
-        GroupResult.Ok(Unit)
     }
 
     override suspend fun publish(uid: String, groupId: String, me: MemberStats): GroupResult<Unit> = call("publish") { db ->
@@ -193,13 +206,20 @@ class FirestoreGroupRepository @Inject constructor(
             "name" to me.name,
             "weekStart" to me.weekStart.toLong(),
             "weekSeconds" to me.weekSeconds,
-            "todayDate" to me.todayDate.toLong(),
-            "todaySeconds" to me.todaySeconds,
-            "focusingSince" to me.focusingSince?.let { Timestamp(Date(it)) },
             "updatedAt" to FieldValue.serverTimestamp(),
         )
-        // The heartbeat: only while focusing, so it never tells the group when the app was last open.
-        if (me.focusingSince != null) line["beatAt"] = FieldValue.serverTimestamp()
+        if (me.isPrivate) {
+            // A private profile (step 18): today and "focusing now" are taken off the line, which says so.
+            line["private"] = true
+            PRIVATE_FIELDS.forEach { line[it] = FieldValue.delete() }
+        } else {
+            line["todayDate"] = me.todayDate.toLong()
+            line["todaySeconds"] = me.todaySeconds
+            line["focusingSince"] = me.focusingSince?.let { Timestamp(Date(it)) }
+            line["private"] = FieldValue.delete()
+            // The heartbeat: only while focusing, so it never tells the group when the app was last open.
+            if (me.focusingSince != null) line["beatAt"] = FieldValue.serverTimestamp()
+        }
         db.collection("groups").document(groupId).collection("members").document(uid).update(line).awaitResult()
         GroupResult.Ok(Unit)
     }
@@ -316,20 +336,33 @@ class FirestoreGroupRepository @Inject constructor(
     private fun notes(db: FirebaseFirestore, groupId: String) = db.collection("groups").document(groupId).collection("notes")
 
     override suspend fun myGroupIds(uid: String): GroupResult<List<String>> = call("list") { db ->
-        val snapshot = db.collection("users").document(uid).collection("groups").get().awaitResult()
+        // From the server: offline this fails instead of answering from memory, and "Delete account"
+        // (step 18) needs every group, also one joined on another phone. The limit (never reached) makes
+        // it a query of its own: the same query as the live list would be answered from that listener's
+        // view, which can lag (seen on the emulator after a write it failed to announce).
+        val snapshot = db.collection("users").document(uid).collection("groups")
+            .limit(LIST_LIMIT).get(Source.SERVER).awaitResult()
         GroupResult.Ok(snapshot.documents.map { it.id })
     }
 
-    private fun newMember(me: MemberStats, code: String) = mapOf(
-        "name" to me.name,
-        "code" to code,
-        "joinedAt" to FieldValue.serverTimestamp(),
-        "weekStart" to me.weekStart.toLong(),
-        "weekSeconds" to me.weekSeconds,
-        "todayDate" to me.todayDate.toLong(),
-        "todaySeconds" to me.todaySeconds,
-        "updatedAt" to FieldValue.serverTimestamp(),
-    )
+    private fun newMember(me: MemberStats, code: String): Map<String, Any> {
+        val line = mutableMapOf<String, Any>(
+            "name" to me.name,
+            "code" to code,
+            "joinedAt" to FieldValue.serverTimestamp(),
+            "weekStart" to me.weekStart.toLong(),
+            "weekSeconds" to me.weekSeconds,
+            "updatedAt" to FieldValue.serverTimestamp(),
+        )
+        // A private profile (step 18) joins with the name and week only.
+        if (me.isPrivate) {
+            line["private"] = true
+        } else {
+            line["todayDate"] = me.todayDate.toLong()
+            line["todaySeconds"] = me.todaySeconds
+        }
+        return line
+    }
 
     private fun myGroup(db: FirebaseFirestore, uid: String, groupId: String) =
         db.collection("users").document(uid).collection("groups").document(groupId)
@@ -417,6 +450,7 @@ class FirestoreGroupRepository @Inject constructor(
             focusingSince = time("focusingSince"),
             beatAt = time("beatAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
             joinedAt = time("joinedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
+            isPrivate = get("private") == true,
         )
     }
 
@@ -438,5 +472,11 @@ class FirestoreGroupRepository @Inject constructor(
         const val TAG = "KeepupGroups"
         const val CODE_ATTEMPTS = 5
         const val BATCH_LIMIT = 400
+
+        /** More than anyone's groups (the app allows 10): only there to make [myGroupIds] its own query. */
+        const val LIST_LIMIT = 1_000L
+
+        /** What a private line (step 18) doesn't have. */
+        val PRIVATE_FIELDS = listOf("todayDate", "todaySeconds", "focusingSince", "beatAt")
     }
 }

@@ -42,6 +42,13 @@ class DataStoreGroupMemory @Inject constructor(
         dataStore.edit { if (stamp == null) it.remove(Keys.LastPublished) else it[Keys.LastPublished] = stamp }
     }
 
+    override suspend fun forget() {
+        dataStore.edit {
+            it.remove(Keys.AlertMarks)
+            it.remove(Keys.LastPublished)
+        }
+    }
+
     @Serializable
     private data class MarksJson(val uid: String, val notesAfter: Long, val groups: Map<String, GroupJson> = emptyMap())
 

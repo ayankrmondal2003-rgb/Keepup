@@ -288,35 +288,69 @@ class BackgroundAlerts @Inject constructor(
     }
 }
 
+/** The banner on screen now (null: none) and the news waiting its turn, oldest first. */
+data class BannerQueue(val current: GroupAlert? = null, val waiting: List<GroupAlert> = emptyList()) {
+    val isEmpty: Boolean get() = current == null && waiting.isEmpty()
+}
+
 /**
- * Group news waiting to be shown inside the open app (step 16), newest first, one per kind per
- * group (a newer one takes in the names of the one waiting). The tab pages show the first as a
- * banner; Ranks shows it all already, so opening it clears them.
+ * Group news shown inside the open app (step 16) as banners, one after another in the order it
+ * arrived: new news waits until the banner on screen has finished, so none is cut short or shown
+ * twice. News still waiting takes in a newer one of the same kind and group ("Leo and Maya cheered
+ * you on"); the banner on screen never changes. The tab pages show [BannerQueue.current]; Ranks
+ * shows all the news itself, so opening it clears everything.
  */
 @Singleton
 class AlertBanners @Inject constructor() {
-    private val queue = MutableStateFlow<List<GroupAlert>>(emptyList())
-    val pending: StateFlow<List<GroupAlert>> = queue.asStateFlow()
+    private val state = MutableStateFlow(BannerQueue())
+    val queue: StateFlow<BannerQueue> = state.asStateFlow()
 
+    /** New news joins the end of the line, or the waiting news of the same kind and group. */
     fun offer(alerts: List<GroupAlert>) {
-        if (alerts.isNotEmpty()) queue.update { merge(it, alerts) }
+        if (alerts.isNotEmpty()) state.update { it.copy(waiting = enqueue(it.waiting, alerts)) }
     }
 
-    fun shown(key: String) = queue.update { list -> list.filterNot { it.key == key } }
+    /**
+     * The banner spot is free: the oldest waiting news goes on screen, returned to the page that
+     * took it (null when one is on screen already or nothing waits). Only that page shows it: while
+     * two tab pages cross-fade, both see the same queue.
+     */
+    fun showNext(): GroupAlert? {
+        var taken: GroupAlert? = null
+        state.update { q ->
+            taken = null // update may run this more than once
+            if (q.current != null || q.waiting.isEmpty()) {
+                q
+            } else {
+                taken = q.waiting.first()
+                BannerQueue(current = q.waiting.first(), waiting = q.waiting.drop(1))
+            }
+        }
+        return taken
+    }
 
-    fun takeAll(): List<GroupAlert> = queue.getAndUpdate { emptyList() }
+    /** [alert] has been on screen (its time ran out, it was tapped, or the page went away): never again. */
+    fun finished(alert: GroupAlert) = state.update { q -> if (q.current == alert) q.copy(current = null) else q }
+
+    /** The news that never reached the screen, for notifications when the app goes to the background. */
+    fun takeAll(): List<GroupAlert> = state.getAndUpdate { BannerQueue() }.waiting
 
     fun clear() {
-        queue.value = emptyList()
+        state.value = BannerQueue()
     }
 
     companion object {
         const val MAX_WAITING = 5
 
-        fun merge(waiting: List<GroupAlert>, incoming: List<GroupAlert>): List<GroupAlert> {
-            val byKey = LinkedHashMap<String, GroupAlert>()
-            (incoming + waiting).forEach { alert -> byKey[alert.key] = byKey[alert.key]?.mergedWith(alert) ?: alert }
-            return byKey.values.sortedByDescending { it.atMillis }.take(MAX_WAITING)
+        /** [waiting] with [incoming] added in the order it happened; at most [MAX_WAITING], the newest kept. */
+        fun enqueue(waiting: List<GroupAlert>, incoming: List<GroupAlert>): List<GroupAlert> {
+            val line = waiting.toMutableList()
+            incoming.sortedBy { it.atMillis }.forEach { alert ->
+                val same = line.indexOfFirst { it.key == alert.key }
+                // Same kind and group already waiting: one banner with both names, in the first one's place.
+                if (same >= 0) line[same] = alert.mergedWith(line[same]) else line += alert
+            }
+            return line.takeLast(MAX_WAITING)
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -70,14 +71,16 @@ class AlertBannerViewModel @Inject constructor(
     private val banners: AlertBanners,
     private val pendingGroup: PendingGroupOpen,
 ) : ViewModel() {
-    val pending = banners.pending
+    val queue = banners.queue
 
-    fun shown(alert: GroupAlert) = banners.shown(alert.key)
+    fun showNext() = banners.showNext()
+
+    fun finished(alert: GroupAlert) = banners.finished(alert)
 
     /** A tapped banner: Ranks on its group. */
     fun open(alert: GroupAlert) {
         pendingGroup.offer(alert.groupId)
-        banners.shown(alert.key)
+        banners.finished(alert)
     }
 
     /** Ranks shows cheers, nudges, members and the goal itself. */
@@ -85,29 +88,43 @@ class AlertBannerViewModel @Inject constructor(
 }
 
 /**
- * The banner over Progress, Studio and Profile (step 16): the newest waiting news slides in at the
- * top, stays [BANNER_MS] and slides away; a tap opens Ranks on its group. On Ranks nothing shows
- * (it has the news already) and what waits is cleared. Never during a session: the camera, breaks
- * and the time-lapse studio are not tab pages.
+ * The banner over Progress, Studio and Profile (step 16): waiting news slides in at the top one at
+ * a time, oldest first, stays [BANNER_MS] and slides away before the next one comes; a tap opens
+ * Ranks on its group. On Ranks nothing shows (it has the news already) and what waits is cleared.
+ * Never during a session: the camera, breaks and the time-lapse studio are not tab pages.
  */
 @Composable
 fun BoxScope.AlertBannerHost(onRanks: Boolean, onOpenRanks: () -> Unit, viewModel: AlertBannerViewModel = hiltViewModel()) {
-    val pending by viewModel.pending.collectAsStateWithLifecycle()
+    val queue by viewModel.queue.collectAsStateWithLifecycle()
     if (onRanks) {
-        LaunchedEffect(pending) { if (pending.isNotEmpty()) viewModel.clear() }
+        LaunchedEffect(queue) { if (!queue.isEmpty) viewModel.clear() }
         return
     }
-    val current = pending.firstOrNull()
+    // The spot is free and news waits: this page takes the oldest. Each tab page has its own host and
+    // two of them are on screen while the pages cross-fade, so a page shows only the banner it took.
+    var mine by remember { mutableStateOf<GroupAlert?>(null) }
+    LaunchedEffect(queue) {
+        if (queue.current == null && queue.waiting.isNotEmpty()) viewModel.showNext()?.let { mine = it }
+    }
+    // Null once it has finished, or when Ranks cleared everything: then it slides away.
+    val current = mine?.takeIf { it == queue.current }
     var shown by remember { mutableStateOf<GroupAlert?>(null) }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(current) {
-        if (current == null) return@LaunchedEffect
+        if (current == null) {
+            visible = false
+            return@LaunchedEffect
+        }
         shown = current
         visible = true
         delay(BANNER_MS)
         visible = false
-        delay(400) // the slide out
-        viewModel.shown(current)
+        delay(400) // the slide out, before the next one slides in
+        viewModel.finished(current)
+    }
+    // Leaving the page with a banner on screen (Ranks, a session) counts as seen: it never comes back.
+    DisposableEffect(current) {
+        onDispose { if (current != null) viewModel.finished(current) }
     }
     AnimatedVisibility(
         visible = visible,

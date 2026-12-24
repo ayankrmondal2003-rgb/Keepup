@@ -11,8 +11,10 @@
 //   node friends.mjs cheer Maya [name]             Maya cheers someone (default: the app's user)
 //   node friends.mjs nudge Leo [name]              Leo nudges someone with nothing today
 //   node friends.mjs goal Maya 20                  Maya sets the group's weekly goal (hours)
+//   node friends.mjs private Maya [on|off]         Maya keeps a private profile (step 18): only name + week
 //   node friends.mjs leave Leo                     Leo leaves
 //   node friends.mjs show                          every group: members, times, notes
+//   node friends.mjs days                          whose synced days and group lists exist (step 18's delete)
 //
 // Every write goes through the real firestore.rules (loaded into the emulator on each run) and
 // has the app's own shape (the helpers in test/setup.js), so this also exercises the rules.
@@ -20,7 +22,7 @@
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
+import { Timestamp, collection, collectionGroup, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
 import { joinGroup, leaveGroup, makeGroup, note, noteId, noteRef, thisMonday, today } from './test/setup.js';
 
 const PROJECT = 'stoic-9a515'; // the app's project ID (the emulators never touch the real one)
@@ -85,6 +87,18 @@ async function run(command, args) {
       console.log(`${args[0]} stopped focusing`);
       break;
     }
+    case 'private': {
+      const [name, onOff = 'on'] = args;
+      if (onOff === 'off') {
+        await publish(name, { private: deleteField() });
+      } else {
+        // What the app sends when the switch goes on: today and "focusing now" taken away.
+        const gone = deleteField();
+        await publish(name, { private: true, todayDate: gone, todaySeconds: gone, focusingSince: gone, beatAt: gone });
+      }
+      console.log(`${name}'s profile is ${onOff === 'off' ? 'open again' : 'private: only the name and week are shared'}`);
+      break;
+    }
     case 'cheer':
     case 'nudge': {
       const [name, toName] = args;
@@ -125,7 +139,8 @@ async function run(command, args) {
           for (const m of (await getDocs(collection(db, 'groups', g.id, 'members'))).docs) {
             const d = m.data();
             const focusing = d.focusingSince ? `, focusing since ${d.focusingSince.toDate().toLocaleTimeString()}` : '';
-            console.log(`  ${d.name} (${m.id}): week ${Math.round(d.weekSeconds / 60)} min, today ${Math.round((d.todaySeconds ?? 0) / 60)} min${focusing}`);
+            const today = d.private ? 'private profile' : `today ${Math.round((d.todaySeconds ?? 0) / 60)} min`;
+            console.log(`  ${d.name} (${m.id}): week ${Math.round(d.weekSeconds / 60)} min, ${today}${focusing}`);
           }
           for (const n of (await getDocs(collection(db, 'groups', g.id, 'notes'))).docs) {
             console.log(`  note ${n.id}`);
@@ -134,8 +149,22 @@ async function run(command, args) {
       });
       break;
     }
+    case 'days': {
+      // Counts only (no session details): what "Delete account" must leave at zero.
+      await env.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        const count = (docs, owner) => docs.reduce((by, d) => by.set(owner(d), (by.get(owner(d)) ?? 0) + 1), new Map());
+        const days = count((await getDocs(collectionGroup(db, 'days'))).docs, (d) => d.ref.parent.parent.id);
+        // "groups" is also the top-level collection: only the ones under users/{uid} are lists.
+        const lists = count((await getDocs(collectionGroup(db, 'groups'))).docs.filter((d) => d.ref.parent.parent), (d) => d.ref.parent.parent.id);
+        if (days.size === 0 && lists.size === 0) console.log('no synced days, no group lists');
+        for (const [uid, n] of days) console.log(`${uid}: ${n} synced days`);
+        for (const [uid, n] of lists) console.log(`${uid}: in ${n} groups (own list)`);
+      });
+      break;
+    }
     default:
-      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, leave, show (see the top of friends.mjs)');
+      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days (see the top of friends.mjs)');
   }
 }
 
@@ -155,21 +184,23 @@ async function myGroup(db, uid) {
   return { gid: latest.id, members };
 }
 
-/** What GroupStatsPublisher writes, for a friend: their line in their group. */
+/**
+ * What GroupStatsPublisher writes, for a friend: their line in their group. A private line (step 18)
+ * keeps only the name and week, unless [changes] turns private on or off.
+ */
 async function publish(name, changes) {
   const { db, uid } = friend(name);
   const { gid, members } = await myGroup(db, uid);
   const mine = members.find((m) => m.id === uid).data();
-  const line = {
-    name,
-    weekStart: thisMonday(),
-    weekSeconds: mine.weekSeconds,
-    todayDate: today(),
-    todaySeconds: mine.todayDate === today() ? mine.todaySeconds : 0,
-    focusingSince: mine.focusingSince ?? null,
-    updatedAt: serverTimestamp(),
-    ...changes,
-  };
-  if (line.focusingSince) line.beatAt = serverTimestamp();
+  const staysPrivate = mine.private === true && !('private' in changes);
+  const line = { name, weekStart: thisMonday(), weekSeconds: mine.weekSeconds, updatedAt: serverTimestamp() };
+  if (!staysPrivate) {
+    line.todayDate = today();
+    line.todaySeconds = mine.todayDate === today() ? mine.todaySeconds : 0;
+    line.focusingSince = mine.focusingSince ?? null;
+  }
+  Object.assign(line, changes);
+  if (staysPrivate) for (const key of ['todayDate', 'todaySeconds', 'focusingSince']) delete line[key];
+  if (line.focusingSince instanceof Timestamp) line.beatAt = serverTimestamp();
   await updateDoc(doc(db, 'groups', gid, 'members', uid), line);
 }

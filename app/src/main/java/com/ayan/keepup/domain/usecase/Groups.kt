@@ -227,13 +227,17 @@ object GroupGoals {
     }
 }
 
-/** Who a nudge can go to (step 15b): another member with no focus today, not focusing, not nudged by you today. */
+/**
+ * Who a nudge can go to (step 15b): another member with no focus today, not focusing, not nudged by
+ * you today, and not keeping a private profile (step 18: their today isn't shared, the rules refuse it).
+ */
 object Nudges {
     /** Under a minute today counts as nothing, as everywhere in Stoic. */
     const val SOME_FOCUS_SECONDS = 60L
 
     fun canNudge(member: GroupMember, myUid: String, today: Int, nowMillis: Long): Boolean =
         member.uid != myUid &&
+            !member.isPrivate &&
             GroupPresence.todaySeconds(member, today) < SOME_FOCUS_SECONDS &&
             !GroupPresence.isFocusing(member, nowMillis)
 
@@ -297,14 +301,17 @@ class StudyGroups @Inject constructor(
     /**
      * What the user's member lines say: their name, this week's and today's synced focus time, and
      * [focusingSince] (the session being recorded; null when not recording or hidden in Settings).
+     * With a private profile (step 18) only the name and the week: today and [focusingSince] stay here.
      */
     suspend fun myStats(account: Account, zone: ZoneId, focusingSince: Long? = null): MemberStats {
-        val name = GroupNames.shown(settings.settings.first().displayName, account)
+        val current = settings.settings.first()
+        val name = GroupNames.shown(current.displayName, account)
         val today = today(zone)
         val monday = GroupWeeks.monday(today)
         val synced = records.records(account.uid).filter { it.refused == null }
         val week = GroupWeeks.weekSeconds(synced, monday).coerceIn(0, MAX_WEEK_SECONDS)
         val todayNumber = GroupWeeks.number(today)
+        if (current.privateProfile) return MemberStats(name, GroupWeeks.number(monday), week, isPrivate = true)
         val todaySeconds = synced.filter { it.day == todayNumber }.sumOf { it.credited }.coerceIn(0, MAX_DAY_SECONDS)
         return MemberStats(name, GroupWeeks.number(monday), week, todayNumber, todaySeconds, focusingSince)
     }

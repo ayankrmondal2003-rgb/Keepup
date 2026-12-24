@@ -414,19 +414,64 @@ class BackgroundAlertsTest {
 }
 
 class AlertBannersTest {
+    private fun cheer(name: String, at: Long) = GroupAlert(AlertKind.CHEER, "g1", "Night Owls", listOf(name), atMillis = at)
+
+    private fun nudge(name: String, at: Long) = GroupAlert(AlertKind.NUDGE, "g1", "Night Owls", listOf(name), atMillis = at)
+
     @Test
-    fun `waiting banners merge per kind and group, newest first`() {
+    fun `banners show one at a time in the order the news came, each only once`() {
         val banners = AlertBanners()
-        banners.offer(listOf(GroupAlert(AlertKind.CHEER, "g1", "Night Owls", listOf("Maya"), atMillis = 10)))
-        banners.offer(listOf(GroupAlert(AlertKind.NUDGE, "g1", "Night Owls", listOf("Leo"), atMillis = 20)))
-        banners.offer(listOf(GroupAlert(AlertKind.CHEER, "g1", "Night Owls", listOf("Leo"), atMillis = 30)))
-        val waiting = banners.pending.value
-        assertEquals(listOf("CHEER:g1", "NUDGE:g1"), waiting.map { it.key })
-        assertEquals(listOf("Leo", "Maya"), waiting.first().names)
-        banners.shown("CHEER:g1")
-        assertEquals(listOf("NUDGE:g1"), banners.pending.value.map { it.key })
-        assertEquals(1, banners.takeAll().size)
-        assertTrue(banners.pending.value.isEmpty())
+        banners.offer(listOf(cheer("Maya", 10)))
+        val first = banners.showNext()!!
+        assertEquals(first, banners.queue.value.current)
+        assertEquals(listOf("Maya"), first.names)
+        // A nudge arrives while the cheer is on screen: it waits, the cheer stays as it is, and a
+        // second page asking for a banner meanwhile gets none.
+        banners.offer(listOf(nudge("Leo", 20)))
+        assertNull(banners.showNext())
+        assertEquals(first, banners.queue.value.current)
+        assertEquals(listOf("NUDGE:g1"), banners.queue.value.waiting.map { it.key })
+        // The cheer finishes: the nudge comes next, and the cheer never again.
+        banners.finished(first)
+        val second = banners.showNext()!!
+        assertEquals("NUDGE:g1", second.key)
+        banners.finished(second)
+        assertNull(banners.showNext())
+        assertTrue(banners.queue.value.isEmpty)
+    }
+
+    @Test
+    fun `news of the kind on screen waits as its own banner, and waiting news of one kind merges in place`() {
+        val banners = AlertBanners()
+        banners.offer(listOf(cheer("Maya", 10)))
+        banners.showNext()
+        banners.offer(listOf(nudge("Leo", 20)))
+        banners.offer(listOf(cheer("Leo", 30)))
+        banners.offer(listOf(cheer("Sam", 40)))
+        val q = banners.queue.value
+        assertEquals(listOf("Maya"), q.current!!.names) // never changed while on screen
+        assertEquals(listOf("NUDGE:g1", "CHEER:g1"), q.waiting.map { it.key })
+        assertEquals(listOf("Sam", "Leo"), q.waiting[1].names)
+        // A batch is queued in the order it happened, whatever order it came in.
+        val other = AlertBanners()
+        other.offer(listOf(nudge("Leo", 20), cheer("Maya", 10)))
+        assertEquals(listOf("CHEER:g1", "NUDGE:g1"), other.queue.value.waiting.map { it.key })
+    }
+
+    @Test
+    fun `at most five wait, the newest kept, and going to the background takes only what never showed`() {
+        val banners = AlertBanners()
+        val groups = (1..7).map { GroupAlert(AlertKind.JOINED, "g$it", "Group $it", listOf("Maya"), atMillis = it.toLong()) }
+        banners.offer(groups)
+        assertEquals((3..7).map { "JOINED:g$it" }, banners.queue.value.waiting.map { it.key })
+        banners.showNext()
+        val left = banners.takeAll()
+        assertEquals((4..7).map { "JOINED:g$it" }, left.map { it.key }) // g3 was on screen: seen
+        assertTrue(banners.queue.value.isEmpty)
+        // Finishing a banner that is no longer on screen (cleared meanwhile) changes nothing.
+        banners.offer(listOf(cheer("Maya", 50)))
+        banners.finished(groups[2])
+        assertEquals(1, banners.queue.value.waiting.size)
     }
 
     @Test
@@ -473,7 +518,7 @@ class AlertScheduleTest {
         runCurrent()
         assertFalse(scheduler.on)
         assertTrue(notifier.shade.isEmpty())
-        assertTrue(banners.pending.value.isEmpty())
+        assertTrue(banners.queue.value.isEmpty)
     }
 
     @Test

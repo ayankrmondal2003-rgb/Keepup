@@ -48,7 +48,11 @@ class SyncSessions @Inject constructor(
         if (store.available) _status.value = SyncStatus(SyncPhase.SIGNED_OUT)
     }
 
+    /** Accounts being deleted (step 18): nothing syncs to them, so no day comes back after deleting. */
+    private val closed = mutableSetOf<String>()
+
     suspend fun run(uid: String, zone: ZoneId): SyncRun = mutex.withLock {
+        if (uid in closed) return@withLock SyncRun(null)
         try {
             sync(uid, zone)
         } catch (e: CancellationException) {
@@ -106,6 +110,25 @@ class SyncSessions @Inject constructor(
         if (sent > 0) log.info(TAG, "synced $sent changes; ${after.count { it.refused == null }} sessions on the account")
         return SyncRun(problem = null, again = again)
     }
+
+    /**
+     * "Delete account" (step 18): from now on nothing syncs to [uid] (a sync running now finishes
+     * first), then every day document goes and this phone forgets what it had synced there. It
+     * forgets also when deleting stopped halfway: some days may be gone, and after [reopen] the next
+     * run checks every session again (a session still on the account is simply found there).
+     */
+    suspend fun deleteAll(uid: String): SyncProblem? = mutex.withLock {
+        closed += uid
+        val problem = store.deleteAll(uid)
+        records.removeAll(uid)
+        problem
+    }
+
+    /**
+     * The account stays after all (deleting it failed): syncing to it starts again with the next
+     * change or connection, uploading again whatever [deleteAll] took away.
+     */
+    suspend fun reopen(uid: String) = mutex.withLock { closed -= uid }
 
     private fun counted(records: List<SyncRecord>, phase: SyncPhase, pending: Int, problem: SyncProblem? = null) = SyncStatus(
         phase = phase,

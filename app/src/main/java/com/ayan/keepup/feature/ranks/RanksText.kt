@@ -30,10 +30,13 @@ fun inviteMessage(group: Group): String =
 /** The code, spaced for reading out: "K7P 2QM". */
 fun spacedCode(code: String): String = if (code.length == 6) "${code.take(3)} ${code.drop(3)}" else code
 
-/** Who sees what, said wherever a name goes online (making or joining a group). */
-fun whoSeesWhat(name: String): String =
+/** Who sees what, said wherever a name goes online (making or joining a group); less with a private profile (step 18). */
+fun whoSeesWhat(name: String, privateProfile: Boolean = false): String = if (privateProfile) {
+    "Members see your name, $name, and your focus time this week (your profile is private). Change your name in Profile."
+} else {
     "Members see your name, $name, your focus time today and this week, and when you're recording. " +
         "Change your name in Profile."
+}
 
 fun leaveMessage(group: Group): String = if (group.memberCount <= 1) {
     "You're its only member, so the group and its invite code are deleted."
@@ -135,8 +138,9 @@ fun goalEachText(goalHours: Int, memberCount: Int): String {
 /** The nudge card: "Meera hasn't focused yet today". */
 fun nudgeLine(name: String): String = "$name hasn't focused yet today"
 
-/** The member dialog: "1h 20m this week · 25m today". */
-fun memberStatsText(weekSeconds: Long, todaySeconds: Long): String = "${leaderTime(weekSeconds)} this week · ${leaderTime(todaySeconds)} today"
+/** The member dialog: "1h 20m this week · 25m today", or "1h 20m this week · Private profile" (step 18). */
+fun memberStatsText(weekSeconds: Long, todaySeconds: Long, privateProfile: Boolean = false): String =
+    "${leaderTime(weekSeconds)} this week · " + if (privateProfile) "Private profile" else "${leaderTime(todaySeconds)} today"
 
 /** "Maya", "Maya and Leo", "Maya, Leo and 2 others" (the notifications say it the same way). */
 fun namesText(names: List<String>): String = com.ayan.keepup.domain.usecase.GroupNames.listed(names)

@@ -96,6 +96,8 @@ data class RanksUiState(
     val week: String = "",
     /** The name members see ("Ayan"), for the texts that say so. */
     val myName: String = "",
+    /** Settings → Privacy → Private profile (step 18): the texts then say members see less. */
+    val myPrivate: Boolean = false,
     /** Cheers and nudges the user got and hasn't closed. */
     val inbox: List<InboxNote> = emptyList(),
     /** An invite link opened Stoic while signed out: it waits for the sign-in. */
@@ -171,8 +173,8 @@ class RanksViewModel @Inject constructor(
         }
         .onStart { emit(null) }
 
-    private val names: Flow<Pair<Account?, String>> = combine(accounts.account, settings.settings) { account, s ->
-        account to GroupNames.shown(s.displayName, account)
+    private val names: Flow<Triple<Account?, String, Boolean>> = combine(accounts.account, settings.settings) { account, s ->
+        Triple(account, GroupNames.shown(s.displayName, account), s.privateProfile)
     }
 
     /**
@@ -185,7 +187,7 @@ class RanksViewModel @Inject constructor(
     }.distinctUntilChanged()
 
     val state: StateFlow<RanksUiState> = combine(
-        combine(names, tab, myGroups, selected) { (account, name), t, list, group -> Head(account, name, t, list, group) },
+        combine(names, tab, myGroups, selected) { (account, name, isPrivate), t, list, group -> Head(account, name, isPrivate, t, list, group) },
         live,
         today,
         combine(groups.inbox.onStart { emit(emptyList()) }, pendingInvite.code, askNotifications.onStart { emit(false) }) { inbox, invite, ask ->
@@ -201,6 +203,7 @@ class RanksViewModel @Inject constructor(
             live = groupLive,
             week = GroupWeeks.rangeLabel(GroupWeeks.monday(day)),
             myName = head.name,
+            myPrivate = head.isPrivate,
             inbox = inbox,
             invitePending = invite && head.account == null,
             askNotifications = ask,
@@ -366,7 +369,14 @@ class RanksViewModel @Inject constructor(
         viewModelScope.launch { activity.value = action() }
     }
 
-    private data class Head(val account: Account?, val name: String, val tab: String, val list: Live<List<Group>>?, val group: Group?)
+    private data class Head(
+        val account: Account?,
+        val name: String,
+        val isPrivate: Boolean,
+        val tab: String,
+        val list: Live<List<Group>>?,
+        val group: Group?,
+    )
 
     private companion object {
         const val KEY_TAB = "ranks_tab"

@@ -5,11 +5,13 @@ import com.ayan.keepup.BuildConfig
 import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.core.util.GoogleAccountPicker
 import com.ayan.keepup.domain.model.Account
+import com.ayan.keepup.domain.model.DeleteProblem
 import com.ayan.keepup.domain.model.SignInProblem
 import com.ayan.keepup.domain.repository.AccountRepository
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -72,6 +74,52 @@ class FirebaseAccountRepository @Inject constructor(
         current.value = null
         picker.forget()
         log.info(TAG, "signed out")
+    }
+
+    override suspend fun confirm(idToken: String): DeleteProblem? {
+        val user = auth?.currentUser ?: return DeleteProblem.NOT_SIGNED_IN
+        // Another Google account picked: say so before sending its token anywhere (re-signing in with
+        // it could make a Firebase account for that person; the Auth emulator does). Firebase's own
+        // ERROR_USER_MISMATCH below stays as a second check.
+        val google = user.providerData.firstOrNull { it.providerId == GoogleAuthProvider.PROVIDER_ID }
+        val picked = GoogleTokens.subject(idToken)
+        if (google != null && picked != null && picked != google.uid) {
+            log.info(TAG, "confirm: another Google account was picked")
+            return DeleteProblem.WRONG_ACCOUNT
+        }
+        return attempt("confirm") {
+            user.reauthenticate(GoogleAuthProvider.getCredential(idToken, null)).awaitResult()
+        }
+    }
+
+    override suspend fun delete(): DeleteProblem? {
+        val user = auth?.currentUser ?: return DeleteProblem.NOT_SIGNED_IN
+        return attempt("delete") {
+            user.delete().awaitResult()
+            // Deleting signs out; the listener follows, but the screen should see it at once.
+            current.value = null
+            picker.forget()
+            log.info(TAG, "account deleted")
+        }
+    }
+
+    /** Runs one Firebase call of "Delete account" and says what went wrong, if anything. */
+    private suspend fun attempt(what: String, block: suspend () -> Unit): DeleteProblem? = try {
+        block()
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FirebaseNetworkException) {
+        log.warn(TAG, "$what: no connection", e)
+        DeleteProblem.OFFLINE
+    } catch (e: FirebaseAuthException) {
+        // ERROR_USER_MISMATCH: the Google account picked to confirm is another one. Firebase sends it
+        // as FirebaseAuthInvalidCredentialsException (seen on the Auth emulator), so the code decides.
+        log.warn(TAG, "$what failed: ${e.errorCode}", e)
+        if (e.errorCode == "ERROR_USER_MISMATCH") DeleteProblem.WRONG_ACCOUNT else DeleteProblem.FAILED
+    } catch (e: Exception) {
+        log.warn(TAG, "$what failed: ${e.javaClass.simpleName}", e)
+        DeleteProblem.FAILED
     }
 
     private fun FirebaseUser.toAccount() = Account(uid = uid, name = displayName, email = email)

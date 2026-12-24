@@ -12,6 +12,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.ayan.keepup.BuildConfig
 import com.ayan.keepup.core.util.AppLogger
+import com.ayan.keepup.core.util.FirebaseEmulator
 import com.ayan.keepup.core.util.GoogleAccountPicker
 import com.ayan.keepup.core.util.GooglePick
 import com.ayan.keepup.domain.model.SignInProblem
@@ -37,6 +38,9 @@ class CredentialManagerGooglePicker @Inject constructor(
 ) : GoogleAccountPicker {
 
     override suspend fun pick(activity: Activity): GooglePick {
+        // Debug builds on the Firebase emulators (C17/C18) only: no Google account there, so a made-up
+        // one answers (FirebaseEmulator). Always null in release builds.
+        FirebaseEmulator.madeUpPick(appContext)?.let { return GooglePick.Token(it) }
         // The project's web client ID: Firebase only accepts ID tokens made for it (see app/build.gradle.kts).
         val serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
         if (serverClientId.isBlank()) return GooglePick.Problem(SignInProblem.NOT_AVAILABLE)

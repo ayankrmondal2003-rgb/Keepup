@@ -14,6 +14,20 @@ data class Account(val uid: String, val name: String?, val email: String?) {
         get() = name?.trim()?.takeIf { it.isNotEmpty() } ?: email?.trim()?.takeIf { it.isNotEmpty() } ?: "your Google account"
 }
 
+/** Why "Delete account" (Part C step 18) didn't finish; trying again carries on where it stopped. */
+enum class DeleteProblem {
+    NOT_SIGNED_IN,
+
+    /** Firebase couldn't be reached (deleting needs a connection). */
+    OFFLINE,
+
+    /** The Google account picked to confirm isn't the signed-in one. */
+    WRONG_ACCOUNT,
+
+    /** Anything else (logged); the message suggests trying again. */
+    FAILED,
+}
+
 /** Why signing in didn't work (closing the account sheet is not a problem: nothing is shown then). */
 enum class SignInProblem {
     /** This build has no Firebase project with Google sign-in (no google-services.json, or made before it was set up). */

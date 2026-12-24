@@ -1,6 +1,17 @@
 package com.ayan.keepup.feature.settings
 
+import android.app.Activity
+import com.ayan.keepup.core.util.GoogleAccountPicker
+import com.ayan.keepup.core.util.GooglePick
 import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.DeleteProblem
+import com.ayan.keepup.domain.model.Group
+import com.ayan.keepup.domain.model.GroupResult
+import com.ayan.keepup.domain.model.Live
+import com.ayan.keepup.domain.model.SignInProblem
+import com.ayan.keepup.domain.usecase.DeleteAccount
+import com.ayan.keepup.domain.usecase.StudyGroups
+import com.ayan.keepup.feature.ranks.groupProblemText
 import com.ayan.keepup.domain.model.NotificationAccess
 import com.ayan.keepup.domain.model.QuietHours
 import com.ayan.keepup.domain.repository.AlertNotifier
@@ -61,6 +72,17 @@ data class SettingsUiState(
     val alertChannels: Set<AlertChannel> = AlertChannel.entries.toSet(),
     val quietHours: QuietHours = QuietHours(),
     val notificationAccess: NotificationAccess = NotificationAccess.ALLOWED,
+    /** Settings → Privacy (Part C step 18): only the name and week go to the groups. */
+    val privateProfile: Boolean = false,
+    /** The user's study groups, to leave from Privacy; null while signed out. */
+    val groups: Live<List<Group>>? = null,
+    /** "You left Night Owls." or why leaving didn't work. */
+    val groupMessage: String? = null,
+    val leaving: Boolean = false,
+    /** Delete account (step 18): running now, done, or why it stopped. */
+    val deleting: Boolean = false,
+    val deleted: Boolean = false,
+    val deleteProblem: DeleteProblem? = null,
 )
 
 /** Settings (opened from Profile): daily goal, how long full recordings stay, and storage. */
@@ -73,6 +95,9 @@ class SettingsViewModel @Inject constructor(
     private val accounts: AccountRepository,
     sync: SyncSessions,
     private val notifier: AlertNotifier,
+    private val studyGroups: StudyGroups,
+    private val accountDeletion: DeleteAccount,
+    private val picker: GoogleAccountPicker,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -101,9 +126,11 @@ class SettingsViewModel @Inject constructor(
             weeklyStreakTarget = s.weeklyStreakTarget,
             crashReports = s.crashReports,
             showFocusing = s.showFocusing,
+            privateProfile = s.privateProfile,
             account = account,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
+    }.combine(studyGroups.mine) { state, groups -> state.copy(groups = groups) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     /** Signs out of Stoic. Sessions, videos and settings stay on the phone. */
     fun signOut() {
@@ -138,6 +165,52 @@ class SettingsViewModel @Inject constructor(
     /** GroupStatsPublisher follows it: off clears "focusing now" in every group at once. */
     fun setShowFocusing(enabled: Boolean) {
         viewModelScope.launch { settings.setShowFocusing(enabled) }
+    }
+
+    /** GroupStatsPublisher follows it too: on takes today and "focusing now" off every group's line (step 18). */
+    fun setPrivateProfile(enabled: Boolean) {
+        viewModelScope.launch { settings.setPrivateProfile(enabled) }
+    }
+
+    /** Leaves [group] as Ranks does (its notifications go too). */
+    fun leave(group: Group) {
+        if (local.value.leaving) return
+        local.value = local.value.copy(leaving = true, groupMessage = null)
+        viewModelScope.launch {
+            val message = when (val result = studyGroups.leave(group.id)) {
+                is GroupResult.Ok -> {
+                    notifier.cancelGroup(group.id)
+                    "You left ${group.name}."
+                }
+                is GroupResult.Problem -> groupProblemText(result.problem)
+            }
+            local.value = local.value.copy(leaving = false, groupMessage = message)
+        }
+    }
+
+    /** True from the account sheet until the deletion has finished (no second start meanwhile). */
+    private var deleteRunning = false
+
+    /**
+     * Delete account (step 18), after the person said yes: Google's account sheet over [activity]
+     * confirms it's them, then [DeleteAccount] does the rest. Closing the sheet changes nothing.
+     */
+    fun deleteAccount(activity: Activity) {
+        if (deleteRunning) return
+        deleteRunning = true
+        local.value = local.value.copy(deleteProblem = null, deleted = false)
+        viewModelScope.launch {
+            val problem = when (val pick = picker.pick(activity)) {
+                GooglePick.Cancelled -> null.also { deleteRunning = false }
+                is GooglePick.Problem -> if (pick.problem == SignInProblem.OFFLINE) DeleteProblem.OFFLINE else DeleteProblem.FAILED
+                is GooglePick.Token -> {
+                    local.value = local.value.copy(deleting = true)
+                    accountDeletion(pick.idToken).also { problem -> local.value = local.value.copy(deleted = problem == null) }
+                }
+            }
+            local.value = local.value.copy(deleting = false, deleteProblem = problem)
+            deleteRunning = false
+        }
     }
 
     /** One kind of notification on or off (step 16); all off stops the background check. */

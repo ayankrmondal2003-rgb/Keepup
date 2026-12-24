@@ -15,6 +15,16 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
+import com.ayan.keepup.domain.model.Group
+import com.ayan.keepup.domain.model.Live
+import com.ayan.keepup.feature.ranks.leaveMessage
+import com.ayan.keepup.feature.ranks.memberCountText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalContext
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
@@ -72,7 +82,9 @@ import com.ayan.keepup.feature.signin.syncStatusText
  * - Full recordings: how long a session's full video stays (1 / 3 / 7 days / forever). A full
  *   video only goes once its time-lapse is made; a new choice applies at once.
  * - Storage: what Stoic takes up, free space, and "Clean up now".
- * - Study groups (Part C step 15b, signed in): "Show when I'm focusing", on by default.
+ * - Account: sign in / out, and (Part C step 18) Delete account.
+ * - Privacy (Part C step 18, signed in): Private profile, "Show when I'm focusing" (step 15b, on by
+ *   default), and the user's study groups, each with Leave.
  * - Notifications (Part C step 16, signed in): allow them, Cheers / Nudges / Group updates, quiet hours.
  * - Crash reports (B12): on by default; the privacy policy points here ("Profile → Settings → Crash reports").
  * - About Stoic (version, privacy, sound credits).
@@ -111,9 +123,16 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
         },
         is24Hour = is24Hour,
     )
+    val privacy = PrivacyActions(
+        onPrivateProfile = viewModel::setPrivateProfile,
+        onShowFocusing = viewModel::setShowFocusing,
+        onLeave = viewModel::leave,
+        // Google's account sheet needs the activity (it confirms it's the signed-in person).
+        onDeleteAccount = { activity?.let(viewModel::deleteAccount) },
+    )
     SettingsContent(
         state, onBack, onSignIn, viewModel::signOut, viewModel::pickDailyGoal, viewModel::pickWeeklyTarget, viewModel::pickKeep,
-        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, viewModel::setShowFocusing, notifications,
+        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, privacy, notifications,
     )
 }
 
@@ -126,6 +145,14 @@ private fun openNotificationSettings(context: Context) {
         context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
     }
 }
+
+/** What the Privacy card and "Delete account" do (step 18). */
+internal class PrivacyActions(
+    val onPrivateProfile: (Boolean) -> Unit = {},
+    val onShowFocusing: (Boolean) -> Unit = {},
+    val onLeave: (Group) -> Unit = {},
+    val onDeleteAccount: () -> Unit = {},
+)
 
 /** What the Notifications card's rows do (step 16). [onPickTime] opens Android's time picker. */
 internal class NotificationActions(
@@ -148,9 +175,24 @@ private fun SettingsContent(
     onCleanUp: () -> Unit,
     onCrashReports: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
-    onShowFocusing: (Boolean) -> Unit = {},
+    privacy: PrivacyActions = PrivacyActions(),
     notifications: NotificationActions = NotificationActions(),
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        val groupCount = (state.groups as? Live.Ready)?.value?.size
+        StoicConfirmDialog(
+            title = "Delete your account?",
+            message = deleteAccountMessage(groupCount),
+            confirmText = "Delete account",
+            dismissText = "Keep it",
+            onConfirm = {
+                confirmDelete = false
+                privacy.onDeleteAccount()
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
     StoicPushedPage("Settings", onBack) {
         // Part C step 13: the optional account. Signing in opens the sign-in screen; signing out
         // needs no confirmation (nothing on the phone changes).
@@ -162,16 +204,21 @@ private fun SettingsContent(
             }
             when {
                 state.account != null ->
-                    StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, enabled = !state.signingOut)
+                    StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, enabled = !state.signingOut && !state.deleting)
                 state.accountAvailable -> StoicButton("Sign in", onSignIn, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
                 else -> accountNote(available = false)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+            }
+            // Part C step 18: a quiet link under Sign out; the dialog says what goes and what stays.
+            if (state.account != null) {
+                TextAction("Delete account", enabled = !state.deleting && !state.signingOut) { confirmDelete = true }
+            }
+            deleteStatusText(state.deleting, state.deleted && state.account == null, state.deleteProblem, state.account?.email)?.let {
+                Text(it, style = StoicType.Label, color = StoicColors.Muted)
             }
         }
 
         if (state.account != null) {
-            SectionCard {
-                SwitchRow("Show when I'm focusing", SHOW_FOCUSING_BODY, state.showFocusing, onShowFocusing)
-            }
+            PrivacyCard(state, privacy)
             NotificationsCard(state, notifications)
         }
 
@@ -223,7 +270,7 @@ private fun SettingsContent(
         }
 
         SectionCard {
-            SwitchRow("Crash reports", CRASH_REPORTS_BODY, state.crashReports, onCrashReports)
+            SwitchRow("Crash reports", CRASH_REPORTS_BODY, state.crashReports, onChange = onCrashReports)
             crashReportsNote(state.crashReportsAvailable)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
         }
 
@@ -263,6 +310,77 @@ private fun NotificationsCard(state: SettingsUiState, actions: NotificationActio
     }
 }
 
+/**
+ * Privacy (Part C step 18): what the study groups see, and the groups to leave. Turning the private
+ * profile on also turns "focusing now" off (it shows as off and can't be turned on meanwhile).
+ */
+@Composable
+private fun PrivacyCard(state: SettingsUiState, actions: PrivacyActions) {
+    var leaving by remember { mutableStateOf<Group?>(null) }
+    leaving?.let { group ->
+        StoicConfirmDialog(
+            title = "Leave ${group.name}?",
+            message = leaveMessage(group),
+            confirmText = "Leave",
+            dismissText = "Stay",
+            onConfirm = {
+                leaving = null
+                actions.onLeave(group)
+            },
+            onDismiss = { leaving = null },
+        )
+    }
+    SectionCard {
+        CardHeading("Privacy", "What your study groups see, and the groups you're in.")
+        SwitchRow("Private profile", PRIVATE_PROFILE_BODY, state.privateProfile, onChange = actions.onPrivateProfile)
+        SwitchRow(
+            "Show when I'm focusing", showFocusingBody(state.privateProfile),
+            checked = state.showFocusing && !state.privateProfile, onChange = actions.onShowFocusing, enabled = !state.privateProfile,
+        )
+        StoicDivider()
+        Text("Your study groups", style = StoicType.RowTitleSmall, color = StoicColors.Ink)
+        privacyGroupsNote(state.groups)?.let { Text(it, style = StoicType.BodySmall, color = StoicColors.Muted) }
+        (state.groups as? Live.Ready)?.value?.forEach { group ->
+            GroupRow(group, enabled = !state.leaving && !state.deleting) { leaving = group }
+        }
+        state.groupMessage?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+    }
+}
+
+/** "Night Owls / 6 members ........ Leave". */
+@Composable
+private fun GroupRow(group: Group, enabled: Boolean, onLeave: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = StoicSpacing.MinTouchTarget),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(group.name, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(memberCountText(group.memberCount), style = StoicType.BodySmall, color = StoicColors.Muted)
+        }
+        TextAction("Leave", enabled = enabled, color = StoicColors.Primary, onClick = onLeave)
+    }
+}
+
+/**
+ * A text-only action ("Delete account", "Leave") with a touch area of at least 48 × 48 dp. No side
+ * padding, so the text lines up with the card's other text.
+ */
+@Composable
+private fun TextAction(label: String, enabled: Boolean, color: androidx.compose.ui.graphics.Color = StoicColors.Muted, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .heightIn(min = StoicSpacing.MinTouchTarget)
+            .widthIn(min = StoicSpacing.MinTouchTarget)
+            .alpha(if (enabled) 1f else 0.5f)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Text(label, style = StoicType.LinkSmall, color = color)
+    }
+}
+
 /** "From ........ 10:00 pm": the whole row opens the time picker. */
 @Composable
 private fun TimeRow(label: String, time: String, onClick: () -> Unit) {
@@ -284,11 +402,12 @@ private fun TimeRow(label: String, time: String, onClick: () -> Unit) {
  * TalkBack), like the Record preferences; the toggle only draws the state.
  */
 @Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, body: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+            .alpha(if (enabled) 1f else 0.5f)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
