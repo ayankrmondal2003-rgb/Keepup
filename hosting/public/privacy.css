@@ -1,0 +1,52 @@
+/*
+ * The privacy page (privacy.html), in Stoic's colours. A file of its own because the site's
+ * Content-Security-Policy (firebase.json) allows no inline styles. System fonts only.
+ */
+:root {
+  --background: #F8F8F2;
+  --surface: #FEFEFA;
+  --ink: #252D26;
+  --muted: #59655A;
+  --primary: #3E5846;
+  --tint: #E8EEE4;
+  --border: #DCE2D7;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 680px; margin: 0 auto; padding: 40px 24px 64px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+header svg { width: 30px; height: 32px; flex: none; }
+header span { font-size: 26px; font-weight: 500; letter-spacing: -0.04em; color: var(--ink); }
+h1 { font-size: 34px; line-height: 1.2; font-weight: 500; letter-spacing: -0.03em; margin: 0 0 6px; }
+.updated { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+h2 { font-size: 20px; line-height: 1.3; font-weight: 600; margin: 40px 0 10px; }
+h3 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 28px 0 8px; }
+p, li { color: var(--ink); }
+ul { padding-left: 22px; margin: 10px 0; }
+li { margin: 6px 0; }
+.muted { color: var(--muted); }
+.summary {
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 18px 22px;
+}
+.summary h2 { margin-top: 0; }
+.summary ul { margin-bottom: 0; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin: 12px 0;
+}
+.card p { margin: 6px 0; }
+a { color: var(--primary); text-underline-offset: 2px; }
+strong { font-weight: 600; }
+code { font-size: 0.92em; }
+footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }

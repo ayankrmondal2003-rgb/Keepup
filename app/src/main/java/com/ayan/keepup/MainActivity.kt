@@ -30,6 +30,9 @@ import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.domain.usecase.InviteLinks
 import com.ayan.keepup.domain.usecase.MakeTimelapse
 import com.ayan.keepup.domain.usecase.PendingInvite
+import com.ayan.keepup.domain.usecase.PendingGroupOpen
+import com.ayan.keepup.domain.repository.AlertNotifier
+import com.ayan.keepup.core.util.AppVisibility
 import com.ayan.keepup.domain.repository.AccountRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.feature.onboarding.OnboardingScreen
@@ -53,6 +56,9 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var accounts: AccountRepository
     @Inject lateinit var pendingInvite: PendingInvite
+    @Inject lateinit var pendingGroup: PendingGroupOpen
+    @Inject lateinit var visibility: AppVisibility
+    @Inject lateinit var alertNotifier: AlertNotifier
 
     /** "Start session" taps on the home-screen widget (A6), each handled once by the nav host. */
     private val recordRequests = Channel<Unit>(Channel.CONFLATED)
@@ -67,12 +73,25 @@ class MainActivity : ComponentActivity() {
         // Opened from the widget's button (not on a re-creation, which would open Record again).
         val fromWidget = savedInstanceState == null && intent?.action == ACTION_RECORD
         if (fromWidget) recordRequests.trySend(Unit)
-        if (savedInstanceState == null) takeInviteLink(intent)
+        if (savedInstanceState == null) {
+            takeInviteLink(intent)
+            takeAlert(intent)
+        }
         // Time-lapses are only made while the app is on screen (started = visible). This is
-        // the only activity, so its start/stop is the whole app's.
+        // the only activity, so its start/stop is the whole app's. Group news (step 16) shows as
+        // banners while visible and as notifications while hidden; the notification permission is
+        // read again on every return (it may have changed in Android's settings).
         lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = timelapses.onAppVisible()
-            override fun onStop(owner: LifecycleOwner) = timelapses.onAppHidden()
+            override fun onStart(owner: LifecycleOwner) {
+                timelapses.onAppVisible()
+                alertNotifier.refresh()
+                visibility.set(true)
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                timelapses.onAppHidden()
+                visibility.set(false)
+            }
         })
         // Draw behind the status/navigation bars. We force *dark* bar icons because
         // our background is always light cream, even if the phone is in dark mode
@@ -155,6 +174,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.action == ACTION_RECORD) recordRequests.trySend(Unit)
         takeInviteLink(intent)
+        takeAlert(intent)
+    }
+
+    /**
+     * A tapped group notification (step 16): Ranks on its group. Its "Start a session" button
+     * (ACTION_RECORD, handled above) only takes the notification away.
+     */
+    private fun takeAlert(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_ALERT_KEY)?.let { alertNotifier.cancel(listOf(it)) }
+        if (intent?.action != ACTION_OPEN_GROUP) return
+        intent.getStringExtra(EXTRA_GROUP_ID)?.let(pendingGroup::offer)
+        ranksRequests.trySend(Unit)
     }
 
     /** An invite link (https://stoic-9a515.web.app/join/K7P2QM): its code waits for Ranks. */
@@ -169,5 +200,12 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** The home-screen widget's "Start session": open the app on the Record screen. */
         const val ACTION_RECORD = "com.ayan.keepup.action.RECORD"
+
+        /** A group notification (step 16): open Ranks on [EXTRA_GROUP_ID]. */
+        const val ACTION_OPEN_GROUP = "com.ayan.keepup.action.OPEN_GROUP"
+        const val EXTRA_GROUP_ID = "com.ayan.keepup.extra.GROUP_ID"
+
+        /** The notification an intent came from, taken away once it is used. */
+        const val EXTRA_ALERT_KEY = "com.ayan.keepup.extra.ALERT_KEY"
     }
 }

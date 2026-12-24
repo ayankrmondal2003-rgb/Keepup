@@ -1,4 +1,4 @@
-# Firebase setup (Part B step 12: crash reports; Part C step 13: Google sign-in; step 14: Firestore)
+# Firebase setup (Part B step 12: crash reports; Part C step 13: Google sign-in; step 14: Firestore; step 16: notifications)
 
 Stoic uses two Firebase products: **Crashlytics** (crash reports, B12) and **Authentication** with
 Google sign-in (the optional account, C13). No Google Analytics. Later Part C steps add Firestore to
@@ -151,9 +151,11 @@ small website on Firebase Hosting (free on the Spark plan).
    never picks the account.
 3. **The site** (Claude runs it after you approve): `firebase deploy --only hosting` from `F:\Stoic`.
    It publishes `hosting/public`: the invite page (`join.html` + `join.js`, shows the code, "Open in
-   Stoic"), a short home page, a 404 page and `.well-known/assetlinks.json`. `firebase.json` and
-   `.firebaserc` (project `stoic-9a515`) are at the repo root; only hosting is in `firebase.json`, so
-   a deploy never touches the rules.
+   Stoic"), a short home page, the privacy policy (`privacy.html` + `privacy.css`, served at `/privacy`
+   since 24 Dec 2026; the site's Content-Security-Policy allows no inline styles or scripts), a 404 page
+   and `.well-known/assetlinks.json`. `firebase.json` and
+   `.firebaserc` (project `stoic-9a515`) are at the repo root. `firebase.json` has hosting and (step
+   16) the Firestore indexes, never the rules: a deploy never touches them.
 4. **assetlinks.json** lists the SHA-256 of each key that signs Stoic, so Android opens invite links
    in the app without asking. Now: the debug key. Add, then deploy again:
    - the **upload key**'s SHA-256 (`keytool -list -v -keystore <your .jks> -alias <alias>`), once it
@@ -163,6 +165,31 @@ small website on Firebase Hosting (free on the Spark plan).
      links in the browser page instead.
    Check on a phone: `adb shell pm get-app-links com.ayan.keepup` should say `stoic-9a515.web.app:
    verified`.
+
+## 9. Notifications: rules again + one index (Part C step 16)
+
+Step 16's notifications need no new Firebase product and stay on the free Spark plan (no Cloud
+Functions, no Cloud Messaging): each phone looks for news itself, about every 15 minutes.
+
+1. **Rules**: as in section 7, paste the whole of `F:\Stoic\firestore.rules` → **Publish**, before
+   installing the step 16 build. New: any member may mark the week the group reached its goal
+   (`goalReachedWeek`), and a new goal takes the mark away.
+2. **The notes index** (`firestore.indexes.json`): lets a phone ask only for cheers and nudges sent
+   since its last check (fields `to` + `at` of `notes`). Either Claude runs, after you approve,
+   `firebase deploy --only firestore:indexes --project stoic-9a515` from `F:\Stoic`, or in the console
+   Firestore Database → Indexes → Composite → Create index: collection ID `notes`, fields `to`
+   Ascending and `at` Ascending, query scope Collection. It takes a few minutes to build. Without it
+   the app still works, reading every unclosed cheer and nudge on each check (a few more reads).
+3. **Reads**: a check costs about 3 reads per group the user is in (their list of groups, each
+   group, the new cheers and nudges), plus the new members' lines when a group grew. Every 15
+   minutes that is roughly 300 reads a day for someone in one group; the Spark plan's 50,000 reads
+   a day are for the whole project. Firebase console → Firestore Database → Usage shows the count.
+
+## 10. Test builds for friends (App Distribution)
+
+Before Play, friends get test builds through Firebase App Distribution: no SDK, the Firebase CLI
+uploads the release APK to the tester group `friends`. Everything is in `docs/app-distribution.md`
+(adding testers, `scripts\distribute.ps1`, what testers do, backing up the signing key).
 
 ## What Firebase stores
 
@@ -181,7 +208,9 @@ the session started and the last heartbeat (every 5 minutes; "focusing now" ends
 it; off in Settings → "Show when I'm focusing"). Cheers and nudges (15b): type, sender (ID and name
 in groups), receiver ID, the sender's day and the time; only the two of them can read one. Only
 members can read a group and its members; anyone signed in who knows a code can see which group it
-opens and that group's name. Each user's list of their groups is readable only by them. Leaving a
+opens and that group's name. Each user's list of their groups is readable only by them. Step 16
+adds only the week a group reached its goal (`goalReachedWeek`); notifications are made on the
+phone from what it reads, and nothing about them is stored in Firebase. Leaving a
 group deletes the member's line and the cheers and nudges they sent or got there; the last member
 leaving deletes the group, its code and all its notes. Invite link pages (Hosting) have no cookies
 or trackers; Hosting keeps the usual web request logs.

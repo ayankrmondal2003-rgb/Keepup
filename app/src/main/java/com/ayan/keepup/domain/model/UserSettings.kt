@@ -38,6 +38,14 @@ data class UserSettings(
     val showFocusing: Boolean = true,
     /** Cheers and nudges sent up to this server time (epoch ms) were closed on Ranks (step 15b). */
     val notesSeenAt: Long = 0L,
+    /** Settings → Notifications (Part C step 16): which kinds notify, each on by default. */
+    val alertChannels: Set<AlertChannel> = AlertChannel.entries.toSet(),
+    /** No notifications at night (step 16): on by default, 10 pm to 7 am. */
+    val quietHours: QuietHours = QuietHours(),
+    /** The "Get cheers and nudges" sheet was answered (Allow or Not now), so Ranks doesn't show it again. */
+    val notificationsPromptDone: Boolean = false,
+    /** Android's notification dialog was shown once; after a "no" it may not show again. */
+    val notificationsAsked: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 6 * 60

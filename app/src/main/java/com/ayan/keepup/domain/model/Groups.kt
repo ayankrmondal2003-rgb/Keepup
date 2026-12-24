@@ -16,6 +16,16 @@ data class Group(
      * they have now, and nothing once they leave).
      */
     val goalSetBy: String? = null,
+    /**
+     * The week (its Monday, yyyymmdd) whose goal the members' totals reached (step 16), marked by
+     * the member whose synced session got it there; 0 = not reached. Changing the goal clears it.
+     */
+    val goalReachedWeek: Int = 0,
+    /**
+     * True while this phone's own change to the group (a goal, a "reached" mark, a join) waits for the
+     * server, which may still refuse it. Notifications ignore such a group until it is confirmed (step 16).
+     */
+    val unconfirmed: Boolean = false,
 ) {
     companion object {
         const val MAX_MEMBERS = 50
@@ -42,6 +52,8 @@ data class GroupMember(
     val todaySeconds: Long = 0,
     val focusingSince: Long? = null,
     val beatAt: Long? = null,
+    /** When they joined (server time, epoch ms); step 16 reads it to name new members. */
+    val joinedAt: Long? = null,
 )
 
 /** What this phone publishes about its user to each of their groups. */

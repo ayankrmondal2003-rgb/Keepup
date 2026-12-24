@@ -25,6 +25,10 @@ import com.ayan.keepup.domain.usecase.InviteCodes
 import com.ayan.keepup.domain.usecase.LeaderRow
 import com.ayan.keepup.domain.usecase.Nudges
 import com.ayan.keepup.domain.usecase.PendingInvite
+import com.ayan.keepup.domain.usecase.PendingGroupOpen
+import com.ayan.keepup.domain.repository.AlertNotifier
+import com.ayan.keepup.domain.model.AlertKind
+import com.ayan.keepup.domain.model.GroupAlert
 import com.ayan.keepup.domain.usecase.StudyGroups
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -96,6 +100,8 @@ data class RanksUiState(
     val inbox: List<InboxNote> = emptyList(),
     /** An invite link opened Stoic while signed out: it waits for the sign-in. */
     val invitePending: Boolean = false,
+    /** Step 16: in a group, and Android's notification permission was never asked: the sheet first. */
+    val askNotifications: Boolean = false,
     val activity: RanksActivity = RanksActivity(),
 ) {
     val board: Live<List<LeaderRow>>? get() = live?.board
@@ -116,9 +122,11 @@ data class RanksUiState(
 @HiltViewModel
 class RanksViewModel @Inject constructor(
     private val accounts: AccountRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val groups: StudyGroups,
     private val pendingInvite: PendingInvite,
+    private val pendingGroup: PendingGroupOpen,
+    private val notifier: AlertNotifier,
     private val time: TimeSource,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
@@ -167,13 +175,24 @@ class RanksViewModel @Inject constructor(
         account to GroupNames.shown(s.displayName, account)
     }
 
+    /**
+     * Step 16: the notifications sheet shows once the user is in a group (just made or joined one,
+     * or already was), on Android 13+ while the permission was never asked and the sheet never answered.
+     */
+    private val askNotifications: Flow<Boolean> = combine(settings.settings, notifier.permitted, myGroups) { s, permission, live ->
+        val inGroup = (live as? Live.Ready)?.value.orEmpty().isNotEmpty()
+        inGroup && !s.notificationsPromptDone && !s.notificationsAsked && permission.needsPermission && !permission.granted
+    }.distinctUntilChanged()
+
     val state: StateFlow<RanksUiState> = combine(
         combine(names, tab, myGroups, selected) { (account, name), t, list, group -> Head(account, name, t, list, group) },
         live,
         today,
-        combine(groups.inbox.onStart { emit(emptyList()) }, pendingInvite.code) { inbox, invite -> inbox to (invite != null) },
+        combine(groups.inbox.onStart { emit(emptyList()) }, pendingInvite.code, askNotifications.onStart { emit(false) }) { inbox, invite, ask ->
+            Triple(inbox, invite != null, ask)
+        },
         activity,
-    ) { head, groupLive, day, (inbox, invite), now ->
+    ) { head, groupLive, day, (inbox, invite, ask), now ->
         RanksUiState(
             account = head.account,
             tab = RanksTab.valueOf(head.tab),
@@ -184,6 +203,7 @@ class RanksViewModel @Inject constructor(
             myName = head.name,
             inbox = inbox,
             invitePending = invite && head.account == null,
+            askNotifications = ask,
             activity = now,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RanksUiState(account = accounts.account.value))
@@ -200,6 +220,16 @@ class RanksViewModel @Inject constructor(
                         findCode(code)
                     }
                 }
+        }
+        // A tapped notification or banner (step 16): its group on the My groups tab.
+        viewModelScope.launch {
+            pendingGroup.groupId.collect { id ->
+                if (id != null) {
+                    pendingGroup.take()
+                    saved[KEY_TAB] = RanksTab.GROUPS.name
+                    saved[KEY_GROUP] = id
+                }
+            }
         }
     }
 
@@ -283,6 +313,7 @@ class RanksViewModel @Inject constructor(
         when (val result = groups.leave(group.id)) {
             is GroupResult.Ok -> {
                 saved[KEY_GROUP] = null
+                notifier.cancelGroup(group.id)
                 RanksActivity(message = "You left ${group.name}.")
             }
             is GroupResult.Problem -> RanksActivity(message = groupProblemText(result.problem))
@@ -308,11 +339,25 @@ class RanksViewModel @Inject constructor(
         }
     }
 
-    /** Closes the cheers and nudges card. */
+    /** Closes the cheers and nudges card, and their notifications with it (step 16). */
     fun closeInbox() {
         val notes = state.value.inbox
+        notifier.cancel(
+            notes.map { GroupAlert.key(if (it.note.type == NoteType.CHEER) AlertKind.CHEER else AlertKind.NUDGE, it.note.groupId) }.distinct(),
+        )
         viewModelScope.launch { groups.markSeen(notes, zone) }
     }
+
+    /** The notifications sheet (step 16): Allow (Android's dialog follows) or Not now; shown once either way. */
+    fun answerNotifications(allow: Boolean) {
+        viewModelScope.launch {
+            if (allow) settings.setNotificationsAsked()
+            settings.setNotificationsPromptDone()
+        }
+    }
+
+    /** Android's dialog was answered: read the permission again. */
+    fun notificationPermissionAnswered() = notifier.refresh()
 
     /** One action at a time: shows the busy state, then whatever [action] says. */
     private fun perform(action: suspend () -> RanksActivity) {

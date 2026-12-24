@@ -73,6 +73,13 @@ object GroupWeeks {
     /** yyyymmdd, the form the day documents and member lines use. */
     fun number(day: LocalDate): Int = day.year * 10_000 + day.monthValue * 100 + day.dayOfMonth
 
+    /** The day a yyyymmdd number stands for, or null when it isn't one. */
+    fun date(number: Int): LocalDate? = try {
+        LocalDate.of(number / 10_000, number / 100 % 100, number % 100)
+    } catch (_: java.time.DateTimeException) {
+        null
+    }
+
     /**
      * This week's focus time as the account has it: the synced sessions that started on Monday …
      * Sunday (a session belongs to the day it started on, as in the day documents).
@@ -249,6 +256,15 @@ object GroupNames {
 
     /** The name shown to the user's groups: the Profile name (set when joining), else a stand-in. */
     fun shown(displayName: String?, account: Account?): String = suggested(displayName, account).ifEmpty { "Stoic friend" }
+
+    /** "Maya", "Maya and Leo", "Maya, Leo and Sam", "Maya, Leo and 2 others". */
+    fun listed(names: List<String>): String = when (names.size) {
+        0 -> ""
+        1 -> names[0]
+        2 -> "${names[0]} and ${names[1]}"
+        3 -> "${names[0]}, ${names[1]} and ${names[2]}"
+        else -> "${names[0]}, ${names[1]} and ${names.size - 2} others"
+    }
 }
 
 /**

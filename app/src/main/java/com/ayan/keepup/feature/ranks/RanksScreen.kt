@@ -1,7 +1,13 @@
 package com.ayan.keepup.feature.ranks
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.ayan.keepup.feature.alerts.NotificationsSheet
+import com.ayan.keepup.feature.alerts.SheetDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -213,6 +219,23 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             onDismiss = viewModel::cancelJoin,
         )
     }
+
+    // Step 16: once in a group, the notifications sheet, then Android's dialog (Android 13+).
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.notificationPermissionAnswered()
+    }
+    val nothingElseOpen = dialog == RanksDialog.NONE && memberUid == null && state.activity.joinPreview == null && !state.activity.busy
+    if (state.askNotifications && nothingElseOpen) {
+        SheetDialog(onDismiss = { viewModel.answerNotifications(allow = false) }) {
+            NotificationsSheet(
+                onAllow = {
+                    viewModel.answerNotifications(allow = true)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                },
+                onNotNow = { viewModel.answerNotifications(allow = false) },
+            )
+        }
+    }
 }
 
 @Composable
@@ -337,7 +360,7 @@ private fun FocusingCard(faces: List<FocusingFace>, onOpenMember: (String) -> Un
 
 /** A member's letter in a light green circle, with an optional ring. */
 @Composable
-private fun Initial(name: String, size: Dp, ring: Color? = null) {
+internal fun Initial(name: String, size: Dp, ring: Color? = null) {
     Box(
         Modifier
             .size(size)

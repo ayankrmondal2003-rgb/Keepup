@@ -1,6 +1,26 @@
 package com.ayan.keepup.feature.settings
 
+import com.ayan.keepup.R
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalContext
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
+import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.NotificationAccess
+import com.ayan.keepup.domain.model.QuietHours
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +73,7 @@ import com.ayan.keepup.feature.signin.syncStatusText
  *   video only goes once its time-lapse is made; a new choice applies at once.
  * - Storage: what Stoic takes up, free space, and "Clean up now".
  * - Study groups (Part C step 15b, signed in): "Show when I'm focusing", on by default.
+ * - Notifications (Part C step 16, signed in): allow them, Cheers / Nudges / Group updates, quiet hours.
  * - Crash reports (B12): on by default; the privacy policy points here ("Profile → Settings → Crash reports").
  * - About Stoic (version, privacy, sound credits).
  */
@@ -60,11 +81,60 @@ import com.ayan.keepup.feature.signin.syncStatusText
 fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refreshNotifications() }
+    val is24Hour = DateFormat.is24HourFormat(context)
+    val notifications = NotificationActions(
+        onAllow = {
+            val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && when (state.notificationAccess) {
+                NotificationAccess.NOT_ASKED -> true
+                // Android shows its dialog once more after a first "no"; after that only its settings can.
+                NotificationAccess.DENIED -> activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+                else -> false
+            }
+            if (canAsk) {
+                viewModel.notificationsAsked()
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openNotificationSettings(context)
+            }
+        },
+        onChannel = viewModel::setAlertChannel,
+        onQuietHours = viewModel::setQuietHours,
+        onPickTime = { minutes, onPicked ->
+            // Android's own picker, in the Stoic colours (res/values/themes.xml).
+            TimePickerDialog(
+                context, R.style.Theme_Stoic_TimePicker, { _, hour, minute -> onPicked(hour * 60 + minute) },
+                minutes / 60, minutes % 60, is24Hour,
+            ).show()
+        },
+        is24Hour = is24Hour,
+    )
     SettingsContent(
         state, onBack, onSignIn, viewModel::signOut, viewModel::pickDailyGoal, viewModel::pickWeeklyTarget, viewModel::pickKeep,
-        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, viewModel::setShowFocusing,
+        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, viewModel::setShowFocusing, notifications,
     )
 }
+
+/** Stoic's page in Android's notification settings (MainActivity reads the permission again on return). */
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+    }
+}
+
+/** What the Notifications card's rows do (step 16). [onPickTime] opens Android's time picker. */
+internal class NotificationActions(
+    val onAllow: () -> Unit = {},
+    val onChannel: (AlertChannel, Boolean) -> Unit = { _, _ -> },
+    val onQuietHours: (QuietHours) -> Unit = {},
+    val onPickTime: (minutes: Int, onPicked: (Int) -> Unit) -> Unit = { _, _ -> },
+    val is24Hour: Boolean = false,
+)
 
 @Composable
 private fun SettingsContent(
@@ -79,6 +149,7 @@ private fun SettingsContent(
     onCrashReports: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
     onShowFocusing: (Boolean) -> Unit = {},
+    notifications: NotificationActions = NotificationActions(),
 ) {
     StoicPushedPage("Settings", onBack) {
         // Part C step 13: the optional account. Signing in opens the sign-in screen; signing out
@@ -101,6 +172,7 @@ private fun SettingsContent(
             SectionCard {
                 SwitchRow("Show when I'm focusing", SHOW_FOCUSING_BODY, state.showFocusing, onShowFocusing)
             }
+            NotificationsCard(state, notifications)
         }
 
         SectionCard {
@@ -156,6 +228,54 @@ private fun SettingsContent(
         }
 
         LinkCard("About Stoic", "Version, privacy and sound credits", onClick = onOpenAbout, icon = StoicIcons.StoicSymbol, iconSize = 19.dp)
+    }
+}
+
+/**
+ * Notifications (Part C step 16): a way to allow them while Android doesn't, a switch for each kind,
+ * and quiet hours with their two times (Android's time picker).
+ */
+@Composable
+private fun NotificationsCard(state: SettingsUiState, actions: NotificationActions) {
+    SectionCard {
+        CardHeading("Notifications", NOTIFICATIONS_BODY)
+        notificationsOffText(state.notificationAccess)?.let { off ->
+            Text(off, style = StoicType.Label, color = StoicColors.Muted)
+            StoicButton(notificationsButtonText(state.notificationAccess), actions.onAllow, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
+        }
+        AlertChannel.entries.forEach { channel ->
+            SwitchRow(alertChannelTitle(channel), alertChannelBody(channel), channel in state.alertChannels) { actions.onChannel(channel, it) }
+        }
+        StoicDivider()
+        val quiet = state.quietHours
+        SwitchRow("Quiet hours", quietHoursBody(quiet, actions.is24Hour), quiet.on) { actions.onQuietHours(quiet.copy(on = it)) }
+        if (quiet.on) {
+            // Its own column: the two 48-dp rows sit together, without the card's gap between them.
+            Column {
+                TimeRow("From", clockText(quiet.fromMinutes, actions.is24Hour)) {
+                    actions.onPickTime(quiet.fromMinutes) { actions.onQuietHours(quiet.copy(fromMinutes = it)) }
+                }
+                TimeRow("Until", clockText(quiet.untilMinutes, actions.is24Hour)) {
+                    actions.onPickTime(quiet.untilMinutes) { actions.onQuietHours(quiet.copy(untilMinutes = it)) }
+                }
+            }
+        }
+    }
+}
+
+/** "From ........ 10:00 pm": the whole row opens the time picker. */
+@Composable
+private fun TimeRow(label: String, time: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = StoicSpacing.MinTouchTarget)
+            .clickable(role = Role.Button, onClickLabel = "Change", onClick = onClick),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = StoicType.BodySmall, color = StoicColors.Muted)
+        Text(time, style = StoicType.BodySmallStrong, color = StoicColors.Primary)
     }
 }
 

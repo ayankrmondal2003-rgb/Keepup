@@ -64,11 +64,11 @@ android {
         applicationId = "com.ayan.keepup"
         minSdk = 26
         targetSdk = 37
-        // versionName is the release ("0.4.0" = Part B, the first build for friends). versionCode
-        // must go up with every upload to Play: major × 10000 + minor × 100 + patch (0.4.0 → 400,
-        // 0.4.1 → 401, 1.0.0 → 10000).
-        versionCode = 400
-        versionName = "0.4.0"
+        // versionName is the release ("0.4.0" = Part B, "0.5.0" = Part C's first build for friends
+        // through App Distribution). versionCode must go up with every upload (Play and App
+        // Distribution): major × 10000 + minor × 100 + patch (0.5.0 → 500, 0.5.1 → 501, 1.0.0 → 10000).
+        versionCode = 500
+        versionName = "0.5.0"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId()}\"")
     }
 
@@ -185,6 +185,9 @@ dependencies {
     implementation(libs.googleid)
     // Session sync (Part C step 14): signed-in users' session details (never video) in Firestore.
     implementation(libs.firebase.firestore)
+    // Notifications (Part C step 16): the background check for cheers, nudges and group news runs
+    // as a periodic WorkManager job (every 15 minutes, only online).
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

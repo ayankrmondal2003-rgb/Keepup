@@ -1,5 +1,9 @@
 package com.ayan.keepup.feature.settings
 
+import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.NotificationAccess
+import com.ayan.keepup.domain.model.QuietHours
+import com.ayan.keepup.domain.repository.AlertNotifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ayan.keepup.core.util.CrashReporter
@@ -53,6 +57,10 @@ data class SettingsUiState(
     val sync: SyncStatus = SyncStatus(SyncPhase.SIGNED_OUT),
     /** Study groups see "focusing now" while this phone records (Part C step 15b). */
     val showFocusing: Boolean = true,
+    /** Settings → Notifications (Part C step 16). */
+    val alertChannels: Set<AlertChannel> = AlertChannel.entries.toSet(),
+    val quietHours: QuietHours = QuietHours(),
+    val notificationAccess: NotificationAccess = NotificationAccess.ALLOWED,
 )
 
 /** Settings (opened from Profile): daily goal, how long full recordings stay, and storage. */
@@ -64,6 +72,7 @@ class SettingsViewModel @Inject constructor(
     crashReporter: CrashReporter,
     private val accounts: AccountRepository,
     sync: SyncSessions,
+    private val notifier: AlertNotifier,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -75,8 +84,17 @@ class SettingsViewModel @Inject constructor(
         ),
     )
 
-    val state: StateFlow<SettingsUiState> = combine(settings.settings, accounts.account, sync.status, local) { s, account, syncStatus, l ->
+    val state: StateFlow<SettingsUiState> = combine(
+        settings.settings,
+        accounts.account,
+        sync.status,
+        local,
+        notifier.permitted,
+    ) { s, account, syncStatus, l, permission ->
         l.copy(
+            alertChannels = s.alertChannels,
+            quietHours = s.quietHours,
+            notificationAccess = NotificationAccess.of(permission.needsPermission, permission.granted, permission.enabled, s.notificationsAsked),
             sync = syncStatus,
             keep = s.keepFullRecordings,
             dailyGoalMinutes = s.dailyGoalMinutes,
@@ -121,6 +139,26 @@ class SettingsViewModel @Inject constructor(
     fun setShowFocusing(enabled: Boolean) {
         viewModelScope.launch { settings.setShowFocusing(enabled) }
     }
+
+    /** One kind of notification on or off (step 16); all off stops the background check. */
+    fun setAlertChannel(channel: AlertChannel, enabled: Boolean) {
+        viewModelScope.launch { settings.setAlertChannel(channel, enabled) }
+    }
+
+    fun setQuietHours(quiet: QuietHours) {
+        viewModelScope.launch { settings.setQuietHours(quiet) }
+    }
+
+    /** Android's notification dialog is about to show (it may not, after a second "no"). */
+    fun notificationsAsked() {
+        viewModelScope.launch {
+            settings.setNotificationsAsked()
+            settings.setNotificationsPromptDone()
+        }
+    }
+
+    /** Back from Android's dialog or settings: read the permission again. */
+    fun refreshNotifications() = notifier.refresh()
 
     /** KeepupApplication passes the new value on to Crashlytics. */
     fun setCrashReports(enabled: Boolean) {

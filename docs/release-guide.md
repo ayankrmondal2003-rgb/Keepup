@@ -10,9 +10,9 @@ The app's facts you will need:
 |---|---|
 | App name | Stoic |
 | Package name | `com.ayan.keepup` (can never change once uploaded) |
-| Version | 0.4.0, versionCode 400 (`app/build.gradle.kts`) |
+| Version | 0.5.0, versionCode 500 (`app/build.gradle.kts`; 0.5.0 went to friends through App Distribution first, docs/app-distribution.md) |
 | Target API | 37 (Play needs 36 or higher for new apps and updates since 31 Aug 2026) |
-| Privacy policy | https://ayankrmondal2003-rgb.github.io/stoic-privacy/ (publish the `stoic-privacy` repo first) |
+| Privacy policy | https://stoic-9a515.web.app/privacy (`hosting/public/privacy.html`, on Stoic's Firebase Hosting site) |
 | Contact email | ayankr.mondal6296@gmail.com |
 | Play Store icon | `app/src/main/ic_launcher-playstore.png` (512 × 512) |
 

@@ -1,5 +1,8 @@
 package com.ayan.keepup.feature.settings
 
+import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.NotificationAccess
+import com.ayan.keepup.domain.model.QuietHours
 import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.usecase.CleanupResult
 import java.util.Locale
@@ -53,3 +56,52 @@ const val CRASH_REPORTS_BODY =
 
 /** A line under the switch when this build can't send reports at all (debug builds, or no Firebase project). */
 fun crashReportsNote(available: Boolean): String? = if (available) null else "This build never sends crash reports."
+
+// ---- Notifications (Part C step 16) ----
+
+const val NOTIFICATIONS_BODY =
+    "Cheers, nudges and news from your study groups. Stoic looks about every 15 minutes while you're online."
+
+fun alertChannelTitle(channel: AlertChannel): String = when (channel) {
+    AlertChannel.CHEERS -> "Cheers"
+    AlertChannel.NUDGES -> "Nudges"
+    AlertChannel.GROUP_UPDATES -> "Group updates"
+}
+
+fun alertChannelBody(channel: AlertChannel): String = when (channel) {
+    AlertChannel.CHEERS -> "When a friend cheers you on"
+    AlertChannel.NUDGES -> "When a friend nudges you to focus today"
+    AlertChannel.GROUP_UPDATES -> "When someone joins your group or it reaches its weekly goal"
+}
+
+/** Why no notifications come, or null when they can. */
+fun notificationsOffText(access: NotificationAccess): String? = when (access) {
+    NotificationAccess.ALLOWED -> null
+    NotificationAccess.NOT_ASKED -> "Notifications are off until you allow them."
+    NotificationAccess.DENIED -> "Notifications aren't allowed for Stoic yet."
+    NotificationAccess.OFF -> "Notifications for Stoic are turned off in Android's settings."
+}
+
+/** The button under [notificationsOffText]: Android's dialog when it can still show, else its settings. */
+fun notificationsButtonText(access: NotificationAccess): String =
+    if (access == NotificationAccess.OFF) "Open Android settings" else "Allow notifications"
+
+/** "10:00 pm", "12:30 am" or, with the phone set to 24-hour time, "22:00". */
+fun clockText(minutes: Int, is24Hour: Boolean): String {
+    val hour = minutes / 60 % 24
+    val minute = minutes % 60
+    return if (is24Hour) {
+        String.format(Locale.US, "%02d:%02d", hour, minute)
+    } else {
+        val twelve = if (hour % 12 == 0) 12 else hour % 12
+        String.format(Locale.US, "%d:%02d %s", twelve, minute, if (hour < 12) "am" else "pm")
+    }
+}
+
+/** Under the "Quiet hours" switch. */
+fun quietHoursBody(quiet: QuietHours, is24Hour: Boolean): String = when {
+    !quiet.on -> "Notifications can come at any time of day."
+    quiet.fromMinutes == quiet.untilMinutes -> "From and until are the same time, so notifications can come at any time."
+    else -> "No notifications from ${clockText(quiet.fromMinutes, is24Hour)} to ${clockText(quiet.untilMinutes, is24Hour)}. " +
+        "What happens meanwhile comes after."
+}

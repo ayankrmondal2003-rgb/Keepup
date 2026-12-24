@@ -7,6 +7,7 @@ import com.ayan.keepup.domain.model.Account
 import com.ayan.keepup.domain.model.GroupResult
 import com.ayan.keepup.domain.model.MemberStats
 import com.ayan.keepup.domain.repository.AccountRepository
+import com.ayan.keepup.domain.repository.GroupMemoryRepository
 import com.ayan.keepup.domain.repository.GroupRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.repository.SyncRecordRepository
@@ -16,6 +17,7 @@ import com.ayan.keepup.domain.recording.SessionManager
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.usecase.GroupPresence
 import com.ayan.keepup.domain.usecase.GroupWeeks
+import com.ayan.keepup.domain.usecase.MarkReachedGoals
 import com.ayan.keepup.domain.usecase.StudyGroups
 import java.time.Instant
 import java.time.ZoneId
@@ -41,7 +43,10 @@ import kotlinx.coroutines.launch
  * Writes when a sync records a change, the Profile name or the "show focusing" setting changes, a
  * new day starts, or recording starts or stops; while recording, again every 5 minutes (the
  * heartbeat other phones check). Skips groups that already have these numbers from this run of the
- * app. A failed write (offline) waits for the next change or heartbeat.
+ * app, and (step 16) the whole run when an earlier run already wrote them to every group: the
+ * background check starts Stoic's process every 15 minutes, which shouldn't cost reads or writes.
+ * After a new week total it marks goals the groups have now reached (step 16). A failed write
+ * (offline) waits for the next change or heartbeat.
  */
 @Singleton
 class GroupStatsPublisher @Inject constructor(
@@ -54,6 +59,8 @@ class GroupStatsPublisher @Inject constructor(
     private val sessions: SessionRepository,
     private val time: TimeSource,
     private val log: AppLogger,
+    private val memory: GroupMemoryRepository,
+    private val markReachedGoals: MarkReachedGoals,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
     /** "uid/groupId" → what was last written there, with the heartbeat it belonged to. */
@@ -92,7 +99,11 @@ class GroupStatsPublisher @Inject constructor(
 
     private suspend fun publishAll(account: Account, beat: Beat?) {
         val since = beat?.let { sessionStart(it.sessionId) }
-        val me = studyGroups.myStats(account, ZoneId.systemDefault(), focusingSince = since)
+        val zone = ZoneId.systemDefault()
+        val me = studyGroups.myStats(account, zone, focusingSince = since)
+        // Written to every group by an earlier run of the app (or this one) already: nothing to do.
+        val saved = lineStamp(account.uid, me)
+        if (beat == null && memory.lastPublished() == saved) return
         val ids = when (val result = groups.myGroupIds(account.uid)) {
             is GroupResult.Ok -> result.value
             is GroupResult.Problem -> return
@@ -110,6 +121,8 @@ class GroupStatsPublisher @Inject constructor(
                 is GroupResult.Problem -> return
             }
         }
+        // Every group has it now. While focusing a heartbeat follows anyway, so nothing is saved.
+        memory.setLastPublished(if (beat == null) saved else null)
         if (written > 0) {
             val what = when {
                 beat == null -> "not focusing"
@@ -117,8 +130,15 @@ class GroupStatsPublisher @Inject constructor(
                 else -> "heartbeat ${beat.count}"
             }
             log.info(TAG, "week total sent to $written of ${ids.size} groups ($what)")
+            if (beat == null) {
+                markReachedGoals(account.uid, ids, Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate())
+            }
         }
     }
+
+    /** The account and every number of the line (a heartbeat-free line). */
+    private fun lineStamp(uid: String, me: MemberStats) =
+        "$uid|${me.name}|${me.weekStart}|${me.weekSeconds}|${me.todayDate}|${me.todaySeconds}|${me.focusingSince}"
 
     private suspend fun sessionStart(id: Long): Long =
         sessionStarts.getOrPut(id) { sessions.getSession(id)?.startTimeMillis ?: time.currentTimeMillis() }

@@ -31,6 +31,8 @@ on camera counts), a playable recording, and (later) a shareable time-lapse.
   `androidx.credentials:credentials` + `credentials-play-services-auth` 1.6.0, `googleid` 1.2.1
 - Session sync (approved for Part C step 14 on 23 Dec 2026): firebase-firestore (27.3.0 from the BoM),
   database `(default)` in asia-south1 (Mumbai)
+- Notifications (approved for Part C step 16 on 24 Dec 2026): `androidx.work:work-runtime-ktx` 2.12.0 as a direct
+  dependency (no hilt-work: the worker gets its objects through a Hilt EntryPoint)
 - Room (sessions, segments, events); DataStore for settings
 - Coroutines + Flow
 - Gradle version catalog (`gradle/libs.versions.toml`)
@@ -546,10 +548,11 @@ Part B: ready for friends
 9. Privacy policy (hosted on GitHub Pages; covers what stays on the phone, what Part C syncs, Crashlytics)
    and an About screen (version, policy link, sound credits).
    Done (23 Dec 2026, approved with "next"). Owner's answers: contact **ayankr.mondal6296@gmail.com**; hosted from a **separate public
-   repo `stoic-privacy`** (keeps the Keepup source private) → https://ayankrmondal2003-rgb.github.io/stoic-privacy/;
+   repo `stoic-privacy`** (keeps the Keepup source private); **moved 24 Dec 2026** to Stoic's own Firebase Hosting site,
+   https://stoic-9a515.web.app/privacy (source `hosting/public/privacy.html`, see "App Distribution" after C16);
    scope **as shipped in v0.4 + B12's crash reports** (accounts not in the app yet; before Part C ships the policy
    gets a sync section and a new date).
-   - Source: `F:\stoic-privacy\index.html` (+ README.md), outside this repo; the owner creates the GitHub repo,
+   - Source then (now `hosting/public/privacy.html`): `F:\stoic-privacy\index.html` (+ README.md), outside this repo; the owner creates the GitHub repo,
      pushes, and turns on Pages (main, root). One self-contained page in the Stoic colours: no scripts, no web
      fonts, no trackers. Sections: short version; what stays on the phone (recordings, time-lapses, session details,
      progress, settings; app backup is off, `allowBackup="false"`); camera and the photo picker; what leaves the
@@ -858,7 +861,7 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
       Profile "Probe Owls and 1 more group" → Leave both (last member: deleted; "8NHEC5" then "No group has the code") →
       probe: 0 groups. Test session discarded (removed from the account), settings restored (byte-identical), every table
       identical to the backup, thumbnails/time-lapses intact.
-    C15b built (24 Dec 2026), no Figma frames for the new parts (Figma's group card has the "N focusing now" line): phone
+    C15b done (24 Dec 2026, approved with "next"), no Figma frames for the new parts (Figma's group card has the "N focusing now" line): phone
     stills + debug stills with sample members shown for approval. Owner's answers: **"focusing now" on by default with a
     switch** (Settings "Show when I'm focusing"; heartbeat every 5 min, gone 10 min after the last; pauses and breaks read
     as not focusing); **any member sets the group goal** (the card says who; no goal until someone sets one); **today's
@@ -916,11 +919,148 @@ Part C: accounts and the real Study circle (Firebase, Spark plan, no Blaze for n
       mid-session → dump "focusing yes, last beat 25 s ago" then after recovery "not focusing", 324 s today; goal 5h →
       bar "You 5m"; links from a cold start and from Profile → Ranks "You're already in that group." / "No group has the
       code ZZZZZZ…"; switch off → a 12-s recording sent nothing; sample stills (faces, inbox, goal shares, nudge, member
-      card, goal dialog). Not testable with one account (C17's emulator): other members focusing, receiving and sending
-      cheers and nudges, joining through a link from another account.
+      card, goal dialog). After the goal-by-uid change the owner published the rules again: probe 8 allowed / 30 denied
+      ("signed with a name" refused), Set a goal → "Set by you". Cleanup: left Probe Owls (0 groups), the 5-min test
+      session discarded, settings restored (byte-identical to the backup), every table identical, thumbnails/time-lapses
+      intact. Stills sheet: scratchpad `c15b-sheet.png` (may be cleared). Not testable with one account (C17's emulator):
+      other members focusing, receiving and sending cheers and nudges, joining through a link from another account.
 16. Cheers/nudges: in-app banners + a background check every 15+ min with local notifications (no Blaze);
     keep a seam to switch to Cloud Functions + FCM later. POST_NOTIFICATIONS asked only when joining a
     circle. INTERNET approved.
+    Owner's answers (24 Dec 2026): **permission after creating or joining a group**: a Stoic sheet first ("Get cheers
+    and nudges as notifications", Allow / Not now), then Android's dialog; Not now → a Settings row turns it on later
+    (opens the system settings once Android stops asking). **WorkManager as a direct dependency** (`work-runtime-ktx`,
+    latest stable compatible with Glance; worker gets its objects through a Hilt EntryPoint, **no hilt-work**); runs
+    only signed in, in a group, online. **Every 15 min.** Events: **cheers, nudges, someone joined a group, group goal
+    reached** (once a week per group). Texts: "Maya cheered you on" / "In Night Owls" (several merge: "Maya and Leo
+    cheered you on"), "Leo nudged you" / "Night Owls · A short session still counts today" + a **"Start a session"
+    button → Record**, "Sam joined Night Owls" / "4 members now", "Night Owls reached its goal" / "60h together this
+    week"; a tap opens Ranks on that group; one notification per kind per group, updated, not stacked. **In-app
+    banner** at the top of Progress / Studio / Profile (hides after a few seconds; never while recording or in a
+    break; no system notification while the app is open). Channels Cheers / Nudges / Group updates; Settings
+    "Notifications" card with **three switches + quiet hours** (on by default 10 pm – 7 am, From / Until rows with
+    Android's time picker; held events wait for the first check after quiet hours). **FCM seam: interface only**
+    (event source = polling now, shown by one notifier; no firebase-messaging, no tokens). **No Figma frames: phone
+    stills + debug stills** of each notification and banner, as in C15.
+    Done (24 Dec 2026, approved with "next"; rules re-published by the owner, the index deployed by Claude):
+    - Firestore (`firestore.rules`, **re-publish needed**): groups gain `goalReachedWeek` (Monday yyyymmdd): any member may
+      set only that field, an int between the Monday of 7½ days ago and tomorrow, when the group has a goal; a goal change
+      must not write it (the app deletes it with `FieldValue.delete()`, which old rules also allow). `firestore.indexes.json`
+      (notes: `to` + `at`, collection scope) for "notes to me since the last check"; `firebase.json` now names it (never the
+      rules). Without the index the app reads every note to the user instead (FAILED_PRECONDITION, logged once).
+      `docs/firebase-setup.md` §9: publish the rules, make the index (`firebase deploy --only firestore:indexes` or the console).
+    - Domain: `model/GroupAlerts.kt` (`AlertChannel` CHEERS/NUDGES/GROUP_UPDATES, `AlertKind` CHEER/NUDGE/JOINED/GOAL,
+      `GroupAlert` key "KIND:groupId" + `mergedWith`, `AlertMarks`/`GroupMarks` = what was already raised, `QuietHours`
+      (wraps midnight; equal times = never quiet), `NotificationAccess` ALLOWED/NOT_ASKED/DENIED/OFF); `Group.goalReachedWeek`,
+      `Group.unconfirmed` (this phone's own change not yet confirmed: alerts ignore the group until it is, so a refused write
+      never counts as news; found on the phone), `GroupMember.joinedAt`; `UserSettings.alertChannels/quietHours/
+      notificationsPromptDone/notificationsAsked`. `repository/AlertNotifier.kt` = **the FCM seam**: `AlertNotifier`
+      (permitted, show, cancel, cancelGroup, cancelAll) + `AlertScheduler`; events come from polling now, a push service
+      would call the same notifier later. `GroupMemoryRepository` (marks + the publisher's last line).
+    - `usecase/GroupAlerts.kt`: `AlertTexts` (the owner's drafts; names merge newest first via `GroupNames.listed`: "Maya and
+      Leo", "Maya, Leo and 2 others"), `GoalMarks` (`isCurrent` = the week ± a day; `shouldMark` from `GroupGoals.progress`),
+      `AlertDiff` (pure: a group new to the marks starts quietly; notes after max(cursor, notes seen on Ranks), never one's
+      own; joins only when memberCount rose, read as `joinedAt > mark`; leaves say nothing; the goal once per (week, hours);
+      the first check ever looks back 24 h for notes), `GroupAlertCheck` (@Singleton, Mutex; `poll` = server reads for the
+      worker, `update` = the open app's live lists; both read members only for grown groups and store the marks),
+      `BackgroundAlerts.run()` (skips: signed out / every kind off / not allowed / Stoic open / quiet hours / offline;
+      takes left groups' notifications away; shows only the kinds switched on), `AlertBanners` (queue, ≤5, merged per key),
+      `PendingGroupOpen`, `OpenAppAlerts` (while visible: live lists → banners; hidden: waiting banners become notifications,
+      not in quiet hours), `AlertSchedule` (check on only when signed in, in a group, a kind on and allowed; sign-out clears
+      the shade and the banners), `MarkReachedGoals` (after the publisher's week write: groupOnce → membersOnce →
+      `markGoalReached`).
+    - Read costs (Spark: 50k/day for the whole project): a check = the user's list + each group + its new notes ≈ 3 reads per
+      group when nothing happened (~300/day in one group at 15-min checks, less when offline/quiet/open); members only when
+      the count rose; the goal needs no extra read (the reaching member's phone marks it). `GroupStatsPublisher` stores its
+      last line (`group_last_published`), so the worker's process starts don't re-write the groups.
+    - Data: `data/alerts/GroupAlertWorker` (CoroutineWorker, EntryPoint, always SUCCESS, log `KeepupAlerts` "background check:
+      …") + `WorkManagerAlertScheduler` (unique periodic "group-alerts", 15 min, CONNECTED, KEEP); `SystemAlertNotifier`
+      (channels Cheers / Nudges / Group updates, importance default; tag = key, id 16, so one per kind per group, updated;
+      names merged with the one still showing; small icon `drawable/ic_notification` (the symbol), colour Primary, category
+      social; tap → MainActivity `ACTION_OPEN_GROUP` (Ranks on that group, cancels it), nudge button "Start a session" →
+      `ACTION_RECORD`); `DataStoreGroupMemory` (JSON in the settings file: `group_alert_marks`). Manifest: POST_NOTIFICATIONS.
+      `core/util/AppVisibility` (MainActivity onStart/onStop).
+    - UI: `feature/alerts/AlertsUi.kt`: banner (`AlertBannerHost` in `TabScaffold`: top of Progress / Studio / Profile, 4.5 s,
+      slide in, initial with the LiveDot ring, title + body + "View" → Ranks on that group; never on Ranks (cleared there),
+      never on Record, so never while recording or in a break); `NotificationsSheet` ("Get cheers and nudges", points "About
+      every 15 minutes" / "Yours to change", Green "Allow notifications" / Soft "Not now") shown by Ranks once, after the first
+      group is made or joined, then Android's dialog (13+). Settings "Notifications" card (signed in): the off line + "Allow
+      notifications" (Android's dialog while it still asks) / "Open Android settings" (after a denial or when blocked), three
+      SwitchRows, a divider, "Quiet hours" + From / Until rows → Android's `TimePickerDialog` in the Stoic colours
+      (`Theme.Stoic.TimePicker`, `res/values/colors.xml` picker_*; Material's teal before the phone check).
+    - Privacy policy (`F:\stoic-privacy\index.html`, still dated 24 Dec 2026): short version, a Notifications paragraph in Study
+      groups, "the week it was reached", permissions (Notifications, network, background work).
+    - Debug: `AlertsProbeActivity` (logcat `KeepupAlertsProbe`): `--es mode post --es kind cheer|cheer2|nudge|joined|goal|all
+      [--es group <id>]`, `banner`, `check` (the real background check now; WorkManager refuses a forced early run),
+      `goal --es group <id>` (a real "reached" write), `dump` (marks, settings, permission, next run), `clear`, `still`
+      (Stoic's own notifications drawn with Android's templates, for stills without the owner's shade). `SyncRulesProbeActivity
+      groupprobe` adds 3 allowed (mark, a goal clearing it, the notes-since query: FAILED_PRECONDITION = no index yet) and 5
+      refused (next year, three weeks ago, as text, with a new goal, a group without a goal).
+    - Checks: build + 376 unit tests (`GroupAlertsTest.kt`: QuietHours, AlertTexts, GoalMarks, AlertDiff, BackgroundAlerts with
+      `FakeGroupServer` (+ `onceReads`, `joinedAt`), AlertBanners, AlertSchedule, NotificationAccess + Settings texts; settings
+      and memory round trips in `DataStoreSettingsRepositoryTest`; fakes `FakeGroupMemory`, `FakeAlertNotifier`,
+      `FakeAlertScheduler`). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-C16\`; the phone is in dark mode):
+      made "Probe Owls" → sheet → Not now (no Android dialog) → Settings "Notifications are off until you allow them." →
+      Allow → Android's dialog (granted with `pm grant`: the guard never taps other apps' windows) → card without the off line;
+      check scheduled (first run at once: "Stoic is open", next in 15 min, needs a validated network); 4 samples + a second
+      cheer ("Leo and Maya cheered you on") via `dumpsys notification` and the still; banners on Progress one after another,
+      View → Ranks; banners waiting when Stoic went Home → 4 notifications; a cheer's tap intent → Ranks on Probe Owls (from
+      Probe Pals) and that one cancelled; the nudge's button → Record (front camera preview, nothing recorded; screenshot
+      deleted) and the nudge cancelled; `check` → "checked 2 groups: 0 new" (index fallback logged); From 10:00 am → "quiet
+      hours", quiet off → checked; all three kinds off → "background check off" (job gone), on again → scheduled; a goal
+      under the old rules → saved; the "reached" mark → refused (NOT_ALLOWED, no crash); leaving Probe Pals → its 4
+      notifications and marks gone. Quiet hours set back to 10 pm. Not testable with one account (C17's emulator): real
+      cheers, nudges and joins from others.
+    - Second half (24 Dec, after the owner re-published the rules and approved the index; `firebase deploy --only
+      firestore:indexes` by Claude): `groupprobe` **crashed Stoic** at "goal reached: as text": the refused write showed in the
+      group listener until the refusal, and `getLong` threw. Fixed: `FirestoreGroupRepository` reads every field through
+      `long` / `text` / `time` helpers that read a wrong type as missing. Then 10 allowed / 35 refused, no crash (the
+      notes-since query FAILED_PRECONDITION while the index was still building, fine minutes later). A probe-made group
+      delete (refused) also made the group vanish briefly: its marks were re-made quietly (no false alert; only the probe
+      does such writes). `AlertsProbeActivity` now has its own task (`taskAffinity=""`), so starting it doesn't bring Stoic
+      forward. Real goal: 15h goal + the "reached" mark with Stoic on Progress → banner "Probe Owls reached its goal · 15h
+      together this week" (hid after 4.5 s); 20h + mark with Stoic in the background → `check` "checked 1 groups: 1 new" →
+      notification (Group updates channel) "… · 20h together this week"; again → "0 new"; no index fallback any more.
+      Cleanup: left Probe Owls (deleted; "You left Probe Owls.", notifications gone, "background check off", `groups` probe:
+      0 groups), settings file restored (byte-identical), POST_NOTIFICATIONS revoked + flags cleared (never asked, as
+      before), database byte-identical to the backup, thumbnails/time-lapses intact. Left: WorkManager's own database in
+      `no_backup/` (harmless). Not seen: Stoic's notifications in the owner's real shade (Claude doesn't scroll it; the
+      `still` shows the small icon faint on dark mode).
+App Distribution (the owner's plan, 24 Dec 2026, done before C17; waiting for the owner's commit and the hosting deploy
+approval). Test builds for friends through **Firebase App Distribution with the CLI only** (no SDK, no Gradle plugin, no new
+dependency). Full guide: `docs/app-distribution.md`.
+    - Privacy page moved into this repo: `hosting/public/privacy.html` + `privacy.css` (the CSP allows no inline styles) +
+      `favicon.svg` (also linked from index/join), served at https://stoic-9a515.web.app/privacy (`cleanUrls`). Updated for
+      C16 (notification choices and quiet hours in Settings; the phone remembers which news it showed) and a new "Test builds"
+      section (from Firebase's own list: email, name if given, Android's secure ID, Firebase installation ID, tester feedback;
+      kept until the tester is removed, then deleted within 180 days). The URL replaced the github.io one in `AboutLinks.kt`,
+      `hosting/public/index.html`, `join.html`, `docs/release-guide.md` and here. `F:\stoic-privacy` is no longer the source
+      (the owner may retire that GitHub Pages site). **Hosting deploy waits for the owner's approval.**
+    - Version **0.5.0 / versionCode 500**.
+    - `scripts/distribute.ps1` (ASCII, Windows PowerShell 5.1): JAVA_HOME → Android Studio's jbr when unset; stops on
+      uncommitted changes (`git status --porcelain`); `testDebugUnitTest` then `assembleRelease` (stops on failure); prints the
+      APK's package/version (aapt2 `dump badging`), size and signer DN + SHA-256 (apksigner, newest build-tools from sdk.dir),
+      with a warning line for the debug key; asks for notes (or `-Notes`) and a typed `yes`; uploads with `firebase.cmd
+      appdistribution:distribute <apk> --app <from google-services.json> --groups friends --release-notes … --project
+      stoic-9a515`. `-DryRun` = everything but the upload (uncommitted changes only warn). Dry run on 24 Dec: tests + release
+      pass, 0.5.0 (500), 9.4 MB, CN=Android Debug, SHA-256 1fa89143…397b (= `assetlinks.json`).
+    - Tester group: alias `friends` ("Friends"), made with `firebase appdistribution:group:create` (0 testers). **Tester emails
+      never go into the repo, logs or this file (public repo)**: the owner adds them in the console or in a terminal.
+    - Signing: still this PC's debug key (`C:\Users\ayank\.android\debug.keystore`, never copied into the repo); the guide
+      says how to back it up and what breaks without it (updates, Google sign-in SHA-1, invite links).
+    - F62 release check (24 Dec; backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-AD\`; the settings file there
+      already holds empty `group_alert_marks`/`group_last_published`, which the C16 debug build wrote at its first launch after
+      the C16 restore): release APK (debug-signed) installed over debug with `-r`, data kept: Progress/Profile real data, still
+      signed in ("5 sessions synced · up to date"), About "Version 0.5.0 (500)"; made "Probe Owls" → the notifications sheet →
+      Allow → Android's dialog (granted with `pm grant`) → "background check on" and the worker's first run ("Stoic is open":
+      the Hilt EntryPoint works under R8); a 1-min Pomodoro round (the owner's stored timer) → "focusing" sent → break → Stop
+      (Back) → 59 s credited → time-lapse 15 s → studio Back → synced (6 on the account) → group row + a 10h goal ("9h 59m to
+      go"); Home → the periodic check under R8: "checked 1 groups: 0 new" (marks JSON written and read back). Cleanup: left
+      the group ("background check off", 0 notifications), session discarded (account back to 5), POST_NOTIFICATIONS revoked
+      + flags cleared, debug build back, settings byte-identical to that backup, every table identical, thumbnails/time-lapses
+      unchanged, nothing named *926* left. The camera had been left on the front lens, so the test clip showed the owner:
+      Claude only viewed blurred captures from the Studio onwards and deleted them. Not testable: a real notification in the
+      release build (needs another account; friends' cheers will do it), a fresh Google sign-in (C13 checked it in release).
 17. Firestore security rules + tests on the emulator (Firebase CLI + `@firebase/rules-unit-testing`,
     development only, approved).
 18. Privacy controls: private profile, leave group, delete account and all synced data.
@@ -1304,7 +1444,10 @@ done (approved 23 Dec with "next", Claude's four choices kept). Part A complete.
 "next"). B9 (privacy policy + About links) done (approved 23 Dec with "next"; the owner publishes the
 `stoic-privacy` repo). B10 (release build + Play guide) done (approved 23 Dec: "ok"). B11 (Android 9 emulator + the tab bar gap
 fix) done (approved 23 Dec with "next"). B12 (Crashlytics; B8 was done as R9's onboarding) done (approved 23 Dec with "next"). Part B
-complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) done (approved 23 Dec: "ok"). Now: C15 (Study circle): C15a (groups, invite codes, weekly leaderboard) done (approved 24 Dec with "next"). C15b (focusing now, group goal, cheers, nudges, App Link) built, awaiting the owner's check.** Goal: Strava's features that make sense for focus/study
+complete. Now: Part C. C13 (Google sign-in) done (approved 23 Dec with "next"). C14 (sync) done (approved 23 Dec: "ok"). Now: C15 (Study circle): C15a (groups, invite codes, weekly leaderboard) done (approved 24 Dec with "next"). C15b (focusing now, group goal, cheers, nudges, App Link) done (approved 24 Dec with "next"). Next (from 25 Dec):
+C16 (notifications) done (approved 24 Dec with "next"). App Distribution (the owner's plan, before C17) built and checked
+on the F62 (24 Dec 2026): waiting for the owner's commit and the hosting deploy approval (the privacy page's new home);
+nothing is uploaded to testers without the owner's OK. Then C17.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

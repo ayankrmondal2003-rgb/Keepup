@@ -174,6 +174,18 @@ abstract class BindingsModule {
         impl: com.ayan.keepup.data.groups.FirestoreGroupRepository,
     ): com.ayan.keepup.domain.repository.GroupRepository
 
+    // Notifications (Part C step 16).
+    @Binds @Singleton
+    abstract fun bindGroupMemory(impl: com.ayan.keepup.data.alerts.DataStoreGroupMemory): com.ayan.keepup.domain.repository.GroupMemoryRepository
+
+    @Binds @Singleton
+    abstract fun bindAlertNotifier(impl: com.ayan.keepup.data.alerts.SystemAlertNotifier): com.ayan.keepup.domain.repository.AlertNotifier
+
+    @Binds @Singleton
+    abstract fun bindAlertScheduler(
+        impl: com.ayan.keepup.data.alerts.WorkManagerAlertScheduler,
+    ): com.ayan.keepup.domain.repository.AlertScheduler
+
     @Binds @Singleton
     abstract fun bindCrashReporter(impl: com.ayan.keepup.data.system.FirebaseCrashReporter): com.ayan.keepup.core.util.CrashReporter
 

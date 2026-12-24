@@ -42,8 +42,14 @@ interface GroupRepository {
      */
     suspend fun publish(uid: String, groupId: String, me: MemberStats): GroupResult<Unit>
 
-    /** Sets the group's weekly goal (0 removes it), signed with the member's user ID. */
+    /**
+     * Sets the group's weekly goal (0 removes it), signed with the member's user ID. Clears the
+     * "reached" mark (step 16): the new goal is reached afresh.
+     */
     suspend fun setGoal(groupId: String, hours: Int, byUid: String): GroupResult<Unit>
+
+    /** Marks the group's goal as reached for the week starting [monday] (yyyymmdd), step 16. */
+    suspend fun markGoalReached(groupId: String, monday: Int): GroupResult<Unit>
 
     /** Cheers and nudges sent to [uid] in one group. */
     fun notesTo(uid: String, groupId: String): Flow<Live<List<GroupNote>>>
@@ -56,4 +62,22 @@ interface GroupRepository {
 
     /** Deletes notes sent to the user (dismissed). */
     suspend fun deleteNotes(groupId: String, ids: List<String>): GroupResult<Unit>
+
+    // One-off reads from the server (Part C step 16: the background check and the goal mark). Each
+    // document read counts against the project's daily free reads, so they ask only for what changed.
+
+    /** The groups [uid] is in, read once (groups that can't be read any more are left out). */
+    suspend fun myGroupsOnce(uid: String): GroupResult<List<Group>>
+
+    /** One group, read once; null when it is gone or the user is no longer in it. */
+    suspend fun groupOnce(groupId: String): GroupResult<Group?>
+
+    /** A group's member lines, read once. */
+    suspend fun membersOnce(groupId: String): GroupResult<List<GroupMember>>
+
+    /** Members who joined after [afterMillis] (server time). */
+    suspend fun membersJoinedAfter(groupId: String, afterMillis: Long): GroupResult<List<GroupMember>>
+
+    /** Cheers and nudges to [uid] in one group sent after [afterMillis] (server time). */
+    suspend fun notesToAfter(uid: String, groupId: String, afterMillis: Long): GroupResult<List<GroupNote>>
 }

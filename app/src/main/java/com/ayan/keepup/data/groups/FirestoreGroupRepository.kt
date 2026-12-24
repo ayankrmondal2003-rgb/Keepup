@@ -23,6 +23,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.Transaction
 import java.util.Date
 import javax.inject.Inject
@@ -40,7 +41,8 @@ import kotlinx.coroutines.flow.flowOf
 /**
  * Study groups in Cloud Firestore (Part C step 15a); see `firestore.rules` for the layout and
  * what each write must do. Making, joining and leaving write several documents in one batch or
- * transaction, as the rules expect. Lists are snapshot listeners, closed when nobody collects them.
+ * transaction, as the rules expect. Lists are snapshot listeners, closed when nobody collects them;
+ * the "once" reads (step 16's background check) always ask the server.
  */
 @Singleton
 class FirestoreGroupRepository @Inject constructor(
@@ -59,7 +61,7 @@ class FirestoreGroupRepository @Inject constructor(
         return liveQuery(mine, MetadataChanges.INCLUDE) { snapshot ->
             snapshot.documents
                 .filter { !it.metadata.hasPendingWrites() }
-                .sortedBy { it.getTimestamp("joinedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .sortedBy { it.time("joinedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
                 .map { it.id }
         }.distinctUntilChanged().flatMapLatest { ids ->
             when (ids) {
@@ -81,7 +83,9 @@ class FirestoreGroupRepository @Inject constructor(
 
     /** One group, or null in the list when it is gone or no longer readable (just left it). */
     private fun groupDocument(ref: DocumentReference): Flow<Live<Group?>> = callbackFlow {
-        val registration = ref.addSnapshotListener { snapshot, error ->
+        // INCLUDE: also told when the server confirms a change made here (same data, no longer pending),
+        // so Group.unconfirmed clears.
+        val registration = ref.addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
             when {
                 error?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED -> trySend(Live.Ready(null))
                 error != null -> {
@@ -103,11 +107,11 @@ class FirestoreGroupRepository @Inject constructor(
 
     override suspend fun findByCode(code: String): GroupResult<JoinPreview> = call("find") { db ->
         val snapshot = db.collection("inviteCodes").document(code).get().awaitResult()
-        val groupId = snapshot.getString("groupId")
+        val groupId = snapshot.text("groupId")
         if (!snapshot.exists() || groupId == null) {
             GroupResult.Problem(GroupProblem.NO_SUCH_CODE)
         } else {
-            GroupResult.Ok(JoinPreview(groupId, snapshot.getString("name").orEmpty(), code))
+            GroupResult.Ok(JoinPreview(groupId, snapshot.text("name").orEmpty(), code))
         }
     }
 
@@ -157,7 +161,7 @@ class FirestoreGroupRepository @Inject constructor(
         // of the group's with it (Firestore doesn't delete a document's subcollections with it),
         // anyone else the ones they sent and got.
         val notes = ref.collection("notes")
-        val old = if ((ref.get().awaitResult().getLong("memberCount") ?: 1L) <= 1L) {
+        val old = if ((ref.get().awaitResult().long("memberCount") ?: 1L) <= 1L) {
             notes.get().awaitResult().documents
         } else {
             notes.whereEqualTo("to", uid).get().awaitResult().documents + notes.whereEqualTo("from", uid).get().awaitResult().documents
@@ -169,10 +173,10 @@ class FirestoreGroupRepository @Inject constructor(
         db.runTransaction(
             Transaction.Function { tx ->
                 val snapshot = tx.get(ref)
-                val count = snapshot.getLong("memberCount") ?: 1L
+                val count = snapshot.long("memberCount") ?: 1L
                 if (count <= 1L) {
                     tx.delete(ref)
-                    snapshot.getString("code")?.let { tx.delete(db.collection("inviteCodes").document(it)) }
+                    snapshot.text("code")?.let { tx.delete(db.collection("inviteCodes").document(it)) }
                 } else {
                     tx.update(ref, "memberCount", FieldValue.increment(-1))
                 }
@@ -201,10 +205,75 @@ class FirestoreGroupRepository @Inject constructor(
     }
 
     override suspend fun setGoal(groupId: String, hours: Int, byUid: String): GroupResult<Unit> = call("goal") { db ->
+        // A new goal is reached afresh (step 16): its "reached" mark goes. Deleting a field the group
+        // doesn't have changes nothing, so this also works with the rules from before step 16.
         db.collection("groups").document(groupId)
-            .update(mapOf("weeklyGoalHours" to hours.toLong(), "goalSetBy" to byUid))
+            .update(mapOf("weeklyGoalHours" to hours.toLong(), "goalSetBy" to byUid, "goalReachedWeek" to FieldValue.delete()))
             .awaitResult()
         GroupResult.Ok(Unit)
+    }
+
+    override suspend fun markGoalReached(groupId: String, monday: Int): GroupResult<Unit> = call("goal reached") { db ->
+        db.collection("groups").document(groupId).update("goalReachedWeek", monday.toLong()).awaitResult()
+        GroupResult.Ok(Unit)
+    }
+
+    override suspend fun myGroupsOnce(uid: String): GroupResult<List<Group>> = call("groups once") { db ->
+        val ids = db.collection("users").document(uid).collection("groups").get(Source.SERVER).awaitResult().documents.map { it.id }
+        val list = ids.mapNotNull { id ->
+            try {
+                db.collection("groups").document(id).get(Source.SERVER).awaitResult().toGroup()
+            } catch (e: FirebaseFirestoreException) {
+                // Just left it (the list still has it for a moment): not the user's group any more.
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) null else throw e
+            }
+        }
+        GroupResult.Ok(list)
+    }
+
+    override suspend fun groupOnce(groupId: String): GroupResult<Group?> = call("group once") { db ->
+        try {
+            GroupResult.Ok(db.collection("groups").document(groupId).get(Source.SERVER).awaitResult().toGroup())
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) GroupResult.Ok(null) else throw e
+        }
+    }
+
+    override suspend fun membersOnce(groupId: String): GroupResult<List<GroupMember>> = call("members once") { db ->
+        val docs = db.collection("groups").document(groupId).collection("members").get(Source.SERVER).awaitResult().documents
+        GroupResult.Ok(docs.mapNotNull { it.toMember() })
+    }
+
+    override suspend fun membersJoinedAfter(groupId: String, afterMillis: Long): GroupResult<List<GroupMember>> = call("new members") { db ->
+        val docs = db.collection("groups").document(groupId).collection("members")
+            .whereGreaterThan("joinedAt", Timestamp(Date(afterMillis)))
+            .get(Source.SERVER)
+            .awaitResult()
+            .documents
+        // Server times have microseconds: a member at the same millisecond as the mark is not new.
+        GroupResult.Ok(docs.mapNotNull { it.toMember() }.filter { (it.joinedAt ?: 0L) > afterMillis })
+    }
+
+    /** False once the server said the notes index (to + at) doesn't exist yet: then every note to the user is read. */
+    @Volatile private var notesIndexReady = true
+
+    override suspend fun notesToAfter(uid: String, groupId: String, afterMillis: Long): GroupResult<List<GroupNote>> = call("new notes") { db ->
+        val toMe = notes(db, groupId).whereEqualTo("to", uid)
+        val snapshot = if (notesIndexReady) {
+            try {
+                toMe.whereGreaterThan("at", Timestamp(Date(afterMillis))).get(Source.SERVER).awaitResult()
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code != FirebaseFirestoreException.Code.FAILED_PRECONDITION) throw e
+                // firestore.indexes.json isn't deployed yet: it still works, reading a little more.
+                log.warn(TAG, "notes index missing: reading every note to the user")
+                notesIndexReady = false
+                null
+            }
+        } else {
+            null
+        }
+        val docs = (snapshot ?: toMe.get(Source.SERVER).awaitResult()).documents
+        GroupResult.Ok(docs.mapNotNull { it.toNote(groupId) }.filter { (it.atMillis ?: 0L) > afterMillis })
     }
 
     override fun notesTo(uid: String, groupId: String): Flow<Live<List<GroupNote>>> {
@@ -307,43 +376,61 @@ class FirestoreGroupRepository @Inject constructor(
         else -> GroupProblem.FAILED
     }
 
+    /*
+     * Field reads that never throw: Firestore's getLong/getString/getTimestamp throw on a field of the wrong
+     * type, and a group document can briefly hold one: this phone's own write that the server then refuses
+     * shows in the listener until the refusal arrives (the rules probe's "goal reached as text" crashed the
+     * app this way, C16). A wrong type reads as missing.
+     */
+    private fun DocumentSnapshot.long(field: String): Long? = (get(field) as? Number)?.toLong()
+
+    private fun DocumentSnapshot.text(field: String): String? = get(field) as? String
+
+    private fun DocumentSnapshot.time(
+        field: String,
+        pending: DocumentSnapshot.ServerTimestampBehavior = DocumentSnapshot.ServerTimestampBehavior.NONE,
+    ): Long? = (get(field, pending) as? Timestamp)?.toDate()?.time
+
     private fun DocumentSnapshot.toGroup(): Group? {
         if (!exists()) return null
         return Group(
             id = id,
-            name = getString("name").orEmpty(),
-            code = getString("code").orEmpty(),
-            memberCount = (getLong("memberCount") ?: 0L).toInt(),
-            weeklyGoalHours = (getLong("weeklyGoalHours") ?: 0L).toInt(),
-            goalSetBy = getString("goalSetBy"),
+            name = text("name").orEmpty(),
+            code = text("code").orEmpty(),
+            memberCount = (long("memberCount") ?: 0L).toInt(),
+            weeklyGoalHours = (long("weeklyGoalHours") ?: 0L).toInt(),
+            goalSetBy = text("goalSetBy"),
+            goalReachedWeek = (long("goalReachedWeek") ?: 0L).toInt(),
+            unconfirmed = metadata.hasPendingWrites(),
         )
     }
 
     private fun DocumentSnapshot.toMember(): GroupMember? {
-        val name = getString("name") ?: return null
+        val name = text("name") ?: return null
         return GroupMember(
             uid = id,
             name = name,
-            weekStart = (getLong("weekStart") ?: 0L).toInt(),
-            weekSeconds = getLong("weekSeconds") ?: 0L,
-            todayDate = (getLong("todayDate") ?: 0L).toInt(),
-            todaySeconds = getLong("todaySeconds") ?: 0L,
-            focusingSince = getTimestamp("focusingSince")?.toDate()?.time,
-            beatAt = getTimestamp("beatAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time,
+            weekStart = (long("weekStart") ?: 0L).toInt(),
+            weekSeconds = long("weekSeconds") ?: 0L,
+            todayDate = (long("todayDate") ?: 0L).toInt(),
+            todaySeconds = long("todaySeconds") ?: 0L,
+            focusingSince = time("focusingSince"),
+            beatAt = time("beatAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
+            joinedAt = time("joinedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
         )
     }
 
     private fun DocumentSnapshot.toNote(groupId: String): GroupNote? {
-        val type = NoteType.entries.firstOrNull { it.key == getString("type") } ?: return null
+        val type = NoteType.entries.firstOrNull { it.key == text("type") } ?: return null
         return GroupNote(
             id = id,
             groupId = groupId,
             type = type,
-            from = getString("from") ?: return null,
-            fromName = getString("fromName").orEmpty(),
-            to = getString("to") ?: return null,
-            day = (getLong("day") ?: 0L).toInt(),
-            atMillis = getTimestamp("at", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)?.toDate()?.time,
+            from = text("from") ?: return null,
+            fromName = text("fromName").orEmpty(),
+            to = text("to") ?: return null,
+            day = (long("day") ?: 0L).toInt(),
+            atMillis = time("at", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
         )
     }
 

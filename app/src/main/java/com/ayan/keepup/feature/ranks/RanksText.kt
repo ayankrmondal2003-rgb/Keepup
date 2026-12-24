@@ -138,14 +138,8 @@ fun nudgeLine(name: String): String = "$name hasn't focused yet today"
 /** The member dialog: "1h 20m this week · 25m today". */
 fun memberStatsText(weekSeconds: Long, todaySeconds: Long): String = "${leaderTime(weekSeconds)} this week · ${leaderTime(todaySeconds)} today"
 
-/** "Maya", "Maya and Leo", "Maya, Leo and 2 others". */
-fun namesText(names: List<String>): String = when (names.size) {
-    0 -> ""
-    1 -> names[0]
-    2 -> "${names[0]} and ${names[1]}"
-    3 -> "${names[0]}, ${names[1]} and ${names[2]}"
-    else -> "${names[0]}, ${names[1]} and ${names.size - 2} others"
-}
+/** "Maya", "Maya and Leo", "Maya, Leo and 2 others" (the notifications say it the same way). */
+fun namesText(names: List<String>): String = com.ayan.keepup.domain.usecase.GroupNames.listed(names)
 
 /**
  * The cheers and nudges card: "Maya and Leo cheered you on" / "Leo nudged you to focus today",

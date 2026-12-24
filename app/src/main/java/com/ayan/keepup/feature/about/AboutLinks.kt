@@ -1,11 +1,11 @@
 package com.ayan.keepup.feature.about
 
 /**
- * The privacy policy (Part B step 9): one page, published with GitHub Pages from the owner's public
- * `stoic-privacy` repo (its source: `F:\stoic-privacy\index.html`). The same URL goes into the Play
- * Console. Change the page there, never here.
+ * The privacy policy: one page on Stoic's Firebase Hosting site (its source:
+ * `hosting/public/privacy.html`, deployed with `firebase deploy --only hosting`). The same URL goes
+ * into the Play Console and App Distribution's tester invitations. Change the page there, never here.
  */
-const val PRIVACY_POLICY_URL = "https://ayankrmondal2003-rgb.github.io/stoic-privacy/"
+const val PRIVACY_POLICY_URL = "https://stoic-9a515.web.app/privacy"
 
 /** The contact address the owner chose for the policy and the About screen (B9). */
 const val CONTACT_EMAIL = "ayankr.mondal6296@gmail.com"

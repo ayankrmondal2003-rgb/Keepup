@@ -7,6 +7,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.QuietHours
 import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.model.TimerMode
@@ -44,6 +47,14 @@ class DataStoreSettingsRepository @Inject constructor(
         val CrashReports = booleanPreferencesKey("crash_reports")
         val ShowFocusing = booleanPreferencesKey("show_focusing")
         val NotesSeenAt = longPreferencesKey("notes_seen_at")
+
+        // Notifications (Part C step 16). The channels turned *off* are stored, so a new kind starts on.
+        val AlertChannelsOff = stringSetPreferencesKey("alert_channels_off")
+        val QuietOn = booleanPreferencesKey("quiet_hours_on")
+        val QuietFrom = intPreferencesKey("quiet_hours_from")
+        val QuietUntil = intPreferencesKey("quiet_hours_until")
+        val NotificationsPromptDone = booleanPreferencesKey("notifications_prompt_done")
+        val NotificationsAsked = booleanPreferencesKey("notifications_asked")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -77,7 +88,39 @@ class DataStoreSettingsRepository @Inject constructor(
             crashReports = prefs[Keys.CrashReports] ?: true,
             showFocusing = prefs[Keys.ShowFocusing] ?: true,
             notesSeenAt = prefs[Keys.NotesSeenAt] ?: 0L,
+            alertChannels = prefs[Keys.AlertChannelsOff].orEmpty()
+                .let { off -> AlertChannel.entries.filterNot { it.name in off }.toSet() },
+            quietHours = QuietHours(
+                on = prefs[Keys.QuietOn] ?: true,
+                fromMinutes = (prefs[Keys.QuietFrom] ?: QuietHours.DEFAULT_FROM).coerceIn(0, MINUTES_A_DAY - 1),
+                untilMinutes = (prefs[Keys.QuietUntil] ?: QuietHours.DEFAULT_UNTIL).coerceIn(0, MINUTES_A_DAY - 1),
+            ),
+            notificationsPromptDone = prefs[Keys.NotificationsPromptDone] ?: false,
+            notificationsAsked = prefs[Keys.NotificationsAsked] ?: false,
         )
+    }
+
+    override suspend fun setAlertChannel(channel: AlertChannel, enabled: Boolean) {
+        dataStore.edit {
+            val off = it[Keys.AlertChannelsOff].orEmpty()
+            it[Keys.AlertChannelsOff] = if (enabled) off - channel.name else off + channel.name
+        }
+    }
+
+    override suspend fun setQuietHours(quiet: QuietHours) {
+        dataStore.edit {
+            it[Keys.QuietOn] = quiet.on
+            it[Keys.QuietFrom] = quiet.fromMinutes.coerceIn(0, MINUTES_A_DAY - 1)
+            it[Keys.QuietUntil] = quiet.untilMinutes.coerceIn(0, MINUTES_A_DAY - 1)
+        }
+    }
+
+    override suspend fun setNotificationsPromptDone() {
+        dataStore.edit { it[Keys.NotificationsPromptDone] = true }
+    }
+
+    override suspend fun setNotificationsAsked() {
+        dataStore.edit { it[Keys.NotificationsAsked] = true }
     }
 
     override suspend fun setDisplayName(name: String) {
@@ -154,3 +197,5 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.KeepFullRecordings] = keep.name }
     }
 }
+
+private const val MINUTES_A_DAY = 24 * 60

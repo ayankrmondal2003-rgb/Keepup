@@ -29,4 +29,10 @@ interface SettingsRepository {
     suspend fun setCrashReports(enabled: Boolean)
     suspend fun setShowFocusing(enabled: Boolean)
     suspend fun setNotesSeenAt(millis: Long)
+
+    /** Settings → Notifications (Part C step 16). */
+    suspend fun setAlertChannel(channel: com.ayan.keepup.domain.model.AlertChannel, enabled: Boolean)
+    suspend fun setQuietHours(quiet: com.ayan.keepup.domain.model.QuietHours)
+    suspend fun setNotificationsPromptDone()
+    suspend fun setNotificationsAsked()
 }

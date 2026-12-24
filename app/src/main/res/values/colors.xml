@@ -5,4 +5,8 @@
     <!-- App icon (B7): StoicColors.Primary behind StoicColors.Background. -->
     <color name="icon_background">#3E5846</color>
     <color name="icon_symbol">#F8F8F2</color>
+    <!-- Android's own time picker (quiet hours, C16): StoicColors.Primary, Tint and Ink. -->
+    <color name="picker_primary">#3E5846</color>
+    <color name="picker_tint">#E8EEE4</color>
+    <color name="picker_ink">#252D26</color>
 </resources>

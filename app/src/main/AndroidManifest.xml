@@ -19,6 +19,10 @@
          (ConnectivityManager's network callback). A normal permission, granted without asking;
          WorkManager (from the widget library) already brought it, this states Stoic's own use. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Notifications (Part C step 16): cheers, nudges, new members and reached goals in the user's
+         study groups. Android 13+ asks for it in a dialog, which Stoic shows only after the user
+         makes or joins a group (and from Settings → Notifications). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Google sign-in (Part C step 13, owner: remove): libraries it brings declare permissions
          Stoic never uses. androidx.biometric (via Credential Manager, for passkey/password
          prompts) adds the fingerprint ones; Google's reCAPTCHA (via firebase-auth, for email and

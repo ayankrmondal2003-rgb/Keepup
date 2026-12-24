@@ -36,6 +36,14 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Part C step 16: sample notifications and banners, the background check on demand (logcat KeepupAlertsProbe). -->
+        <!-- Its own task (empty affinity): starting it doesn't bring Stoic forward, so "check" runs as in the background. -->
+        <activity
+            android:name=".debug.AlertsProbeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".debug.StickerStillActivity"
             android:exported="true"

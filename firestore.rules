@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Stoic's Cloud Firestore security rules (Part C steps 14, 15a and 15b).
+// Stoic's Cloud Firestore security rules (Part C steps 14, 15a, 15b and 16).
 // To publish: Firebase console → Firestore Database → Rules → replace everything with this file → Publish.
 // (Part C step 17 adds emulator tests for these rules.)
 //
@@ -120,9 +120,10 @@ service cloud.firestore {
         && after.lastEnd == before.lastEnd;
     }
 
-    // ---- Study groups (Part C steps 15a and 15b) ----
+    // ---- Study groups (Part C steps 15a, 15b and 16) ----
     //   groups/{gid}               = { name, code, createdBy, createdAt, memberCount,
-    //                                  weeklyGoalHours?, goalSetBy? (a uid) }                     its members read it
+    //                                  weeklyGoalHours?, goalSetBy? (a uid),
+    //                                  goalReachedWeek? (the Monday, yyyymmdd, step 16) }      its members read it
     //   groups/{gid}/members/{uid} = { name, code, joinedAt, weekStart, weekSeconds, updatedAt,
     //                                  todayDate?, todaySeconds?, focusingSince?, beatAt? }       its members read them;
     //                                each member writes only their own line (name, this week's and today's focus
@@ -226,12 +227,24 @@ service cloud.firestore {
         && existsAfter(memberPath(gid, request.auth.uid));
 
       // The weekly goal: any member, 0 (none) … 500 hours, signed with their user ID (the app shows
-      // that member's current name, so nothing is left behind when they leave).
+      // that member's current name, so nothing is left behind when they leave). A new goal takes the
+      // "reached" mark away (step 16).
       allow update: if isMember(gid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weeklyGoalHours', 'goalSetBy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weeklyGoalHours', 'goalSetBy', 'goalReachedWeek'])
+        && !('goalReachedWeek' in request.resource.data)
         && request.resource.data.weeklyGoalHours is int
         && request.resource.data.weeklyGoalHours >= 0 && request.resource.data.weeklyGoalHours <= 500
         && request.resource.data.goalSetBy == request.auth.uid;
+
+      // "Reached its goal" (step 16): any member marks the week (its Monday, yyyymmdd: from the last
+      // 7½ days to tomorrow somewhere) once the members' week totals add up to the goal. The rules
+      // can't add the totals up, so a modified app could mark it early: it only sends a notification.
+      allow update: if isMember(gid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['goalReachedWeek'])
+        && resource.data.get('weeklyGoalHours', 0) > 0
+        && request.resource.data.goalReachedWeek is int
+        && request.resource.data.goalReachedWeek >= dayNumber(request.time - duration.value(180, 'h'))
+        && request.resource.data.goalReachedWeek <= dayNumber(request.time + duration.value(14, 'h'));
 
       // Only memberCount changes, by one, as the requester's own member line appears or goes.
       allow update: if signedIn()

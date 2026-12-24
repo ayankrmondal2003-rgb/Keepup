@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
  *     with [group] a group the user is in: reads that must work, then writes the group rules must
  *     refuse (another user's line, counts that don't add up, codes, lists…), all "denied (ok)"; then
  *     step 15b (run as the group's only member): goal, focusing and note lists allowed (4), bad goals,
- *     heartbeats, today's totals and notes refused (12); goal and focusing are put back.
+ *     heartbeats, today's totals and notes refused (12); step 16: the goal's "reached" mark, a new goal
+ *     clearing it and the new-notes query allowed (3), bad marks refused (5); goal and focusing are put back.
  *
  * Valid writes are checked by the real app (sync; making, joining and leaving groups).
  */
@@ -286,6 +287,29 @@ class SyncRulesProbeActivity : ComponentActivity() {
         notes.whereEqualTo("from", uid).whereEqualTo("day", today).get().awaitResult()
         Log.i(TAG, "listing my notes today: allowed (ok)")
 
+        // Step 16: the "reached" mark (the group has a 40 h goal now), and the background check's query.
+        val monday = java.time.LocalDate.now().let { it.minusDays(it.dayOfWeek.value - 1L) }
+        val mondayNumber = monday.year * 10_000L + monday.monthValue * 100L + monday.dayOfMonth
+        group.update("goalReachedWeek", mondayNumber).awaitResult()
+        Log.i(TAG, "marking the goal reached this week: allowed (ok)")
+        group.update(mapOf("weeklyGoalHours" to 40L, "goalSetBy" to uid, "goalReachedWeek" to FieldValue.delete())).awaitResult()
+        Log.i(TAG, "a new goal clearing the mark: allowed (ok)")
+        try {
+            notes.whereEqualTo("to", uid).whereGreaterThan("at", Timestamp(java.util.Date(0))).get().awaitResult()
+            Log.i(TAG, "listing notes to me since a time: allowed (ok, the index exists)")
+        } catch (e: FirebaseFirestoreException) {
+            Log.w(TAG, "listing notes to me since a time: ${e.code} (FAILED_PRECONDITION = the notes index isn't built yet)")
+        }
+        outcome("goal reached: next year") { group.update("goalReachedWeek", mondayNumber + 10_000L).awaitResult() }
+        outcome("goal reached: three weeks ago") {
+            val old = monday.minusWeeks(3)
+            group.update("goalReachedWeek", old.year * 10_000L + old.monthValue * 100L + old.dayOfMonth).awaitResult()
+        }
+        outcome("goal reached: as text") { group.update("goalReachedWeek", mondayNumber.toString()).awaitResult() }
+        outcome("goal reached: with a new goal") {
+            group.update(mapOf("weeklyGoalHours" to 30L, "goalSetBy" to uid, "goalReachedWeek" to mondayNumber)).awaitResult()
+        }
+
         // Refused.
         outcome("goal: 501 hours") { group.update(mapOf("weeklyGoalHours" to 501L, "goalSetBy" to uid)).awaitResult() }
         outcome("goal: signed as someone else") { group.update(mapOf("weeklyGoalHours" to 20L, "goalSetBy" to "not-$uid")).awaitResult() }
@@ -317,9 +341,10 @@ class SyncRulesProbeActivity : ComponentActivity() {
         outcome("note: last year") { notes.document("cheer_${uid}_nobody_20251224").set(note("cheer", "nobody", 20251224L)).awaitResult() }
 
         // Put back: no goal, not focusing.
-        group.update(mapOf("weeklyGoalHours" to 0L, "goalSetBy" to uid)).awaitResult()
+        group.update(mapOf("weeklyGoalHours" to 0L, "goalSetBy" to uid, "goalReachedWeek" to FieldValue.delete())).awaitResult()
         myLine.update(mapOf("focusingSince" to null, "updatedAt" to FieldValue.serverTimestamp())).awaitResult()
         Log.i(TAG, "put back: no goal, not focusing")
+        outcome("goal reached: a group without a goal") { group.update("goalReachedWeek", mondayNumber).awaitResult() }
     }
 
     private fun memberLine(code: String) = mapOf(

@@ -33,6 +33,9 @@ credentials = "1.6.0"
 googleId = "1.2.1"
 # Session sync (Part C step 14, approved 23 Dec 2026): the Firebase BoM above picks
 # firebase-firestore 27.3.0 (Cloud Firestore, database in asia-south1).
+# Notifications (Part C step 16, approved 24 Dec 2026): WorkManager used directly for the 15-minute
+# background check (Glance already brought it in; it needs 2.7.1 or newer). Latest stable on 2026-12-24.
+work = "2.12.0"
 junit = "4.13.2"
 androidxTestCore = "1.7.0"
 robolectric = "4.18.1"
@@ -91,6 +94,7 @@ androidx-media3-effect = { group = "androidx.media3", name = "media3-effect", ve
 
 # Glance (home-screen widget written in Compose style)
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 
 # Firebase: crash reports (B12) and accounts (Part C). No Analytics.
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }

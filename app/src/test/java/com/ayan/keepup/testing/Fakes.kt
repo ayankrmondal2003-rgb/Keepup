@@ -240,6 +240,23 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
     override suspend fun setNotesSeenAt(millis: Long) {
         state.value = state.value.copy(notesSeenAt = maxOf(state.value.notesSeenAt, millis))
     }
+
+    override suspend fun setAlertChannel(channel: com.ayan.keepup.domain.model.AlertChannel, enabled: Boolean) {
+        val now = state.value.alertChannels
+        state.value = state.value.copy(alertChannels = if (enabled) now + channel else now - channel)
+    }
+
+    override suspend fun setQuietHours(quiet: com.ayan.keepup.domain.model.QuietHours) {
+        state.value = state.value.copy(quietHours = quiet)
+    }
+
+    override suspend fun setNotificationsPromptDone() {
+        state.value = state.value.copy(notificationsPromptDone = true)
+    }
+
+    override suspend fun setNotificationsAsked() {
+        state.value = state.value.copy(notificationsAsked = true)
+    }
 }
 
 /** The achievements table in memory (T6). */
@@ -386,6 +403,10 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
     /** Server time for heartbeats ("beatAt" of a line published while focusing). */
     var clock = 0L
     private val beats = mutableMapOf<String, Long>()
+    /** "groupId/uid" → when they joined (server time = [clock] then). */
+    val joinedAt = mutableMapOf<String, Long>()
+    /** Reads the "once" calls made (step 16), to check what a background check costs. */
+    var onceReads = 0
     val notes = mutableMapOf<String, com.ayan.keepup.domain.model.GroupNote>()
     private val changes = MutableStateFlow(0)
     private var nextId = 1
@@ -401,6 +422,7 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
             val lines = groups[groupId]?.members.orEmpty().map { (uid, s) ->
                 com.ayan.keepup.domain.model.GroupMember(
                     uid, s.name, s.weekStart, s.weekSeconds, s.todayDate, s.todaySeconds, s.focusingSince, beats["$groupId/$uid"],
+                    joinedAt["$groupId/$uid"],
                 )
             }
             emit(com.ayan.keepup.domain.model.Live.Ready(lines))
@@ -426,6 +448,7 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
         val id = "g${nextId++}"
         val group = com.ayan.keepup.domain.model.Group(id, name, code, 1)
         groups[id] = Stored(group, mutableMapOf(uid to me))
+        joinedAt["$id/$uid"] = clock
         codes[code] = id
         joinedBy.getOrPut(uid) { mutableListOf() } += id
         com.ayan.keepup.domain.model.GroupResult.Ok(group)
@@ -440,6 +463,7 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
                 com.ayan.keepup.domain.model.GroupResult.Problem(com.ayan.keepup.domain.model.GroupProblem.NOT_ALLOWED)
             else -> {
                 stored.members[uid] = me
+                joinedAt["${group.groupId}/$uid"] = clock
                 joinedBy.getOrPut(uid) { mutableListOf() } += group.groupId
                 com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
             }
@@ -468,8 +492,49 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
 
     override suspend fun setGoal(groupId: String, hours: Int, byUid: String) = answer {
         val stored = groups.getValue(groupId)
-        stored.group = stored.group.copy(weeklyGoalHours = hours, goalSetBy = byUid)
+        stored.group = stored.group.copy(weeklyGoalHours = hours, goalSetBy = byUid, goalReachedWeek = 0)
         com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+    }
+
+    override suspend fun markGoalReached(groupId: String, monday: Int) = answer {
+        val stored = groups.getValue(groupId)
+        stored.group = stored.group.copy(goalReachedWeek = monday)
+        com.ayan.keepup.domain.model.GroupResult.Ok(Unit)
+    }
+
+    private fun lines(groupId: String) = groups[groupId]?.members.orEmpty().map { (uid, s) ->
+        com.ayan.keepup.domain.model.GroupMember(
+            uid, s.name, s.weekStart, s.weekSeconds, s.todayDate, s.todaySeconds, s.focusingSince, beats["$groupId/$uid"], joinedAt["$groupId/$uid"],
+        )
+    }
+
+    override suspend fun myGroupsOnce(uid: String) = answer {
+        val ids = joinedBy[uid].orEmpty()
+        onceReads += maxOf(1, ids.size) * 2
+        com.ayan.keepup.domain.model.GroupResult.Ok(ids.map(::group))
+    }
+
+    override suspend fun groupOnce(groupId: String) = answer {
+        onceReads++
+        com.ayan.keepup.domain.model.GroupResult.Ok(groups[groupId]?.let { group(groupId) })
+    }
+
+    override suspend fun membersOnce(groupId: String) = answer {
+        val list = lines(groupId)
+        onceReads += maxOf(1, list.size)
+        com.ayan.keepup.domain.model.GroupResult.Ok(list)
+    }
+
+    override suspend fun membersJoinedAfter(groupId: String, afterMillis: Long) = answer {
+        val list = lines(groupId).filter { (it.joinedAt ?: 0L) > afterMillis }
+        onceReads += maxOf(1, list.size)
+        com.ayan.keepup.domain.model.GroupResult.Ok(list)
+    }
+
+    override suspend fun notesToAfter(uid: String, groupId: String, afterMillis: Long) = answer {
+        val list = notes.values.filter { it.groupId == groupId && it.to == uid && (it.atMillis ?: 0L) > afterMillis }
+        onceReads += maxOf(1, list.size)
+        com.ayan.keepup.domain.model.GroupResult.Ok(list)
     }
 
     private fun noteList(groupId: String, keep: (com.ayan.keepup.domain.model.GroupNote) -> Boolean) =
@@ -499,4 +564,50 @@ class FakeGroupServer(override val available: Boolean = true) : com.ayan.keepup.
     }
 
     fun line(groupId: String, uid: String) = groups[groupId]?.members?.get(uid)
+}
+
+
+/** [com.ayan.keepup.domain.repository.GroupMemoryRepository] in memory (step 16). */
+class FakeGroupMemory : com.ayan.keepup.domain.repository.GroupMemoryRepository {
+    val marks = MutableStateFlow<com.ayan.keepup.domain.model.AlertMarks?>(null)
+    var published: String? = null
+    override val alertMarks: kotlinx.coroutines.flow.Flow<com.ayan.keepup.domain.model.AlertMarks?> = marks
+    override suspend fun setAlertMarks(marks: com.ayan.keepup.domain.model.AlertMarks) { this.marks.value = marks }
+    override suspend fun lastPublished(): String? = published
+    override suspend fun setLastPublished(stamp: String?) { published = stamp }
+}
+
+/** Notifications in memory (step 16): what [show] would put in the shade, merged as the real one does. */
+class FakeAlertNotifier(
+    permission: com.ayan.keepup.domain.repository.AlertNotifier.Permission =
+        com.ayan.keepup.domain.repository.AlertNotifier.Permission(needsPermission = true, granted = true, enabled = true),
+) : com.ayan.keepup.domain.repository.AlertNotifier {
+    private val state = MutableStateFlow(permission)
+    override val permitted: kotlinx.coroutines.flow.StateFlow<com.ayan.keepup.domain.repository.AlertNotifier.Permission> = state
+    /** Key → what the notification shows. */
+    val shade = linkedMapOf<String, com.ayan.keepup.domain.model.GroupAlert>()
+    var refreshes = 0
+
+    fun allow(granted: Boolean, enabled: Boolean = true) {
+        state.value = state.value.copy(granted = granted, enabled = enabled)
+    }
+
+    override fun refresh() { refreshes++ }
+
+    override fun show(alerts: List<com.ayan.keepup.domain.model.GroupAlert>) {
+        if (!state.value.allowed) return
+        alerts.forEach { alert -> shade[alert.key] = shade[alert.key]?.let(alert::mergedWith) ?: alert }
+    }
+
+    override fun cancel(keys: Collection<String>) { keys.forEach { shade.remove(it) } }
+
+    override fun cancelGroup(groupId: String) { shade.keys.removeAll { it.endsWith(":$groupId") } }
+
+    override fun cancelAll() { shade.clear() }
+}
+
+class FakeAlertScheduler : com.ayan.keepup.domain.repository.AlertScheduler {
+    val calls = mutableListOf<Boolean>()
+    val on: Boolean get() = calls.lastOrNull() == true
+    override fun schedule(wanted: Boolean) { calls += wanted }
 }

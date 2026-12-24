@@ -8,7 +8,10 @@ import com.ayan.keepup.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.ayan.keepup.core.util.IoDispatcher
+import com.ayan.keepup.data.alerts.SystemAlertNotifier
 import com.ayan.keepup.data.groups.GroupStatsPublisher
+import com.ayan.keepup.domain.usecase.AlertSchedule
+import com.ayan.keepup.domain.usecase.OpenAppAlerts
 import com.ayan.keepup.data.sync.SessionSyncRunner
 import com.ayan.keepup.domain.recording.SessionManager
 import com.ayan.keepup.domain.usecase.CleanUpRecordings
@@ -38,6 +41,9 @@ class KeepupApplication : Application() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var sessionSync: SessionSyncRunner
     @Inject lateinit var groupStats: GroupStatsPublisher
+    @Inject lateinit var alertNotifier: SystemAlertNotifier
+    @Inject lateinit var alertSchedule: AlertSchedule
+    @Inject lateinit var openAppAlerts: OpenAppAlerts
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     @Inject @IoDispatcher lateinit var io: CoroutineDispatcher
 
@@ -56,6 +62,11 @@ class KeepupApplication : Application() {
         // Signed in (Part C step 14): kept sessions' details sync to the account while Stoic runs.
         sessionSync.start(appScope)
         groupStats.start(appScope)
+        // Notifications (Part C step 16): Android's channels for them, the 15-minute background
+        // check while it has something to do, and banners for news while Stoic is open.
+        alertNotifier.createChannels()
+        alertSchedule.start(appScope)
+        openAppAlerts.start(appScope)
         // Then give finished sessions (including just-recovered ones) their thumbnails.
         appScope.launch(io) {
             // No session is recording at launch: a Do Not Disturb rule still on was left by a
