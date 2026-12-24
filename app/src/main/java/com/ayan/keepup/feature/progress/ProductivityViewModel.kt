@@ -18,6 +18,11 @@ import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.usecase.ProductivityCalculator
 import com.ayan.keepup.domain.usecase.ProductivityRange
 import com.ayan.keepup.domain.usecase.ProductivitySummary
+import com.ayan.keepup.domain.usecase.GroupWeeks
+import com.ayan.keepup.domain.usecase.RecapCalculator
+import com.ayan.keepup.domain.usecase.RecapPeriod
+import com.ayan.keepup.domain.usecase.WeeklyWrap
+import com.ayan.keepup.feature.recap.recapTotal
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -64,6 +69,9 @@ data class ProductivityUi(
     val heatmap: HeatmapUi? = null,
 )
 
+/** The new weekly wrap on Progress (step 19): "Your week in focus" / "12h 30m of focus · see your story cards". */
+data class WrapOfferUi(val week: Int, val title: String, val subtitle: String)
+
 /** The weekday × hour grid: 168 levels 0..4 (Monday first) and "Most focus on Mondays · 5–7 pm". */
 data class HeatmapUi(val levels: List<Int>, val caption: String)
 
@@ -80,7 +88,32 @@ class ProductivityViewModel @Inject constructor(
     private val time: TimeSource,
     private val calculator: ProductivityCalculator,
     private val savedState: SavedStateHandle,
+    recaps: RecapCalculator,
 ) : ViewModel() {
+
+    /**
+     * The new weekly wrap (Sunday 6 pm through Monday, step 19) until it is opened; null otherwise
+     * or when that week had no focus. The time is checked once a minute.
+     */
+    val wrap: StateFlow<WrapOfferUi?> = combine(
+        flow {
+            while (true) {
+                emit(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(ZoneId.systemDefault()).toLocalDateTime())
+                delay(60_000)
+            }
+        }.map(WeeklyWrap::freshWeek).distinctUntilChanged(),
+        sessions.observeSessionsStartedBetween(0, Long.MAX_VALUE, CountedSessionStatuses),
+        settings.settings.map { it.wrapSeenWeek }.distinctUntilChanged(),
+    ) { fresh, list, seen ->
+        val monday = fresh ?: return@combine null
+        val week = GroupWeeks.number(monday)
+        if (seen >= week) return@combine null
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate()
+        recaps.totals(list, RecapPeriod.Week(monday), today, zone)?.let { totals ->
+            WrapOfferUi(week, "Your week in focus", "${recapTotal(totals.totalSeconds)} of focus · see your story cards")
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Today's date, checked once a minute so the screen rolls over at midnight. */
     private val today: Flow<ZonedDateTime> = flow {

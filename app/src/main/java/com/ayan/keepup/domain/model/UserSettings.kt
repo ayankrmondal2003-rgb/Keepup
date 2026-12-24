@@ -51,6 +51,12 @@ data class UserSettings(
     val notificationsPromptDone: Boolean = false,
     /** Android's notification dialog was shown once; after a "no" it may not show again. */
     val notificationsAsked: Boolean = false,
+    /** Settings → Notifications → Weekly wrap (Part C step 19): Sunday evening's "Your week in focus is ready". */
+    val weeklyWrapAlert: Boolean = true,
+    /** The week (its Monday, yyyymmdd) whose wrap was last announced in a notification; 0 = none yet. */
+    val wrapNotifiedWeek: Int = 0,
+    /** The week (its Monday, yyyymmdd) whose wrap was last opened; 0 = none yet. Progress stops offering it then. */
+    val wrapSeenWeek: Int = 0,
 ) {
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 6 * 60

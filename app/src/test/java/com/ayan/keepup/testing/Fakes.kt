@@ -261,6 +261,9 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
     override suspend fun setNotificationsAsked() {
         state.value = state.value.copy(notificationsAsked = true)
     }
+    override suspend fun setWeeklyWrapAlert(enabled: Boolean) { state.value = state.value.copy(weeklyWrapAlert = enabled) }
+    override suspend fun setWrapNotifiedWeek(monday: Int) { state.value = state.value.copy(wrapNotifiedWeek = monday) }
+    override suspend fun setWrapSeenWeek(monday: Int) { state.value = state.value.copy(wrapSeenWeek = monday) }
 }
 
 /** The achievements table in memory (T6). */
@@ -611,9 +614,13 @@ class FakeGroupMemory : com.ayan.keepup.domain.repository.GroupMemoryRepository 
     override suspend fun setAlertMarks(marks: com.ayan.keepup.domain.model.AlertMarks) { this.marks.value = marks }
     override suspend fun lastPublished(): String? = published
     override suspend fun setLastPublished(stamp: String?) { published = stamp }
+    val weeks = MutableStateFlow<List<com.ayan.keepup.domain.model.GroupWeek>>(emptyList())
+    override val groupWeeks: kotlinx.coroutines.flow.Flow<List<com.ayan.keepup.domain.model.GroupWeek>> = weeks
+    override suspend fun setGroupWeeks(weeks: List<com.ayan.keepup.domain.model.GroupWeek>) { this.weeks.value = weeks }
     override suspend fun forget() {
         marks.value = null
         published = null
+        weeks.value = emptyList()
     }
 }
 
@@ -650,4 +657,22 @@ class FakeAlertScheduler : com.ayan.keepup.domain.repository.AlertScheduler {
     val calls = mutableListOf<Boolean>()
     val on: Boolean get() = calls.lastOrNull() == true
     override fun schedule(wanted: Boolean) { calls += wanted }
+}
+
+/** The weekly wrap's notification in memory (step 19). */
+class FakeWrapNotifier : com.ayan.keepup.domain.repository.WrapNotifier {
+    val shown = mutableListOf<com.ayan.keepup.domain.model.WrapNotice>()
+    var showing: com.ayan.keepup.domain.model.WrapNotice? = null
+    override fun show(notice: com.ayan.keepup.domain.model.WrapNotice) { shown += notice; showing = notice }
+    override fun cancel() { showing = null }
+}
+
+/** The weekly wrap's job (step 19): what was asked, newest last. */
+class FakeWrapScheduler : com.ayan.keepup.domain.repository.WrapScheduler {
+    val wanted = mutableListOf<Boolean>()
+    /** The delays asked for, by [schedule] (first run) and [next]. */
+    val delays = mutableListOf<Long>()
+    val on: Boolean get() = wanted.lastOrNull() == true
+    override fun schedule(wanted: Boolean, firstRunInMillis: Long) { this.wanted += wanted; if (wanted) delays += firstRunInMillis }
+    override fun next(inMillis: Long) { delays += inMillis }
 }

@@ -44,10 +44,13 @@ import kotlinx.serialization.Serializable
 /** Set up, change or end the journey ("Day 47 of JEE prep"), from Profile or the studio (T4). */
 @Serializable object JourneyRoute
 @Serializable object TrophiesRoute
-/** The list of monthly recaps and Years in Focus (Phase 4 T9). */
+/** The list of weekly wraps, monthly recaps and Years in Focus (Phase 4 T9, Part C step 19). */
 @Serializable object RecapsRoute
-/** One recap: a month ([month] 1–12) or, with [month] 0, the whole year. */
-@Serializable data class RecapRoute(val year: Int, val month: Int = 0)
+/**
+ * One recap: a month ([month] 1–12) or, with [month] 0, the whole year; with [week] (its Monday,
+ * yyyymmdd) the weekly wrap of that week instead (step 19).
+ */
+@Serializable data class RecapRoute(val year: Int, val month: Int = 0, val week: Int = 0)
 /** Make a goal ([goalId] 0) or change one, from Productivity (T7). */
 @Serializable data class GoalRoute(val goalId: Long = 0)
 /** Sign in with Google (Part C step 13), from Ranks and Settings. */
@@ -64,6 +67,7 @@ fun KeepupNavHost(
     navController: NavHostController = rememberNavController(),
     openRecord: Flow<Unit> = emptyFlow(),
     openRanks: Flow<Unit> = emptyFlow(),
+    openWrap: Flow<Int> = emptyFlow(),
 ) {
     val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab) }
     LaunchedEffect(openRecord) {
@@ -75,9 +79,16 @@ fun KeepupNavHost(
             if (navController.currentDestination?.hasRoute<RecordRoute>() != true) navController.openTab(StoicTab.Ranks)
         }
     }
+    val openWeek: (Int) -> Unit = { week -> navController.navigate(RecapRoute(year = week / 10_000, week = week)) { launchSingleTop = true } }
+    LaunchedEffect(openWrap) {
+        // The weekly wrap's notification (step 19); never over a session on the Record screen.
+        openWrap.collect { week -> if (navController.currentDestination?.hasRoute<RecordRoute>() != true) openWeek(week) }
+    }
     NavHost(navController = navController, startDestination = ProgressRoute) {
         composable<ProgressRoute> {
-            TabScaffold(StoicTab.Progress, onSelectTab) { ProductivityScreen(onOpenGoal = { id -> navController.navigate(GoalRoute(id)) }) }
+            TabScaffold(StoicTab.Progress, onSelectTab) {
+                ProductivityScreen(onOpenGoal = { id -> navController.navigate(GoalRoute(id)) }, onOpenWrap = openWeek)
+            }
         }
         composable<RanksRoute> {
             TabScaffold(StoicTab.Ranks, onSelectTab) { RanksScreen(onSignIn = { navController.navigate(SignInRoute) }) }
@@ -140,11 +151,11 @@ fun KeepupNavHost(
         composable<RecapsRoute> {
             RecapsScreen(
                 onBack = { navController.popBackStackSafely() },
-                onOpen = { year, month -> navController.navigate(RecapRoute(year, month)) },
+                onOpen = { year, month, week -> navController.navigate(RecapRoute(year, month, week)) },
             )
         }
         composable<RecapRoute> {
-            // RecapViewModel reads year and month from the route itself.
+            // RecapViewModel reads year, month and week from the route itself.
             RecapScreen(onBack = { navController.popBackStackSafely() })
         }
         composable<TimelapseStudioRoute> {

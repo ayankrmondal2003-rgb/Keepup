@@ -1154,9 +1154,14 @@ dependency). Full guide: `docs/app-distribution.md`.
     Account card; Leave in Ranks stays. **Delete tested on the emulator only**: rules tests first (the owner pastes the new
     rules), the full delete with made-up friends on the Android 9 emulator; on the F62 the delete dialog is only opened and
     cancelled, the real account is never deleted.
-    Built (24 Dec 2026), awaiting the owner's check; no Figma frames (phone/emulator stills). **The new `firestore.rules` must
-    be pasted in the console before a build with step 18 goes to anyone** (old rules: a private line is refused, Delete account
-    stops at the synced days before anything changed).
+    Done (24 Dec 2026, approved with "next"; committed by the owner as 7bb73c4 together with the banner queue). No Figma frames
+    (phone/emulator stills). **The owner pasted the new `firestore.rules` in the console on 24 Dec** (before that: a private line
+    was refused, Delete account stopped at the synced days before anything changed). Hosting deployed the same day after the
+    owner's "deploy the hosting site": /privacy and privacy.css byte-identical to the repo, all pages 200, headers present.
+    After the deploy: the policy's Delete account sentence listed the steps in the old order (groups before days); fixed and
+    redeployed the same day with the owner's OK (live /privacy byte-identical to the repo). The C14 debug probe (`SyncRulesProbeActivity --es mode probe`) tried to delete an existing day of
+    the signed-in account and expected a refusal; under the new rules it would really delete it, so it now tries someone else's
+    day instead (never run between the rules change and the fix).
     - Rules (`firestore.rules`): member lines may hold `private` (bool); when true no `todayDate`/`todaySeconds`/`focusingSince`/
       `beatAt`; a nudge is refused when the target's line is private; `stats/{uid}/days` deletable by its owner. Tests:
       `firestore-tests/test/privacy.test.js` (11) + days.test.js changed → 134 pass; 4 weakened copies all caught.
@@ -1207,6 +1212,60 @@ dependency). Full guide: `docs/app-distribution.md`.
       down, emulator logs deleted. Stills: scratchpad `c18-sheet.png`, `f62-c18.png` (may be cleared).
 19. Sunday wrap (last step of Part C): every Sunday a weekly summary card (group total vs goal, my hours,
     best day), shareable as a story with the existing export.
+    Owner's answers (24 Dec 2026): **Sunday 6 pm + notification**: the wrap opens Sunday at 6 pm with "so far" numbers that
+    keep updating until the week ends at midnight; a notification "Your week in focus is ready" only when notifications are
+    already allowed (its own channel, a Settings switch, quiet hours respected, no new permission prompt); from Monday it
+    stays in Profile → Recaps as last week's wrap. **Personal + one per group**: everyone gets "My week" story cards (hours,
+    best day, sessions, streak, compared with last week), offline and without an account too; signed in, one card per study
+    group (group total vs its goal, my hours, my rank). **Only you + totals** on the shared group card: group name, total vs
+    goal, my hours and rank ("2nd of 6"); no other member's name leaves the app.
+    Done (24 Dec 2026; the owner called it finished and committed it). No Figma frames (emulator stills). Not done: the
+    emulator re-check of the snapshot fix below (unit-tested; the emulators were stopped when the PC ran low on memory) and an
+    F62 install of the final build. **The privacy policy's weekly wrap text is not deployed yet** (ask before deploying).
+    - Domain: `model/WeeklyWrap.kt` (`GroupWeek`: group, Monday, own uid, goal, seconds per member ID, savedAt; total, mine,
+      memberCount, `myRank` = 1 + members with more; `WrapNotice`). `usecase/WeeklyWrap.kt`: `WeeklyWrap` (a week's wrap opens
+      on its Sunday at 18:00; `freshWeek` = this week's from Sunday 6 pm, last week's all of Monday; Recaps lists the last 8
+      opened weeks; `nextRun` = Sunday 18:00, Sunday 23:30, next Sunday 18:00, plus the end of quiet hours while a held
+      notification is still new), `GroupWeekSnapshots.update` (while the week runs: lines on that week give their value, a line
+      from an earlier week counts 0, a line already on the next week (a friend further east) keeps the saved value, members who
+      left drop out, my own value from the local synced records; after the week only an existing snapshot is updated),
+      `WrapTexts` ("Your week in focus is ready" / "12h 30m of focus · 18% more than the week before", else "· best day
+      Thursday"), `GroupWeekRecorder.refresh`, `WeeklyWrapRun.run` (saves the groups' week, the notification once per week:
+      switched on, allowed, not quiet hours, the week had focus; then asks for the next run), `WeeklyWrapSchedule` (the job
+      runs while the notification is on and allowed, or the user is in a group).
+    - Settings: `weeklyWrapAlert` (default on), `wrapNotifiedWeek`, `wrapSeenWeek` (DataStore `weekly_wrap_alert`,
+      `wrap_notified_week`, `wrap_seen_week`); `GroupMemoryRepository.groupWeeks` (JSON `group_weeks`, 8 weeks kept, forgotten
+      with the alert marks).
+    - Data: `data/alerts/WeeklyWrapWorker` (CoroutineWorker through an EntryPoint, log `KeepupWrap`, unique one-time work
+      "weekly-wrap": `schedule` KEEP, `next` APPEND_OR_REPLACE only from inside a run, `runNow` REPLACE for the probe; no network
+      condition, so the personal wrap works offline; the delay counts elapsed time, so a changed clock doesn't fire it early) +
+      `SystemWrapNotifier` (channel "Weekly wrap" `weekly_wrap`, tag "wrap" id 19, no new permission prompt; tap →
+      `ACTION_OPEN_WRAP` + `EXTRA_WEEK` → that week's wrap, the notification cancelled).
+    - Recap: `RecapPeriod.Week(monday)` with "so far" until Sunday ends (`inProgress`); `RecapCard.Group` + `DayGrid.Week`;
+      `RecapPainter.group`/`weekRow`. Cards: cover "YOUR WEEK IN FOCUS · Dec 21–27 · Week 52 · 2026", total with 7 bars and the
+      best day, one card per group ("STUDY GROUP · 4 MEMBERS · Night Owls · 15h 37m of 20h together · You · 2m · Everyone else
+      · 15h 35m · Your place 4th of 4 · Goal 4h 22m to go": no other member's name), longest session, category, trophies new
+      this week, days "1 day out of 7 so far", heatmap, summary. Save PNG → `Pictures/Stoic/stoic_week_yyyy_MM_dd_<n>.png`.
+    - UI: `RecapRoute(year, month, week)`; Recaps: the week hero while it's new + a "Weeks" list; Profile's Recaps link says
+      "Your week in focus is ready"; Progress: a LinkCard "Your week in focus · 2m of focus · see your story cards" under the
+      header until opened (`wrapSeenWeek`); Settings: the Notifications card is shown signed out too, with the "Weekly wrap"
+      switch (the three group switches only signed in; the Privacy card only signed in).
+    - Docs: privacy policy (the wrap, group weeks stored by member ID for 8 weeks, deleted with the account; not deployed),
+      `docs/rules-tests.md` ("Sunday wrap on the emulator": moving the emulator's clock, the probe modes, `friends.mjs newweek`),
+      `docs/firebase-setup.md` §13 (nothing to publish; about 8 reads a run for a group of 6, some 30 a week per person).
+    - Debug: `AlertsProbeActivity --es mode wrap` (runs the real job now in place of the queued one, then logs the saved weeks:
+      members, total, mine, place, goal; no names) and `--es mode wrapreset` (forgets that the wrap was announced and opened).
+      `friends.mjs newweek <name>` moves a made-up friend's line to next week.
+    - Checks: build + 414 unit tests (`WeeklyWrapTest.kt`: times 4, snapshots 4, recap 5, run 4, recorder 1, schedule 1; a
+      DataStore round trip). Android 9 emulator (made-up friends; Sam in Night Owls with Maya 600 min, Leo 95, Priya 240, goal
+      20 h; only the emulator's clock was moved): Thursday → job planned for Sunday 18:00; Sunday 18:05 → the real worker (`cmd
+      jobscheduler run -f`): "saved the week of 1 groups", notification "Your week in focus is ready · 2m of focus · best day
+      Wednesday" → tap → "Week of Dec 21 · so far", 9 cards, Save PNG 1080×1920 without other names; Profile/Recaps/Progress
+      cards (the Progress card gone after opening); switch off → "notification off"; 22:30 → "quiet hours", next run 23:30; 23:30 →
+      next Monday 07:00; Monday 07:01 → shown, next 2027-01-03 18:00. Found there: a Sunday refresh set a friend already on next
+      week to 0 (fixed as above, unit test added); the probe's old direct run appended runs to the job (fixed with `runNow`).
+    - Note: a build hung on 24 Dec because drive F: (a USB NVMe) logged controller errors; after the owner reconnected it,
+      builds were normal again.
 
 ## Redesign to "Stoic" (owner decisions, 14 Dec 2026)
 **Status (22 Dec 2026): redesign complete (R1–R9 done; R8's choices approved by the owner: "ok do it all"); old design system deleted. Next: Phase 4 Tier 1.**
@@ -1591,8 +1650,9 @@ on the F62 (24 Dec 2026), committed by the owner (1cc2ca3); **0.5.0 (500) upload
 request ("publish the app in distribution"); hosting deployed the same day, so https://stoic-9a515.web.app/privacy is live.
 Every later upload needs the owner's OK. C17 (rules tests on the emulator + the app with made-up friends on the Android 9
 emulator) done (approved 24 Dec with "next", committed as 916750b); banners now queue in order (the owner's request with
-that "next"), approved with "next" on 24 Dec. C18 (privacy controls) built 24 Dec, awaiting the owner's check, the new rules
-pasted in the console, and the hosting deploy of the policy (ask first).** Goal: Strava's features that make sense for focus/study
+that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
+banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, the owner called it
+finished; policy not deployed yet). Part C complete.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 

@@ -7,14 +7,14 @@ package com.ayan.keepup.domain.model
 enum class RecapTone { Dark, Deep, Light, Tint }
 
 /**
- * One 9:16 story card of a monthly recap or a Year in Focus (Phase 4 T9, Strava's "Year in Sport"
- * and Spotify Wrapped for focus), with every word and number already formatted. The same painter
- * draws it on screen and into the 1080×1920 PNG that is shared or saved.
+ * One 9:16 story card of a weekly wrap (Part C step 19), a monthly recap or a Year in Focus (Phase 4
+ * T9, Strava's "Year in Sport" and Spotify Wrapped for focus), with every word and number already
+ * formatted. The same painter draws it on screen and into the 1080×1920 PNG that is shared or saved.
  */
 sealed interface RecapCard {
     val tone: RecapTone
 
-    /** "DEC 2026" / "2026": top right of every card but the cover. */
+    /** "DEC 21–27" / "DEC 2026" / "2026": top right of every card but the cover. */
     val corner: String
 
     /** "YOUR MONTH IN FOCUS" / "December" / "Dec 1 – 23, 2026" / "24h 10m of focus". */
@@ -102,6 +102,30 @@ sealed interface RecapCard {
         override val tone get() = RecapTone.Tint
     }
 
+    /**
+     * A study group's week (step 19): its total against the goal, the user's part and place. Shared
+     * outside Stoic, so no other member's name: "Night Owls" / "42h 30m" / "of 60h together".
+     */
+    data class Group(
+        override val corner: String,
+        /** "STUDY GROUP · 6 MEMBERS". */
+        val overline: String,
+        val name: String,
+        val total: String,
+        /** "of 60h together" / "together". */
+        val line: String,
+        /** How full the bar is (the total against the goal, or 1 without one), 0..1. */
+        val filled: Float,
+        /** The user's part of the bar, 0..[filled]. */
+        val mine: Float,
+        /** "You · 8h 30m", then "Everyone else · 34h 00m" with others in the group. */
+        val legend: List<String>,
+        /** "Your place" to "2nd of 6", "Goal" to "Reached" / "17h 30m to go". */
+        val rows: List<Pair<String, String>>,
+    ) : RecapCard {
+        override val tone get() = RecapTone.Deep
+    }
+
     /** Everything on one card, the one people share most: six labelled numbers. */
     data class Summary(
         override val corner: String,
@@ -126,6 +150,9 @@ sealed interface DayGrid {
 
     /** A year as twelve rows, one per month, a square per day. */
     data class Year(val months: List<List<Int>>) : DayGrid
+
+    /** A week as one row, Monday first, with each day's date (step 19). */
+    data class Week(val levels: List<Int>, val dates: List<Int>) : DayGrid
 
     companion object {
         const val FUTURE = -1

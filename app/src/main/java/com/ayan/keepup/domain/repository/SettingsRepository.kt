@@ -37,4 +37,9 @@ interface SettingsRepository {
     suspend fun setQuietHours(quiet: com.ayan.keepup.domain.model.QuietHours)
     suspend fun setNotificationsPromptDone()
     suspend fun setNotificationsAsked()
+
+    /** The weekly wrap (Part C step 19): its notification switch, and which week was announced / opened. */
+    suspend fun setWeeklyWrapAlert(enabled: Boolean)
+    suspend fun setWrapNotifiedWeek(monday: Int)
+    suspend fun setWrapSeenWeek(monday: Int)
 }

@@ -122,7 +122,21 @@ join your group, appear as "focusing now", and cheer or nudge you. It uses the *
    node friends.mjs private Leo on          # step 18: Leo shares only name + week
    node friends.mjs show
    node friends.mjs days                    # who still has synced days / a group list
+   node friends.mjs newweek Priya           # step 19: Priya's phone has started next week
    ```
+
+   **Sunday wrap on the emulator** (step 19): only on the Android emulator, never on a real phone,
+   move the clock to Sunday evening: `adb -s emulator-5580 root`, then `adb -s emulator-5580 shell
+   settings put global auto_time 0` and `adb -s emulator-5580 shell date 122718052026.00` (MMDDhhmmYYYY.ss;
+   Sunday 27 Dec 2026, 6:05 pm). WorkManager counts its delay in elapsed time, so moving the clock
+   doesn't start the job; run the real job now with `adb -s emulator-5580 shell am start -n
+   com.ayan.keepup/.debug.AlertsProbeActivity --es mode wrap` (logcat `KeepupWrap` and
+   `KeepupAlertsProbe`: what it did, the next run, the saved weeks by group ID). `--es mode wrapreset`
+   forgets that the wrap was announced and opened, so the notification and the Progress card come
+   again. Friends' writes use the PC's clock (still that week), so `time` changes their week and
+   `newweek` plays a friend whose Monday has begun: the saved wrap must keep their old total. Don't
+   record sessions with the clock moved: the server refuses sessions that end in its future. Put
+   `auto_time` back to 1 afterwards (or shut the emulator down: it starts with the PC's time).
 
    **Delete account on the emulator** (step 18): on the emulators Google's account sheet is skipped
    (the Android emulator has no Google account); the signed-in made-up person confirms themselves. To

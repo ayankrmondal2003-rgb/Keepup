@@ -148,7 +148,9 @@ class SyncRulesProbeActivity : ComponentActivity() {
             ref,
             data + ("sessions" to sessions + (someKey to boosted)) + ("totalSeconds" to total + 10) + ("changed" to someKey),
         )
-        outcome("existing day: delete") { ref.delete().awaitResult() }
+        // Not our own day: since step 18 the owner may delete their days (Delete account), so trying
+        // it here would really delete one. Someone else's must still be refused.
+        outcome("someone else's day: delete") { db.collection("stats").document("not-$uid").collection("days").document(day).delete().awaitResult() }
         outcome("someone else's day: read") { db.collection("stats").document("not-$uid").collection("days").document(day).get().awaitResult() }
     }
 

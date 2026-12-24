@@ -22,10 +22,16 @@ import com.ayan.keepup.domain.model.StickerInk
 import com.ayan.keepup.domain.model.StickerLayout
 import com.ayan.keepup.domain.model.StickerPlacement
 import com.ayan.keepup.domain.model.StickerRequest
+import com.ayan.keepup.domain.repository.AccountRepository
+import com.ayan.keepup.domain.repository.GroupMemoryRepository
 import com.ayan.keepup.domain.repository.RecapCardMaker
+import com.ayan.keepup.domain.repository.SettingsRepository
+import com.ayan.keepup.domain.repository.WrapNotifier
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.StickerMaker
 import com.ayan.keepup.domain.repository.StreakFreezeRepository
+import com.ayan.keepup.domain.usecase.GroupWeekRecorder
+import com.ayan.keepup.domain.usecase.GroupWeeks
 import com.ayan.keepup.domain.usecase.RecapCalculator
 import com.ayan.keepup.domain.usecase.RecapPeriod
 import com.ayan.keepup.domain.usecase.SaveOutcome
@@ -48,8 +54,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -75,9 +84,11 @@ sealed interface RecapUi {
 }
 
 /**
- * A monthly recap or Year in Focus (Phase 4 T9): its story cards (shared or saved one at a time as
- * 1080×1920 PNGs) and its totals sticker, alone (see-through PNG) or in the sticker editor over the
- * user's own photo or video, as in the studio's Sticker tab.
+ * A weekly wrap (Part C step 19), monthly recap or Year in Focus (Phase 4 T9): its story cards
+ * (shared or saved one at a time as 1080×1920 PNGs) and its totals sticker, alone (see-through PNG)
+ * or in the sticker editor over the user's own photo or video, as in the studio's Sticker tab. A
+ * week's wrap adds a card per study group from the weeks saved on the phone, and opening this or
+ * last week's saves the groups' week again first.
  */
 @HiltViewModel
 class RecapViewModel @Inject constructor(
@@ -91,33 +102,74 @@ class RecapViewModel @Inject constructor(
     private val shareStory: ShareStory,
     private val shareIntents: StoryShareIntents,
     @param:ApplicationContext private val context: Context,
-    time: TimeSource,
+    private val time: TimeSource,
+    accounts: AccountRepository,
+    memory: GroupMemoryRepository,
+    recorder: GroupWeekRecorder,
+    settings: SettingsRepository,
+    wrapNotifier: WrapNotifier,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
-    /** From the route `RecapRoute(year, month)`; month 0 = the whole year. */
+    /** From the route `RecapRoute(year, month, week)`: a week (its Monday, yyyymmdd), else month 0 = the whole year. */
     val period: RecapPeriod = run {
         val year = checkNotNull(savedState.get<Int>("year")) { "RecapRoute needs a year" }
         val month = savedState.get<Int>("month") ?: 0
-        if (month == 0) RecapPeriod.Year(year) else RecapPeriod.Month(YearMonth.of(year, month))
+        val week = (savedState.get<Int>("week") ?: 0).let(GroupWeeks::date)
+        when {
+            week != null -> RecapPeriod.Week(GroupWeeks.monday(week))
+            month == 0 -> RecapPeriod.Year(year)
+            else -> RecapPeriod.Month(YearMonth.of(year, month))
+        }
     }
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
+    /** Today, checked once a minute: a wrap opened on Sunday evening stops saying "so far" at midnight. */
+    private val today = flow {
+        while (true) {
+            emit(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate())
+            delay(60_000)
+        }
+    }.distinctUntilChanged()
+
+    /** A week's study groups as saved on the phone for the signed-in account (step 19). */
+    private val groupWeeks = combine(accounts.account, memory.groupWeeks) { account, weeks ->
+        val week = (period as? RecapPeriod.Week)?.let { GroupWeeks.number(it.monday) }
+        if (account == null || week == null) emptyList() else weeks.filter { it.uid == account.uid && it.monday == week }
+    }
+
     val state: StateFlow<RecapUi> = combine(
         sessions.observeSessionsStartedBetween(0, Long.MAX_VALUE, CountedSessionStatuses),
         freezes.observeFrozenDays(),
-    ) { history, frozen ->
-        val today = Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate()
+        groupWeeks,
+        today,
+    ) { history, frozen, groups, today ->
         val recap = calculator.of(history, period, today, zone, frozen)
         if (recap == null) RecapUi.Empty(recapTitle(period))
         else RecapUi.Ready(
             title = recapTitle(period),
             subtitle = recapSpan(period, recap.through) + if (recap.inProgress) " · so far" else "",
-            cards = recapCards(recap, zone),
+            cards = recapCards(recap, zone, groups),
             sticker = totalsSticker(recap),
         )
     }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecapUi.Loading)
+
+    init {
+        (period as? RecapPeriod.Week)?.let { week ->
+            viewModelScope.launch {
+                val monday = week.monday
+                val number = GroupWeeks.number(monday)
+                // Opened: Progress stops offering it, and its notification goes.
+                val s = settings.settings.first()
+                if (number > s.wrapSeenWeek) settings.setWrapSeenWeek(number)
+                if (number == s.wrapNotifiedWeek) wrapNotifier.cancel()
+                // This week's or last week's groups, read again (a server read; nothing without a connection).
+                val thisMonday = GroupWeeks.monday(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate())
+                if (monday == thisMonday || monday == thisMonday.minusDays(7)) recorder.refresh(monday, zone)
+            }
+        }
+    }
 
     /** The sticker's ink, kept like the page's other choices across a rotation or process death. */
     val ink: StateFlow<StickerInk> = savedState.getStateFlow(KEY_INK, StickerInk.Light.name)

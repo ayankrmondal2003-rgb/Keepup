@@ -209,8 +209,19 @@ own synced days (only "Delete account" does). The rules tests pass with them (13
    `firestore.rules` from the repo, then **Publish**.
 2. Until then the old rules refuse a private line, so turning on Private profile while in a group
    fails quietly (Stoic retries with the next change), and Delete account stops at the synced days
-   ("couldn't be deleted completely") after having left the groups. Nothing else changes: an open
-   profile's writes are allowed by both versions.
+   ("couldn't be deleted completely") before anything has changed. Nothing else changes: an open
+   profile's writes are allowed by both versions. (Published by the owner on 24 Dec 2026.)
+
+## 13. Sunday wrap: nothing to publish (Part C step 19)
+
+The weekly wrap needs no console change: no new rules, no index, nothing new stored in Firebase. On the
+phone it is made from the user's own sessions; the study group cards read what Ranks already reads.
+Reads: the user's group list, each group and its member lines, on Sunday at 6 pm and 11:30 pm (at the
+end of quiet hours too, if they held the notification back) and when a wrap of this or last week is
+opened. One group of 6 is about 8 reads a run, some 30 a week per person, far inside Spark's 50,000 a
+day. The phone keeps each group's week totals by member ID for 8 weeks (DataStore `group_weeks`),
+because member lines move on to the new week on Monday. The privacy policy has a "Weekly wrap"
+paragraph: deploy the hosting site for it to go live.
 
 ## What Firebase stores
 

@@ -21,6 +21,8 @@ import com.ayan.keepup.domain.usecase.ProductivityRange
 import com.ayan.keepup.domain.usecase.StreakCalculator
 import com.ayan.keepup.domain.usecase.RecapCalculator
 import com.ayan.keepup.domain.usecase.Trophies
+import com.ayan.keepup.domain.usecase.RecapPeriod
+import com.ayan.keepup.domain.usecase.WeeklyWrap
 import com.ayan.keepup.feature.recap.recapsLinkSubtitle
 import com.ayan.keepup.domain.usecase.TrophyCase
 import com.ayan.keepup.core.util.IoDispatcher
@@ -110,12 +112,13 @@ class ProfileViewModel @Inject constructor(
 
     private val zone = ZoneId.systemDefault()
 
+    /** The time, checked once a minute; it counts as changed at midnight and at 6 pm (the weekly wrap opens, step 19). */
     private val today = flow {
         while (true) {
-            emit(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDate())
+            emit(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone).toLocalDateTime())
             delay(60_000)
         }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged { a, b -> a.toLocalDate() == b.toLocalDate() && (a.hour >= WeeklyWrap.OPEN_HOUR) == (b.hour >= WeeklyWrap.OPEN_HOUR) }
 
     val state: StateFlow<ProfileUi?> = combine(
         sessions.observeSessionsStartedBetween(0, Long.MAX_VALUE, CountedSessionStatuses),
@@ -123,8 +126,10 @@ class ProfileViewModel @Inject constructor(
         today,
         journeys.observeCurrent(),
         freezes.observeFrozenDays(),
-    ) { list, (name, weeklyTarget), day, journey, frozen ->
+    ) { list, (name, weeklyTarget), now, journey, frozen ->
+        val day = now.toLocalDate()
         val all = calculator.summarize(list, ProductivityRange.ALL_TIME, day, zone, frozen)
+        val freshWrap = WeeklyWrap.freshWeek(now)?.let { recaps.totals(list, RecapPeriod.Week(it), day, zone) } != null
         val studiedToday = all.todaySeconds >= StreakCalculator.MIN_SECONDS_FOR_A_DAY
         val streak = streakStatus.of(DailyCredit.byDay(list, zone), day, frozen, weeklyTarget)
         ProfileUi(
@@ -140,7 +145,7 @@ class ProfileViewModel @Inject constructor(
             streakPill = streakPill(all.currentStreak),
             recent = list.sortedByDescending { it.startTimeMillis }.take(RECENT).map { studioClip(it, null, zone) },
             trophies = trophyCase.of(list, day, zone, frozen),
-            recapsSubtitle = recaps.available(list, day, zone).takeIf { it.isNotEmpty() }?.let { recapsLinkSubtitle(it, day) },
+            recapsSubtitle = recaps.available(list, day, zone).takeIf { it.isNotEmpty() || freshWrap }?.let { recapsLinkSubtitle(it, day, freshWrap) },
             weeklyTitle = weeklyStreakTitle(streak.weeks),
             weeklySubtitle = weeklyStreakSubtitle(streak.weeks, streak.daysThisWeek, streak.weeklyTarget, streak.daysStillPossible),
             weeklyPill = weeklyStreakPill(streak.daysThisWeek, streak.weeklyTarget),

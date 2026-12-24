@@ -8,13 +8,23 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-/** Which days a recap covers (Phase 4 T9): a calendar month, or a whole year ("Year in Focus"). */
+/**
+ * Which days a recap covers: a calendar month or a whole year ("Year in Focus", Phase 4 T9), or a
+ * Monday-to-Sunday week (the weekly wrap, Part C step 19).
+ */
 sealed interface RecapPeriod {
     val first: LocalDate
     val last: LocalDate
 
-    /** The month or year before this one, to compare with. */
+    /** The week, month or year before this one, to compare with. */
     val previous: RecapPeriod
+
+    /** [monday] must be a Monday (as `GroupWeeks.monday` gives it). */
+    data class Week(val monday: LocalDate) : RecapPeriod {
+        override val first: LocalDate get() = monday
+        override val last: LocalDate get() = monday.plusDays(6)
+        override val previous: RecapPeriod get() = Week(monday.minusDays(7))
+    }
 
     data class Month(val month: YearMonth) : RecapPeriod {
         override val first: LocalDate get() = month.atDay(1)
@@ -35,7 +45,7 @@ data class MonthTotal(val month: YearMonth, val seconds: Long)
 /** Days of focus in a row, from [first] to [last] (streak freezes bridge, as everywhere). */
 data class StreakRun(val days: Int, val first: LocalDate, val last: LocalDate)
 
-/** A recap's total and sessions alone, for the list of recaps. */
+/** A recap's total and sessions alone, for the list of recaps. [inProgress]: today is one of its days. */
 data class RecapTotals(val totalSeconds: Long, val sessions: Int, val inProgress: Boolean)
 
 /** The numbers behind a monthly recap or a Year in Focus (T9), before they are put into words. */
@@ -70,16 +80,18 @@ data class Recap(
     val badges: List<Badge>,
     /** Personal records still held as of the period's end that were set in it. */
     val records: List<RecordRow>,
+    /**
+     * True while today is one of the period's days ("so far"), its last day included: a weekly
+     * wrap opens on Sunday evening and keeps counting until midnight (step 19).
+     */
+    val inProgress: Boolean,
 ) {
-    /** True while today is inside the period ("so far"). */
-    val inProgress: Boolean get() = through < period.last
-
     /** How many of a year's months had at least a minute of focus. */
     val monthsWithFocus: Int get() = monthly.count { it >= StreakCalculator.MIN_SECONDS_FOR_A_DAY }
 }
 
 /**
- * Works out monthly recaps and Years in Focus (Phase 4 T9) from the counted sessions. Days follow
+ * Works out weekly wraps (step 19), monthly recaps and Years in Focus (Phase 4 T9) from the counted sessions. Days follow
  * [DailyCredit] (a session past midnight is split between the days), as Productivity does.
  */
 class RecapCalculator @Inject constructor(
@@ -106,7 +118,7 @@ class RecapCalculator @Inject constructor(
         val inPeriod = DailyCredit.byDay(history, zone).filterKeys { it in period.first..through }
         if (inPeriod.values.none { it >= StreakCalculator.MIN_SECONDS_FOR_A_DAY }) return null
         val sessions = history.count { Instant.ofEpochMilli(it.startTimeMillis).atZone(zone).toLocalDate() in period.first..through }
-        return RecapTotals(inPeriod.values.sum(), sessions, inProgress = through < period.last)
+        return RecapTotals(inPeriod.values.sum(), sessions, inProgress = today <= period.last)
     }
 
     /** The recap of [period] as of [today]; null when it has no day with a minute of focus (or hasn't begun). */
@@ -151,7 +163,7 @@ class RecapCalculator @Inject constructor(
         val longest = started.filter { it.creditedSeconds > 0 }
             .maxWithOrNull(compareBy<ProductivitySession> { it.creditedSeconds }.thenByDescending { it.startTimeMillis })
 
-        // Compared only once the period is over, with the whole period before (a part would mislead).
+        // Compared from the period's last day on, with the whole period before (a part would mislead).
         val change = if (through < period.last) null else {
             val before = period.previous
             val previous = byDay.entries.sumOf { (day, seconds) -> if (day in before.first..before.last) seconds else 0L }
@@ -195,6 +207,7 @@ class RecapCalculator @Inject constructor(
             changePercent = change,
             badges = badges,
             records = setInPeriod,
+            inProgress = today <= period.last,
         )
     }
 

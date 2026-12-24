@@ -1,6 +1,7 @@
 package com.ayan.keepup.domain.repository
 
 import com.ayan.keepup.domain.model.AlertMarks
+import com.ayan.keepup.domain.model.GroupWeek
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -19,6 +20,12 @@ interface GroupMemoryRepository {
 
     suspend fun setLastPublished(stamp: String?)
 
-    /** Forgets both (the account was deleted, step 18). */
+    /** The groups' weeks saved for the weekly wrap (step 19), oldest week first. */
+    val groupWeeks: Flow<List<GroupWeek>>
+
+    /** Replaces every saved group week with [weeks]. */
+    suspend fun setGroupWeeks(weeks: List<GroupWeek>)
+
+    /** Forgets all of it (the account was deleted, step 18). */
     suspend fun forget()
 }

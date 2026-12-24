@@ -45,6 +45,8 @@ class KeepupApplication : Application() {
     @Inject lateinit var alertNotifier: SystemAlertNotifier
     @Inject lateinit var alertSchedule: AlertSchedule
     @Inject lateinit var openAppAlerts: OpenAppAlerts
+    @Inject lateinit var wrapNotifier: com.ayan.keepup.data.alerts.SystemWrapNotifier
+    @Inject lateinit var wrapSchedule: com.ayan.keepup.domain.usecase.WeeklyWrapSchedule
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     @Inject @IoDispatcher lateinit var io: CoroutineDispatcher
 
@@ -71,6 +73,9 @@ class KeepupApplication : Application() {
         alertNotifier.createChannels()
         alertSchedule.start(appScope)
         openAppAlerts.start(appScope)
+        // The weekly wrap (step 19): its channel, and its Sunday-evening job while it has something to do.
+        wrapNotifier.createChannel()
+        wrapSchedule.start(appScope)
         // Then give finished sessions (including just-recovered ones) their thumbnails.
         appScope.launch(io) {
             // No session is recording at launch: a Do Not Disturb rule still on was left by a

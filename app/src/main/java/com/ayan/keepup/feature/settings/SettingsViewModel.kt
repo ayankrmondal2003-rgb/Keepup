@@ -72,6 +72,8 @@ data class SettingsUiState(
     val alertChannels: Set<AlertChannel> = AlertChannel.entries.toSet(),
     val quietHours: QuietHours = QuietHours(),
     val notificationAccess: NotificationAccess = NotificationAccess.ALLOWED,
+    /** Settings → Notifications → Weekly wrap (Part C step 19), for everyone, signed in or not. */
+    val weeklyWrapAlert: Boolean = true,
     /** Settings → Privacy (Part C step 18): only the name and week go to the groups. */
     val privateProfile: Boolean = false,
     /** The user's study groups, to leave from Privacy; null while signed out. */
@@ -119,6 +121,7 @@ class SettingsViewModel @Inject constructor(
         l.copy(
             alertChannels = s.alertChannels,
             quietHours = s.quietHours,
+            weeklyWrapAlert = s.weeklyWrapAlert,
             notificationAccess = NotificationAccess.of(permission.needsPermission, permission.granted, permission.enabled, s.notificationsAsked),
             sync = syncStatus,
             keep = s.keepFullRecordings,
@@ -220,6 +223,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setQuietHours(quiet: QuietHours) {
         viewModelScope.launch { settings.setQuietHours(quiet) }
+    }
+
+    /** The weekly wrap's notification on or off (step 19). */
+    fun setWeeklyWrapAlert(enabled: Boolean) {
+        viewModelScope.launch { settings.setWeeklyWrapAlert(enabled) }
     }
 
     /** Android's notification dialog is about to show (it may not, after a second "no"). */

@@ -107,7 +107,13 @@ fun crashReportsNote(available: Boolean): String? = if (available) null else "Th
 // ---- Notifications (Part C step 16) ----
 
 const val NOTIFICATIONS_BODY =
-    "Cheers, nudges and news from your study groups. Stoic looks about every 15 minutes while you're online."
+    "Cheers, nudges and news from your study groups, and your weekly wrap. Stoic looks for group news about every 15 minutes while you're online."
+
+/** Signed out, only the weekly wrap can notify (step 19). */
+const val NOTIFICATIONS_BODY_SIGNED_OUT = "Stoic can tell you on Sunday evening when your week in focus is ready."
+
+const val WEEKLY_WRAP_TITLE = "Weekly wrap"
+const val WEEKLY_WRAP_BODY = "Sunday at 6 pm, when your week in focus is ready to share"
 
 fun alertChannelTitle(channel: AlertChannel): String = when (channel) {
     AlertChannel.CHEERS -> "Cheers"

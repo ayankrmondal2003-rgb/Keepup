@@ -113,6 +113,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
             }
         },
         onChannel = viewModel::setAlertChannel,
+        onWeeklyWrap = viewModel::setWeeklyWrapAlert,
         onQuietHours = viewModel::setQuietHours,
         onPickTime = { minutes, onPicked ->
             // Android's own picker, in the Stoic colours (res/values/themes.xml).
@@ -158,6 +159,7 @@ internal class PrivacyActions(
 internal class NotificationActions(
     val onAllow: () -> Unit = {},
     val onChannel: (AlertChannel, Boolean) -> Unit = { _, _ -> },
+    val onWeeklyWrap: (Boolean) -> Unit = {},
     val onQuietHours: (QuietHours) -> Unit = {},
     val onPickTime: (minutes: Int, onPicked: (Int) -> Unit) -> Unit = { _, _ -> },
     val is24Hour: Boolean = false,
@@ -217,10 +219,9 @@ private fun SettingsContent(
             }
         }
 
-        if (state.account != null) {
-            PrivacyCard(state, privacy)
-            NotificationsCard(state, notifications)
-        }
+        if (state.account != null) PrivacyCard(state, privacy)
+        // Signed in: group news and the weekly wrap; signed out: the weekly wrap alone (step 19).
+        NotificationsCard(state, notifications)
 
         SectionCard {
             CardHeading("Daily goal", "How much focus you aim for each day. Progress shows how close you are.")
@@ -279,20 +280,25 @@ private fun SettingsContent(
 }
 
 /**
- * Notifications (Part C step 16): a way to allow them while Android doesn't, a switch for each kind,
- * and quiet hours with their two times (Android's time picker).
+ * Notifications (Part C step 16): a way to allow them while Android doesn't, a switch for each kind
+ * (the group ones signed in only; the weekly wrap's for everyone, step 19), and quiet hours with
+ * their two times (Android's time picker).
  */
 @Composable
 private fun NotificationsCard(state: SettingsUiState, actions: NotificationActions) {
+    val signedIn = state.account != null
     SectionCard {
-        CardHeading("Notifications", NOTIFICATIONS_BODY)
+        CardHeading("Notifications", if (signedIn) NOTIFICATIONS_BODY else NOTIFICATIONS_BODY_SIGNED_OUT)
         notificationsOffText(state.notificationAccess)?.let { off ->
             Text(off, style = StoicType.Label, color = StoicColors.Muted)
             StoicButton(notificationsButtonText(state.notificationAccess), actions.onAllow, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
         }
-        AlertChannel.entries.forEach { channel ->
-            SwitchRow(alertChannelTitle(channel), alertChannelBody(channel), channel in state.alertChannels) { actions.onChannel(channel, it) }
+        if (signedIn) {
+            AlertChannel.entries.forEach { channel ->
+                SwitchRow(alertChannelTitle(channel), alertChannelBody(channel), channel in state.alertChannels) { actions.onChannel(channel, it) }
+            }
         }
+        SwitchRow(WEEKLY_WRAP_TITLE, WEEKLY_WRAP_BODY, state.weeklyWrapAlert, onChange = actions.onWeeklyWrap)
         StoicDivider()
         val quiet = state.quietHours
         SwitchRow("Quiet hours", quietHoursBody(quiet, actions.is24Hour), quiet.on) { actions.onQuietHours(quiet.copy(on = it)) }

@@ -186,6 +186,15 @@ abstract class BindingsModule {
         impl: com.ayan.keepup.data.alerts.WorkManagerAlertScheduler,
     ): com.ayan.keepup.domain.repository.AlertScheduler
 
+    // The weekly wrap (Part C step 19).
+    @Binds @Singleton
+    abstract fun bindWrapNotifier(impl: com.ayan.keepup.data.alerts.SystemWrapNotifier): com.ayan.keepup.domain.repository.WrapNotifier
+
+    @Binds @Singleton
+    abstract fun bindWrapScheduler(
+        impl: com.ayan.keepup.data.alerts.WorkManagerWrapScheduler,
+    ): com.ayan.keepup.domain.repository.WrapScheduler
+
     @Binds @Singleton
     abstract fun bindCrashReporter(impl: com.ayan.keepup.data.system.FirebaseCrashReporter): com.ayan.keepup.core.util.CrashReporter
 

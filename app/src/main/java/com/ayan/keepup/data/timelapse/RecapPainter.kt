@@ -39,6 +39,7 @@ class RecapPainter(context: Context) {
             is RecapCard.Trophies -> trophies(canvas, card, k)
             is RecapCard.FocusDays -> focusDays(canvas, card, k)
             is RecapCard.FocusBest -> focusBest(canvas, card, k)
+            is RecapCard.Group -> group(canvas, card, k)
             is RecapCard.Summary -> summary(canvas, card, k)
         }
         canvas.restore()
@@ -153,6 +154,52 @@ class RecapPainter(context: Context) {
         when (val grid = card.grid) {
             is DayGrid.Calendar -> calendar(c, grid, 330f, k)
             is DayGrid.Year -> yearGrid(c, grid, 330f, k)
+            is DayGrid.Week -> weekRow(c, grid, 330f, k)
+        }
+    }
+
+    /** A week (step 19): seven tall squares, Monday first, with the weekday above and the date inside. */
+    private fun weekRow(c: Canvas, grid: DayGrid.Week, top: Float, k: Palette) {
+        val pitch = CONTENT / 7
+        val cell = pitch - 6f
+        grid.levels.forEachIndexed { i, level ->
+            val left = LEFT + pitch * i + (pitch - cell) / 2
+            text(c, WEEKDAYS[i], left + cell / 2, top, 11f, 14f, MEDIUM, 0f, k.soft, Paint.Align.CENTER)
+            square(c, left, top + 22f, cell, 64f, level, radius = 8f)
+            val future = level == DayGrid.FUTURE
+            text(c, "${grid.dates.getOrElse(i) { 0 }}", left + cell / 2, top + 22f, 14f, 64f, MEDIUM, 0f, if (future) k.faint else k.main, Paint.Align.CENTER)
+        }
+    }
+
+    /**
+     * A study group's week (step 19): "STUDY GROUP · 6 MEMBERS", its name, the total, "of 60h together",
+     * a bar filled to the total with the user's part first, the legend, then the user's place and the goal.
+     */
+    private fun group(c: Canvas, card: RecapCard.Group, k: Palette) {
+        overline(c, card.overline, k)
+        fitted(c, card.name, LEFT, 170f, 36f, 42f, MEDIUM, -1.2f, k.main, CONTENT, minScale = 0.6f)
+        bigNumber(c, card.total, 226f, 72f, 80f, k.main)
+        fitted(c, card.line, LEFT, 308f, 17f, 22f, REGULAR, 0f, k.soft, CONTENT)
+        val barTop = 352f
+        bar(c, LEFT, barTop, CONTENT, 12f, k.barTrack)
+        if (card.filled > 0f) bar(c, LEFT, barTop, maxOf(12f, CONTENT * card.filled), 12f, k.barFill)
+        if (card.mine > 0f) bar(c, LEFT, barTop, maxOf(12f, CONTENT * card.mine), 12f, k.accent)
+        card.legend.take(2).forEachIndexed { i, entry ->
+            val y = barTop + 28f + i * 24f
+            fill.color = if (i == 0) k.accent else k.barFill
+            c.drawCircle(LEFT + 5f, y + 10f, 5f, fill)
+            fitted(c, entry, LEFT + 18f, y, 15f, 20f, MEDIUM, 0f, k.main, CONTENT - 18f)
+        }
+        var y = 444f
+        card.rows.take(2).forEachIndexed { i, (name, value) ->
+            val width = measure(value, 15f, SEMIBOLD, 0f)
+            fitted(c, name, LEFT, y + 7f, 15f, 20f, REGULAR, 0f, k.soft, CONTENT - width - 16f, minScale = 1f)
+            text(c, value, LEFT + CONTENT, y + 7f, 15f, 20f, SEMIBOLD, 0f, k.main, Paint.Align.RIGHT)
+            if (i < card.rows.size - 1) {
+                fill.color = k.track
+                c.drawRect(LEFT, y + 34f, LEFT + CONTENT, y + 35f, fill)
+            }
+            y += 34f
         }
     }
 

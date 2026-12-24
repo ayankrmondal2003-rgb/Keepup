@@ -36,6 +36,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.SectionHeader
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
+import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
@@ -50,17 +51,28 @@ import java.time.ZoneId
 
 private val RANGE_LABELS = listOf("Week", "Month", "All time")
 
-/** The Progress tab: Figma "05 · Productivity", with the goals (T7) under today's daily goal. */
+/**
+ * The Progress tab: Figma "05 · Productivity", with the goals (T7) under today's daily goal. From
+ * Sunday 6 pm through Monday it first offers the new weekly wrap (step 19), until it is opened.
+ */
 @Composable
-fun ProductivityScreen(onOpenGoal: (Long) -> Unit, viewModel: ProductivityViewModel = hiltViewModel()) {
+fun ProductivityScreen(onOpenGoal: (Long) -> Unit, onOpenWrap: (Int) -> Unit = {}, viewModel: ProductivityViewModel = hiltViewModel()) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
-    ProductivityContent(ui, onSelectRange = viewModel::selectRange, onOpenGoal = onOpenGoal)
+    val wrap by viewModel.wrap.collectAsStateWithLifecycle()
+    ProductivityContent(ui, onSelectRange = viewModel::selectRange, onOpenGoal = onOpenGoal, wrap = wrap, onOpenWrap = onOpenWrap)
 }
 
 @Composable
-private fun ProductivityContent(ui: ProductivityUi?, onSelectRange: (ProductivityRange) -> Unit, onOpenGoal: (Long) -> Unit = {}) {
+private fun ProductivityContent(
+    ui: ProductivityUi?,
+    onSelectRange: (ProductivityRange) -> Unit,
+    onOpenGoal: (Long) -> Unit = {},
+    wrap: WrapOfferUi? = null,
+    onOpenWrap: (Int) -> Unit = {},
+) {
     StoicTabPage(spacing = 13.dp) {
         ScreenHeader("Productivity", subtitle = "A look at the time you made for focus.")
+        wrap?.let { LinkCard(it.title, it.subtitle, onClick = { onOpenWrap(it.week) }, icon = StoicIcons.Photo) }
         SegmentedChips(
             options = RANGE_LABELS,
             selectedIndex = (ui?.range ?: ProductivityRange.WEEK).ordinal,

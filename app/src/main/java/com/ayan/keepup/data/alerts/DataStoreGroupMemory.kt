@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ayan.keepup.domain.model.AlertMarks
 import com.ayan.keepup.domain.model.GroupMarks
+import com.ayan.keepup.domain.model.GroupWeek
 import com.ayan.keepup.domain.repository.GroupMemoryRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -26,6 +28,7 @@ class DataStoreGroupMemory @Inject constructor(
     private object Keys {
         val AlertMarks = stringPreferencesKey("group_alert_marks")
         val LastPublished = stringPreferencesKey("group_last_published")
+        val GroupWeeks = stringPreferencesKey("group_weeks")
     }
 
     override val alertMarks: Flow<AlertMarks?> = dataStore.data
@@ -42,10 +45,19 @@ class DataStoreGroupMemory @Inject constructor(
         dataStore.edit { if (stamp == null) it.remove(Keys.LastPublished) else it[Keys.LastPublished] = stamp }
     }
 
+    override val groupWeeks: Flow<List<GroupWeek>> = dataStore.data
+        .map { prefs -> prefs[Keys.GroupWeeks]?.let(::decodeWeeks).orEmpty() }
+        .distinctUntilChanged()
+
+    override suspend fun setGroupWeeks(weeks: List<GroupWeek>) {
+        dataStore.edit { if (weeks.isEmpty()) it.remove(Keys.GroupWeeks) else it[Keys.GroupWeeks] = encodeWeeks(weeks) }
+    }
+
     override suspend fun forget() {
         dataStore.edit {
             it.remove(Keys.AlertMarks)
             it.remove(Keys.LastPublished)
+            it.remove(Keys.GroupWeeks)
         }
     }
 
@@ -54,6 +66,18 @@ class DataStoreGroupMemory @Inject constructor(
 
     @Serializable
     private data class GroupJson(val count: Int, val joinedAfter: Long, val goalWeek: Int = 0, val goalHours: Int = 0)
+
+    /** A group's saved week (step 19): IDs and seconds only, plus the group's own name. */
+    @Serializable
+    private data class WeekJson(
+        val group: String,
+        val name: String,
+        val monday: Int,
+        val uid: String,
+        val goal: Int = 0,
+        val seconds: Map<String, Long> = emptyMap(),
+        val savedAt: Long = 0,
+    )
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -66,6 +90,19 @@ class DataStoreGroupMemory @Inject constructor(
                 marks.groups.mapValues { (_, g) -> GroupJson(g.memberCount, g.joinedAfter, g.goalWeek, g.goalHours) },
             ),
         )
+
+        fun encodeWeeks(weeks: List<GroupWeek>): String = json.encodeToString(
+            ListSerializer(WeekJson.serializer()),
+            weeks.map { WeekJson(it.groupId, it.groupName, it.monday, it.uid, it.goalHours, it.seconds, it.savedAtMillis) },
+        )
+
+        /** Empty for text it can't read (the wrap then shows no group cards for those weeks). */
+        fun decodeWeeks(text: String): List<GroupWeek> = try {
+            json.decodeFromString(ListSerializer(WeekJson.serializer()), text)
+                .map { GroupWeek(it.group, it.name, it.monday, it.uid, it.goal, it.seconds, it.savedAt) }
+        } catch (_: IllegalArgumentException) {
+            emptyList()
+        }
 
         /** Null for text it can't read (then the next check starts afresh, quietly). */
         fun decode(text: String): AlertMarks? = try {

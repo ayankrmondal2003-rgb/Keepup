@@ -44,6 +44,14 @@ import kotlinx.coroutines.withContext
  *     allow any member), so the next check raises a real "reached its goal" notification.
  *   … --es mode dump
  *     the alert marks (counts and ages, no names), the settings, the permission and the scheduled check.
+ *   … --es mode wrap
+ *     runs the weekly wrap's real job now (Part C step 19) in place of the queued one: saves the groups'
+ *     week and shows the notification when it's due by the phone's clock (on the emulator, set the clock
+ *     to Sunday evening first); the job then asks for its next run as usual (logcat KeepupWrap). Logs the
+ *     saved weeks (IDs and totals, no names) a few seconds later.
+ *   … --es mode wrapreset
+ *     forgets that the weekly wrap was announced and opened, so the notification and the Progress card
+ *     come again (the saved group weeks stay).
  *   … --es mode clear
  *     takes Stoic's notifications away.
  *   … --es mode still
@@ -60,6 +68,7 @@ class AlertsProbeActivity : ComponentActivity() {
     @Inject lateinit var accounts: AccountRepository
     @Inject lateinit var memory: GroupMemoryRepository
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var wrapJob: com.ayan.keepup.data.alerts.WorkManagerWrapScheduler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +87,18 @@ class AlertsProbeActivity : ComponentActivity() {
                         Log.i(TAG, "4 sample banners queued")
                     }
                     "check" -> Log.i(TAG, "background check: ${background.run()}")
+                    "wrapreset" -> {
+                        settings.setWrapNotifiedWeek(0)
+                        settings.setWrapSeenWeek(0)
+                        Log.i(TAG, "weekly wrap: announced and opened forgotten")
+                    }
+                    "wrap" -> {
+                        wrapJob.runNow()
+                        kotlinx.coroutines.delay(WRAP_WAIT_MS)
+                        memory.groupWeeks.first().forEach { w ->
+                            Log.i(TAG, "saved week ${w.monday} of group ${w.groupId}: ${w.memberCount} members, total ${w.totalSeconds} s, mine ${w.mySeconds} s, place ${w.myRank}, goal ${w.goalHours} h")
+                        }
+                    }
                     "goal" -> markGoal(intent.getStringExtra("group") ?: error("--es group <id> is needed"))
                     "clear" -> {
                         notifier.cancelAll()
@@ -177,6 +198,7 @@ class AlertsProbeActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "KeepupAlertsProbe"
+        const val WRAP_WAIT_MS = 6_000L
         const val SAMPLE_GROUP = "sample"
     }
 }

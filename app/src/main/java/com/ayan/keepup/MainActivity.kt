@@ -64,6 +64,10 @@ class MainActivity : ComponentActivity() {
     private val recordRequests = Channel<Unit>(Channel.CONFLATED)
     private val openRecord = recordRequests.receiveAsFlow()
 
+    /** The weekly wrap's notification (Part C step 19): the week to open (its Monday, yyyymmdd). */
+    private val wrapRequests = Channel<Int>(Channel.CONFLATED)
+    private val openWrap = wrapRequests.receiveAsFlow()
+
     /** Invite links (Part C step 15b): open Ranks, where the waiting code is shown. */
     private val ranksRequests = Channel<Unit>(Channel.CONFLATED)
     private val openRanks = ranksRequests.receiveAsFlow()
@@ -76,6 +80,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             takeInviteLink(intent)
             takeAlert(intent)
+            takeWrap(intent)
         }
         // Time-lapses are only made while the app is on screen (started = visible). This is
         // the only activity, so its start/stop is the whole app's. Group news (step 16) shows as
@@ -134,7 +139,7 @@ class MainActivity : ComponentActivity() {
                     // Ready before the splash dissolves (Figma: dissolve, 220 ms, ease-out).
                     if (appReady) {
                         when (onboardingDone == true || finishedOnboarding) {
-                            true -> KeepupNavHost(openRecord = openRecord, openRanks = openRanks)
+                            true -> KeepupNavHost(openRecord = openRecord, openRanks = openRanks, openWrap = openWrap)
                             false -> when {
                                 onboardingDone != false -> Unit
                                 showingSignIn -> SignInScreen(
@@ -175,6 +180,14 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_RECORD) recordRequests.trySend(Unit)
         takeInviteLink(intent)
         takeAlert(intent)
+        takeWrap(intent)
+    }
+
+    /** The weekly wrap's notification (step 19): that week's wrap. */
+    private fun takeWrap(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN_WRAP) return
+        val week = intent.getIntExtra(EXTRA_WEEK, 0)
+        if (week != 0) wrapRequests.trySend(week)
     }
 
     /**
@@ -204,6 +217,10 @@ class MainActivity : ComponentActivity() {
         /** A group notification (step 16): open Ranks on [EXTRA_GROUP_ID]. */
         const val ACTION_OPEN_GROUP = "com.ayan.keepup.action.OPEN_GROUP"
         const val EXTRA_GROUP_ID = "com.ayan.keepup.extra.GROUP_ID"
+
+        /** The weekly wrap's notification (step 19): open [EXTRA_WEEK]'s wrap (its Monday, yyyymmdd). */
+        const val ACTION_OPEN_WRAP = "com.ayan.keepup.action.OPEN_WRAP"
+        const val EXTRA_WEEK = "com.ayan.keepup.extra.WEEK"
 
         /** The notification an intent came from, taken away once it is used. */
         const val EXTRA_ALERT_KEY = "com.ayan.keepup.extra.ALERT_KEY"

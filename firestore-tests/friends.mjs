@@ -12,6 +12,8 @@
 //   node friends.mjs nudge Leo [name]              Leo nudges someone with nothing today
 //   node friends.mjs goal Maya 20                  Maya sets the group's weekly goal (hours)
 //   node friends.mjs private Maya [on|off]         Maya keeps a private profile (step 18): only name + week
+//   node friends.mjs newweek Priya                 Priya's phone has started next week (step 19's Sunday wrap):
+//                                                  her line says next Monday with 0 min, as after Monday midnight
 //   node friends.mjs leave Leo                     Leo leaves
 //   node friends.mjs show                          every group: members, times, notes
 //   node friends.mjs days                          whose synced days and group lists exist (step 18's delete)
@@ -85,6 +87,14 @@ async function run(command, args) {
     case 'stop': {
       await publish(args[0], { focusingSince: null });
       console.log(`${args[0]} stopped focusing`);
+      break;
+    }
+    case 'newweek': {
+      // What a friend's phone sends once next week has begun; the app's saved wrap must keep her old total.
+      const next = Number(new Date(Date.parse(`${String(thisMonday()).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')}T00:00:00Z`) + 7 * 86_400_000)
+        .toISOString().slice(0, 10).replaceAll('-', ''));
+      await publish(args[0], { weekStart: next, weekSeconds: 0, todayDate: next, todaySeconds: 0 });
+      console.log(`${args[0]}'s line now shows the week of ${next} with 0 min`);
       break;
     }
     case 'private': {

@@ -95,4 +95,34 @@ class DataStoreSettingsRepositoryTest {
         // Settings in the same file stay.
         assertTrue(repo.settings.first().privateProfile)
     }
+
+    @Test
+    fun `the weekly wrap's settings and saved group weeks are remembered (step 19)`() = runTest {
+        val file = File(folder.root, "settings.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = DataStoreSettingsRepository(dataStore)
+        val start = repo.settings.first()
+        assertTrue(start.weeklyWrapAlert)
+        assertEquals(0, start.wrapNotifiedWeek)
+        assertEquals(0, start.wrapSeenWeek)
+        repo.setWeeklyWrapAlert(false)
+        repo.setWrapNotifiedWeek(20261221)
+        repo.setWrapSeenWeek(20261214)
+        val after = repo.settings.first()
+        assertFalse(after.weeklyWrapAlert)
+        assertEquals(20261221, after.wrapNotifiedWeek)
+        assertEquals(20261214, after.wrapSeenWeek)
+
+        val memory = DataStoreGroupMemory(dataStore)
+        assertTrue(memory.groupWeeks.first().isEmpty())
+        val weeks = listOf(
+            com.ayan.keepup.domain.model.GroupWeek("g1", "Night Owls", 20261221, "me", 20, mapOf("me" to 3600L, "maya" to 7200L), 1_000L),
+            com.ayan.keepup.domain.model.GroupWeek("g2", "Quiet Room", 20261214, "me", 0, mapOf("me" to 60L), 900L),
+        )
+        memory.setGroupWeeks(weeks)
+        assertEquals(weeks, memory.groupWeeks.first())
+        assertTrue(DataStoreGroupMemory.decodeWeeks("[not json").isEmpty())
+        memory.forget()
+        assertTrue(memory.groupWeeks.first().isEmpty())
+    }
 }

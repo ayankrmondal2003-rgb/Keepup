@@ -56,6 +56,11 @@ class DataStoreSettingsRepository @Inject constructor(
         val QuietUntil = intPreferencesKey("quiet_hours_until")
         val NotificationsPromptDone = booleanPreferencesKey("notifications_prompt_done")
         val NotificationsAsked = booleanPreferencesKey("notifications_asked")
+
+        // The weekly wrap (Part C step 19).
+        val WeeklyWrapAlert = booleanPreferencesKey("weekly_wrap_alert")
+        val WrapNotifiedWeek = intPreferencesKey("wrap_notified_week")
+        val WrapSeenWeek = intPreferencesKey("wrap_seen_week")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -99,6 +104,9 @@ class DataStoreSettingsRepository @Inject constructor(
             ),
             notificationsPromptDone = prefs[Keys.NotificationsPromptDone] ?: false,
             notificationsAsked = prefs[Keys.NotificationsAsked] ?: false,
+            weeklyWrapAlert = prefs[Keys.WeeklyWrapAlert] ?: true,
+            wrapNotifiedWeek = prefs[Keys.WrapNotifiedWeek] ?: 0,
+            wrapSeenWeek = prefs[Keys.WrapSeenWeek] ?: 0,
         )
     }
 
@@ -123,6 +131,18 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setNotificationsAsked() {
         dataStore.edit { it[Keys.NotificationsAsked] = true }
+    }
+
+    override suspend fun setWeeklyWrapAlert(enabled: Boolean) {
+        dataStore.edit { it[Keys.WeeklyWrapAlert] = enabled }
+    }
+
+    override suspend fun setWrapNotifiedWeek(monday: Int) {
+        dataStore.edit { it[Keys.WrapNotifiedWeek] = monday }
+    }
+
+    override suspend fun setWrapSeenWeek(monday: Int) {
+        dataStore.edit { it[Keys.WrapSeenWeek] = monday }
     }
 
     override suspend fun setDisplayName(name: String) {
