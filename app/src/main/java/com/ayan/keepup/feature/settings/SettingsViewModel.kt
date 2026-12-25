@@ -78,6 +78,8 @@ data class SettingsUiState(
     val weeklyWrapAlert: Boolean = true,
     /** Settings → Privacy (Part C step 18): only the name and week go to the groups. */
     val privateProfile: Boolean = false,
+    /** Tier 2 S1: each new follower waits for approval (the default); null hides the row (until it is wired). */
+    val approveFollowers: Boolean? = null,
     /** The user's study groups, to leave from Privacy; null while signed out. */
     val groups: Live<List<Group>>? = null,
     /** "You left Night Owls." or why leaving didn't work. */

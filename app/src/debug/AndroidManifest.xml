@@ -49,6 +49,11 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <activity
+            android:name=".debug.PeopleStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
         <!-- Momentum M5: Studio, Creating, the Time-lapse studio, share, celebration and sticker editor, with made-up pictures. -->
         <activity
             android:name=".debug.StudioStillActivity"

@@ -92,7 +92,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 built (25 Dec, waiting for the owner's phone check and "next"; then the 0.6.0 upload to App Distribution the owner asked for); then L3), then Tier 2.**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good, the owner: "committed"; on 25 Dec `git log` here still ended at 2493378)), then Tier 2 (S1 from 25 Dec).**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -634,7 +634,7 @@ Bottom bar fix (done 25 Dec 2026, before L2, the owner: "the selected circle …
   bar. F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-25-before-bar\app-data.tar`): every table, the settings file (put back
   after the Light measurement), thumbnails, time-lapses identical; the clean release build installed over it (data kept).
   Scratchpad scripts (may be cleared): `bar/measure.sh` (`run <dir>`), `bar/analyse.py`, `bar/phases.py`, `bar/rtslices.py`.
-L2 (built 25 Dec 2026, waiting for the owner's phone check): light Progress, Ranks, Studio, Time-lapse studio, sheets, celebration,
+L2 (done 25 Dec 2026, phone check good, committed by the owner as 2493378): light Progress, Ranks, Studio, Time-lapse studio, sheets, celebration,
 compared with `ui design/momentum/light/pictures/` (made-up stills on the F62 beside 01–01e, 02/02b, 04–04f). Most matched already
 after L1; fixed:
 - Photos keep the dark colours (light README 1, "text and pills on photos never change"): the Studio tab's Latest card and clip cards
@@ -663,6 +663,34 @@ after L1; fixed:
   identical to `C:\Users\ayank\stoic-db-backups\2026-12-25-before-bar\app-data.tar` (only Firebase's heartbeat file moved);
   release 0.6.0 (600) installed over it (data kept, Progress in 1.2 s). The bar fix was not in git yet when L2 was built
   (`git log` still ended at b03a817).
+L3 (done 25 Dec 2026, phone check good): light Profile, Settings, the pushed pages, dialogs, date and time
+picker, first launch, sign-in, splash, every empty and error state; Android 9; large font. Compared with `pictures/` 05, 05b, 05c,
+06, 06b: Profile, Settings, About, Goal, Journey, Trophy case, Recaps, first launch, sign-in, splash and the Compose dialogs matched
+after L1/L2. Fixed:
+- Time picker: Android's own dialog takes its colours from XML (they follow the phone, not Stoic's setting), so the light look has
+  its own theme, picked in code: `timePickerTheme(light)` (`theme/TimePickerTheme.kt`) → `Theme.Stoic.TimePicker.Light`
+  (`android:Theme.Material.Light.Dialog.Alert`; window `drawable/picker_dialog_background_light`, light Sheet, radius 32, RaisedRing
+  edge; clock face InputFill; selector Accent #35623B with pale numbers `color/picker_light_numbers`; header deep green with
+  `textColorPrimaryInverse` OnPrimary 6.0:1 and `textColorSecondaryInverse` #C9DECC 5.0:1 (apps can't set the header's text
+  colour: `android:headerTextColor` is private); Cancel / OK Accent; `windowLightStatusBar` / `windowLightNavigationBar` false, so
+  the bar icons stay light over the dim). Colours `picker_light_*` in `values/colors.xml`. The dark picker is unchanged
+  (pixel-identical). Used by Settings' quiet hours and the debug still (`--es show timepicker --ez light true`).
+- Bar icons over a dialog with the keyboard (the name dialog): its own window then decides them, so `StoicDialogFrame` sets that
+  window's icons light too (as `SheetDialog`).
+- Contrast (`l2/contrast.sh` + `contrast.py` over 30 more made-up states: Profile with a freeze offer / exam passed / empty,
+  journey new, goal edit, group goal, signed-out Settings, sign-in problem / busy / off, first launch page 4, Studio empty / failed /
+  no video / creating start / saving / saved / empty editor, Ranks loading / failed / message / no goal / reached / invite / Global /
+  member card / group list / 1 and 2 members): nothing under 4.5 apart from disabled buttons (Save before a change, "Signing in…"),
+  the logo, text under the bar's or the studio's bottom fade, and tile artefacts on readable text (the sign-in link measured by
+  hand 6.8:1).
+- Not changed: on Android 8–11 Android's start window stays dark (no app night mode there before Stoic's code runs; L1).
+- Checks: build + 440 unit tests. F62, real data in Light (backup `C:\Users\ayank\stoic-db-backups\2026-12-25-before-L3\app-data.tar`):
+  Settings (Appearance → Light), About ("Version 0.6.0 (600)"), Delete account → "Keep it" (nothing confirmed or deleted), Profile's
+  name dialog (Cancel), Trophy case, Recaps → Year in Focus 2026, Your journey → its date picker (Cancel), Progress → New goal, Ranks
+  (no groups), Studio (texts only); quiet hours are hidden while notifications aren't allowed, so the light time picker was checked on
+  the still. Font scale 1.3 (back to 1.0 afterwards): 12 light stills, nothing cut. Android 9 emulator (`stoic_api28`): 12 light stills
+  (Progress, Ranks, Studio, time-lapse studio, celebration, Profile, Settings, time picker, date picker, first launch, sign-in, splash);
+  emulator shut down.
 
 ## UI designs — the UI must match these EXACTLY
 **Replaced** (24 Dec 2026): the UI follows `ui design/momentum/` (see "Momentum look" above). Kept for history.
@@ -1630,6 +1658,11 @@ dependency). Full guide: `docs/app-distribution.md`.
       1cc2ca3 → tests + release pass → 0.5.0 (500), 9.4 MB, debug key → "uploaded new release 0.5.0 (500)", release notes
       added, "distributed to testers/groups" (the group had 1 tester, added by the owner). The "yes" was piped in by Claude
       after the owner's request.
+    - Second upload (25 Dec 2026, the owner: "upload 0.6.0 (600) to the friends group … Use these release notes"): the script
+      on the clean commit 2493378 (L2 + the bar fix) → 440 tests + release pass → 0.6.0 (600), 9.6 MB, debug key (SHA-256
+      1fa89143…397b, as before) → "uploaded new release 0.6.0 (600)", the owner's notes added, distributed to 'friends'.
+      Lesson: Claude had started L3 edits while the script's Gradle build ran; the APK was written before they could reach it
+      (the same resources as a build of the commit, none of the new ones), but **never edit the project while an upload builds**.
     - Signing: still this PC's debug key (`C:\Users\ayank\.android\debug.keystore`, never copied into the repo); the guide
       says how to back it up and what breaks without it (updates, Google sign-in SHA-1, invite links).
     - F62 release check (24 Dec; backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-AD\`; the settings file there
@@ -2239,8 +2272,8 @@ Every later upload needs the owner's OK. C17 (rules tests on the emulator + the 
 emulator) done (approved 24 Dec with "next", committed as 916750b); banners now queue in order (the owner's request with
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
 banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
-cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Next: the Momentum look (M1–M9, see
-"Momentum look"), then Tier 2.** Goal: Strava's features that make sense for focus/study
+cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Then the Momentum look (M1–M9) and the
+light look (L1–L3), done 25 Dec 2026. Now (25 Dec): Tier 2, S1 (following).** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -2564,6 +2597,25 @@ thumbnail), `sessions/{id}/kudos/{uid}` (doc ID = uid → one per person), `sess
 8 pm"), `challenges/{cid}` + `participants/{uid}`, `stats/{uid}/days/{date}` (Part C's per-day document,
 reused for leaderboards), `reports/{id}` (write-only).
 - S1. Following + followers; private accounts need approval.
+  Owner's answers (25 Dec 2026): **find people only from a study group member's card or a personal follow link/code** (no
+  search, nobody can be found by name); **private by default** (every follow request waits for approval; a switch in Settings →
+  Privacy makes the account public: anyone with the link or a group card can then follow at once); **until S2's feed a follower
+  sees the name + this week's focus time, the current streak and total hours** (no sessions, no photos); **Profile + Ranks**:
+  Profile gets a "12 followers · 8 following" row that opens a People page (followers, following, requests, the follow link),
+  Ranks' member cards get a Follow button; the bottom bar stays as it is. Screens are not drawn: stills first.
+  In progress (25 Dec 2026): the screens are written with made-up people only, nothing wired yet (`feature/people/PeopleScreen.kt`:
+  People page, a person's page, the follow-link dialog; Profile's row `ProfilePeopleUi` (null = hidden); `MemberDialog(follow)`
+  (null = hidden); Settings' "Approve followers" switch (`SettingsUiState.approveFollowers`, null = hidden)). Debug stills:
+  `PeopleStillActivity --es show people|peoplefollowing|peopleempty|peopleopen|person|personlocked|personrequested|
+  personfollowsyou|followlink|followlinkopen`, `PagesStillActivity --es show profile|settings --ez people true`,
+  `RanksStillActivity --es show member --es follow NOT_FOLLOWING|REQUESTED|FOLLOWING`. Not built yet: drive F: logged controller
+  errors (22:58, 23:10) and the build hung; a copy of the uncommitted work (L3 + S1) is in
+  `C:\Users\ayank\stoic-db-backups\2026-12-25-L3-S1-work-copy\` (`git diff --binary` from 2493378 + a tar of the new files).
+  Stills (26 Dec, both looks): `C:\Users\ayank\stoic-db-backups\2026-12-26-S1-stills\` (`s1-dark.png`, `s1-light.png`), waiting
+  for the owner's OK. Accept buttons are Dark with Accent text (one sage button a page). F: logged another error on 26 Dec
+  (00:23) after the reconnect, so these were built from a copy on C: (`C:\Users\ayank\stoic-build\`, robocopy without build
+  folders; F: stays the source, the copy is overwritten for each build).
+  Next: after the OK, the data (Firestore, rules + tests, emulator) as a separate half.
 - S2. Feed of friends' sessions: time-lapse thumbnail, title, note, stats, kudos count, comments.
 - S3. Kudos + comments + notifications (Part C's 15-min background check, no FCM).
 - S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.

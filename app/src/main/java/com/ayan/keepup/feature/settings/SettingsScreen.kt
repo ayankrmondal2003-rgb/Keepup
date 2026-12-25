@@ -1,8 +1,5 @@
 package com.ayan.keepup.feature.settings
 
-import com.ayan.keepup.domain.model.Appearance
-import com.ayan.keepup.core.designsystem.component.stoic.FitText
-import com.ayan.keepup.R
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
@@ -16,38 +13,29 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.alpha
-import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
-import com.ayan.keepup.domain.model.Group
-import com.ayan.keepup.domain.model.Live
-import com.ayan.keepup.feature.ranks.leaveMessage
-import com.ayan.keepup.feature.ranks.memberCountText
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.platform.LocalContext
-import com.ayan.keepup.core.designsystem.theme.StoicSpacing
-import com.ayan.keepup.domain.model.AlertChannel
-import com.ayan.keepup.domain.model.NotificationAccess
-import com.ayan.keepup.domain.model.QuietHours
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -55,32 +43,44 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.ChoiceGrid
+import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import com.ayan.keepup.core.designsystem.component.stoic.GoalTube
 import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
-import com.ayan.keepup.core.designsystem.component.stoic.StoicAvatar
 import com.ayan.keepup.core.designsystem.component.stoic.SectionCard
+import com.ayan.keepup.core.designsystem.component.stoic.StoicAvatar
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
+import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
 import com.ayan.keepup.core.designsystem.component.stoic.StoicPushedPage
 import com.ayan.keepup.core.designsystem.component.stoic.StoicToggle
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
+import com.ayan.keepup.core.designsystem.theme.timePickerTheme
 import com.ayan.keepup.core.util.formatGoal
 import com.ayan.keepup.domain.model.Account
+import com.ayan.keepup.domain.model.AlertChannel
+import com.ayan.keepup.domain.model.Appearance
+import com.ayan.keepup.domain.model.Group
 import com.ayan.keepup.domain.model.KeepFullRecordings
+import com.ayan.keepup.domain.model.Live
+import com.ayan.keepup.domain.model.NotificationAccess
+import com.ayan.keepup.domain.model.QuietHours
 import com.ayan.keepup.domain.model.StorageUsage
 import com.ayan.keepup.domain.usecase.CleanupResult
+import com.ayan.keepup.feature.ranks.leaveMessage
+import com.ayan.keepup.feature.ranks.memberCountText
 import com.ayan.keepup.feature.signin.accountCardBody
 import com.ayan.keepup.feature.signin.accountInitial
 import com.ayan.keepup.feature.signin.accountNote
@@ -105,6 +105,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
     val state by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val lightLook = StoicColors.current.isLight
     val activity = LocalActivity.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refreshNotifications() }
     val is24Hour = DateFormat.is24HourFormat(context)
@@ -127,9 +128,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
         onWeeklyWrap = viewModel::setWeeklyWrapAlert,
         onQuietHours = viewModel::setQuietHours,
         onPickTime = { minutes, onPicked ->
-            // Android's own picker, in the Stoic colours (res/values/themes.xml).
+            // Android's own picker, in the look's Stoic colours (res/values/themes.xml).
             TimePickerDialog(
-                context, R.style.Theme_Stoic_TimePicker, { _, hour, minute -> onPicked(hour * 60 + minute) },
+                context, timePickerTheme(lightLook), { _, hour, minute -> onPicked(hour * 60 + minute) },
                 minutes / 60, minutes % 60, is24Hour,
             ).show()
         },
@@ -164,6 +165,7 @@ internal class PrivacyActions(
     val onShowFocusing: (Boolean) -> Unit = {},
     val onLeave: (Group) -> Unit = {},
     val onDeleteAccount: () -> Unit = {},
+    val onApproveFollowers: (Boolean) -> Unit = {},
 )
 
 /** What the Notifications card's rows do (step 16). [onPickTime] opens Android's time picker. */
@@ -378,12 +380,24 @@ private fun PrivacyCard(state: SettingsUiState, actions: PrivacyActions) {
         )
     }
     SectionCard {
-        CardHeading("Privacy", "What your study groups see, and the groups you're in.")
+        CardHeading("Privacy", if (state.approveFollowers != null) "What your study groups and followers see, and the groups you're in." else "What your study groups see, and the groups you're in.")
         SwitchRow("Private profile", PRIVATE_PROFILE_BODY, state.privateProfile, onChange = actions.onPrivateProfile)
         SwitchRow(
             "Show when I'm focusing", showFocusingBody(state.privateProfile),
             checked = state.showFocusing && !state.privateProfile, onChange = actions.onShowFocusing, enabled = !state.privateProfile,
         )
+        state.approveFollowers?.let { approve ->
+            SwitchRow(
+                "Approve followers",
+                if (approve) {
+                    "Each new follower waits for you to accept them. Followers see your name, this week's focus time, your streak and your total hours."
+                } else {
+                    "Anyone with your follow link or your study group card can follow you at once."
+                },
+                checked = approve,
+                onChange = actions.onApproveFollowers,
+            )
+        }
         StoicDivider()
         Text("Your study groups", style = StoicType.RowTitleStrong, color = StoicColors.Ink)
         privacyGroupsNote(state.groups)?.let { Text(it, style = StoicType.BodySmall, color = StoicColors.Muted) }

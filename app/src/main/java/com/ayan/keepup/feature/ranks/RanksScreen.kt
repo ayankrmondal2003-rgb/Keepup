@@ -1,8 +1,5 @@
 package com.ayan.keepup.feature.ranks
 
-import androidx.compose.runtime.ReadOnlyComposable
-import com.ayan.keepup.core.designsystem.theme.StoicSpacing
-import com.ayan.keepup.core.designsystem.component.stoic.rememberBreath
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -33,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,15 +70,17 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicCard
 import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
+import com.ayan.keepup.core.designsystem.component.stoic.StoicDialogFrame
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
 import com.ayan.keepup.core.designsystem.component.stoic.StoicStepper
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTextInputDialog
 import com.ayan.keepup.core.designsystem.component.stoic.avatarColors
 import com.ayan.keepup.core.designsystem.component.stoic.drawHatch
-import com.ayan.keepup.core.designsystem.component.stoic.StoicDialogFrame
+import com.ayan.keepup.core.designsystem.component.stoic.rememberBreath
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
@@ -99,6 +99,7 @@ import com.ayan.keepup.domain.usecase.LeaderRow
 import com.ayan.keepup.domain.usecase.Nudges
 import com.ayan.keepup.feature.alerts.NotificationsSheet
 import com.ayan.keepup.feature.alerts.SheetDialog
+import com.ayan.keepup.feature.people.FollowState
 
 private enum class RanksDialog { NONE, GROUPS, CREATE, JOIN, LEAVE, GOAL }
 
@@ -666,7 +667,16 @@ private fun EmptyLine(text: String) {
 
 /** A friend's line (step 15b): their week and today, and Cheer / Send a nudge (one of each a day). */
 @Composable
-internal fun MemberDialog(member: GroupMember, state: RanksUiState, onCheer: () -> Unit, onNudge: () -> Unit, onDismiss: () -> Unit) {
+internal fun MemberDialog(
+    member: GroupMember,
+    state: RanksUiState,
+    onCheer: () -> Unit,
+    onNudge: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Tier 2 S1: how you stand with this member; null hides the follow button (until it is wired). */
+    follow: FollowState? = null,
+    onFollow: () -> Unit = {},
+) {
     val live = state.live ?: return
     val now = live.nowMillis
     val todaySeconds = GroupPresence.todaySecondsNow(member, live.today, now)
@@ -694,6 +704,19 @@ internal fun MemberDialog(member: GroupMember, state: RanksUiState, onCheer: () 
             if (canNudge || nudged) {
                 Spacer(Modifier.height(10.dp))
                 StoicButton(if (nudged) "Nudged today" else "Send a nudge", onNudge, color = StoicButtonColor.Dark, enabled = !nudged && !state.activity.busy)
+            }
+            if (follow != null) {
+                Spacer(Modifier.height(10.dp))
+                StoicButton(
+                    when (follow) {
+                        FollowState.NOT_FOLLOWING -> "Follow ${member.name}"
+                        FollowState.REQUESTED -> "Follow request sent"
+                        FollowState.FOLLOWING -> "Following"
+                    },
+                    onFollow,
+                    color = StoicButtonColor.Dark,
+                    enabled = follow == FollowState.NOT_FOLLOWING && !state.activity.busy,
+                )
             }
             Text(
                 "Close",

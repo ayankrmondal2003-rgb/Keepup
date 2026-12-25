@@ -32,6 +32,7 @@ import com.ayan.keepup.domain.usecase.GroupLeaderboard
 import com.ayan.keepup.domain.usecase.GroupPresence
 import com.ayan.keepup.domain.usecase.GroupWeeks
 import com.ayan.keepup.domain.usecase.Nudges
+import com.ayan.keepup.feature.people.FollowState
 import com.ayan.keepup.feature.ranks.FocusingFace
 import com.ayan.keepup.feature.ranks.GoalDialog
 import com.ayan.keepup.feature.ranks.GroupLive
@@ -88,7 +89,11 @@ class RanksStillActivity : ComponentActivity() {
                     StoicNavBar(StoicTabs, 1, {}, Modifier.align(Alignment.BottomCenter), bottom = space.bottom)
                 }
                 when (show) {
-                    "member" -> state.live?.members?.get("p1")?.let { MemberDialog(it, state, {}, {}, {}) }
+                    "member" -> state.live?.members?.get("p1")?.let {
+                        // --es follow NOT_FOLLOWING|REQUESTED|FOLLOWING adds Tier 2 S1's follow button.
+                        val follow = FollowState.entries.firstOrNull { f -> f.name == intent.getStringExtra("follow") }
+                        MemberDialog(it, state, {}, {}, {}, follow = follow)
+                    }
                     "goal" -> GoalDialog(state.selected!!, {}, {})
                     "groups" -> GroupsDialog(
                         groups = listOf(state.selected!!, Group("g2", "Late Labs", "M4Q8TR", memberCount = 2)),

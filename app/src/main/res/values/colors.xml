@@ -14,6 +14,17 @@
     <!-- StoicColors.Soft (the clock's numbers) and the sheet's light top edge (0x4DE8F3E7, as an outline). -->
     <color name="picker_soft">#C2C8C1</color>
     <color name="picker_edge">#26E8F3E7</color>
+    <!-- The same picker in the light look (L3; chosen in code, as the look is Stoic's setting, not the phone's):
+         light StoicColors.Accent (also the header), InputFill (clock face), Ink, Sheet, Soft, OnPrimary, RaisedRing;
+         the header's unpicked parts a softer pale (5.0:1 on the deep green). -->
+    <color name="picker_light_primary">#35623B</color>
+    <color name="picker_light_tint">#EEF4EE</color>
+    <color name="picker_light_ink">#1E221E</color>
+    <color name="picker_light_background">#F8FAF6</color>
+    <color name="picker_light_soft">#444F46</color>
+    <color name="picker_light_on_primary">#DDF1E1</color>
+    <color name="picker_light_on_primary_soft">#C9DECC</color>
+    <color name="picker_light_edge">#16265836</color>
     <!-- The home-screen widget (M8): a tinted card (StoicColors.Surface, the tinted card's light from the top, its rim and
          light top edge, StoicSurfaces.TintedCard / TintedEdge) and the sage button (StoicSurfaces.SageButton). -->
     <color name="widget_card">#141714</color>

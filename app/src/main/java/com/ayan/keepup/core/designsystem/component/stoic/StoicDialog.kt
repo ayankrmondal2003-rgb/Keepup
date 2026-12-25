@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.ayan.keepup.core.designsystem.theme.KeepUiScale
 import com.ayan.keepup.core.designsystem.theme.LightBarIconsWhileShown
 import com.ayan.keepup.core.designsystem.theme.StoicColors
@@ -47,7 +48,11 @@ fun StoicDialogFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // Android's own dim is 60% black; the drawings' scrim over a page is 66%.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(DIALOG_DIM) }
+        SideEffect {
+            window?.setDimAmount(DIALOG_DIM)
+            // While a text field in it has the keyboard, this window decides the bar icons: light over the dim.
+            window?.let { WindowCompat.getInsetsController(it, it.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false } }
+        }
         LightBarIconsWhileShown()
         KeepUiScale { StoicDialogSurface(Modifier.padding(horizontal = 20.dp), content) }
     }

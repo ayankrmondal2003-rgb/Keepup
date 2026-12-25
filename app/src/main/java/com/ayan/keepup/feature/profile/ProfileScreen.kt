@@ -1,6 +1,5 @@
 package com.ayan.keepup.feature.profile
 
-import com.ayan.keepup.core.designsystem.component.stoic.riseInto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -8,12 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,10 +45,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.SessionPhoto
 import com.ayan.keepup.core.designsystem.component.SoftPressIndication
-import com.ayan.keepup.core.designsystem.component.stoic.rememberTubeGrowth
 import com.ayan.keepup.core.designsystem.component.stoic.BadgeRing
 import com.ayan.keepup.core.designsystem.component.stoic.HeadingLink
 import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
+import com.ayan.keepup.core.designsystem.component.stoic.PillBadge
 import com.ayan.keepup.core.designsystem.component.stoic.RoundIconButton
 import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentBar
@@ -63,11 +62,14 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTextInputDialog
 import com.ayan.keepup.core.designsystem.component.stoic.cssLinearGradient
 import com.ayan.keepup.core.designsystem.component.stoic.dashedOutline
+import com.ayan.keepup.core.designsystem.component.stoic.rememberTubeGrowth
+import com.ayan.keepup.core.designsystem.component.stoic.riseInto
 import com.ayan.keepup.core.designsystem.component.stoic.stoicCard
 import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.domain.model.UserSettings
@@ -127,7 +129,11 @@ internal class ProfileActions(
     val onOpenTrophies: () -> Unit = {},
     val onOpenRecaps: () -> Unit = {},
     val onUseFreeze: () -> Unit = {},
+    val onOpenPeople: () -> Unit = {},
 )
+
+/** Tier 2 S1: "12 followers · 8 following" and the requests waiting; null hides the row (signed out). */
+internal data class ProfilePeopleUi(val line: String, val requests: Int)
 
 /**
  * Profile, top to bottom (drawings 05, 05b): the title and the gear; the tinted card (picture, name,
@@ -136,14 +142,14 @@ internal class ProfileActions(
  * study groups.
  */
 @Composable
-internal fun ProfileContent(ui: ProfileUi?, groups: ProfileGroupsUi, actions: ProfileActions) {
+internal fun ProfileContent(ui: ProfileUi?, groups: ProfileGroupsUi, actions: ProfileActions, people: ProfilePeopleUi? = null) {
     StoicTabPage(spacing = 0.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Profile", style = StoicType.ScreenTitle, color = StoicColors.Ink, modifier = Modifier.weight(1f).semantics { heading() })
             RoundIconButton(StoicIcons.kit(KitIcon.Gear, 23f, 1.6f), "Settings", actions.onOpenSettings)
         }
         if (ui == null) return@StoicTabPage
-        ProfileCard(ui, groups.nameNote, actions.onEditName, Modifier.padding(top = 16.dp))
+        ProfileCard(ui, groups.nameNote, actions.onEditName, Modifier.padding(top = 16.dp), people, actions.onOpenPeople)
         // Each pair of boxes shares one height: the drawn 184 / 136, or more when a large system
         // font needs it (README 8.13).
         Row(Modifier.padding(top = 10.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -186,7 +192,14 @@ internal fun ProfileContent(ui: ProfileUi?, groups: ProfileGroupsUi, actions: Pr
 
 /** The tinted card: picture (62), name (22/27) over where it shows, the round edit button; then the all-time totals. */
 @Composable
-private fun ProfileCard(ui: ProfileUi, nameNote: String, onEditName: () -> Unit, modifier: Modifier = Modifier) {
+private fun ProfileCard(
+    ui: ProfileUi,
+    nameNote: String,
+    onEditName: () -> Unit,
+    modifier: Modifier = Modifier,
+    people: ProfilePeopleUi? = null,
+    onOpenPeople: () -> Unit = {},
+) {
     StoicCard(modifier, tinted = true, rim = true, spacing = 0.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             StoicAvatar(profileInitial(ui.name, ui.nameIsSet), size = 62.dp)
@@ -215,6 +228,23 @@ private fun ProfileCard(ui: ProfileUi, nameNote: String, onEditName: () -> Unit,
                     Text(value, style = StoicType.MetricValue, color = StoicColors.Ink, softWrap = false, maxLines = 1)
                     Text(label, style = StoicType.Label, color = StoicColors.Soft, modifier = Modifier.padding(top = 2.dp))
                 }
+            }
+        }
+        if (people != null) {
+            Box(Modifier.padding(top = 16.dp)) { StoicDivider() }
+            // Followers and following (Tier 2 S1): the whole row opens People.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onOpenPeople)
+                    .heightIn(min = StoicSpacing.MinTouchTarget)
+                    .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(people.line, style = StoicType.BodySmallMedium, color = StoicColors.Ink, modifier = Modifier.weight(1f), maxLines = 2)
+                if (people.requests > 0) PillBadge(if (people.requests == 1) "1 request" else "${people.requests} requests")
+                Icon(StoicIcons.RowNext, contentDescription = null, tint = StoicColors.Muted)
             }
         }
     }

@@ -1,10 +1,5 @@
 package com.ayan.keepup.debug
 
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import com.ayan.keepup.domain.model.Appearance
 import android.app.TimePickerDialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,10 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import com.ayan.keepup.R
 import com.ayan.keepup.core.designsystem.component.stoic.LocalTabBarSpace
 import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDatePickerDialog
@@ -32,7 +30,9 @@ import com.ayan.keepup.core.designsystem.component.stoic.rememberTabBarSpace
 import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
+import com.ayan.keepup.core.designsystem.theme.timePickerTheme
 import com.ayan.keepup.domain.model.Account
+import com.ayan.keepup.domain.model.Appearance
 import com.ayan.keepup.domain.model.GoalPeriod
 import com.ayan.keepup.domain.model.Group
 import com.ayan.keepup.domain.model.KeepFullRecordings
@@ -57,12 +57,14 @@ import com.ayan.keepup.feature.profile.JourneyBoxUi
 import com.ayan.keepup.feature.profile.ProfileActions
 import com.ayan.keepup.feature.profile.ProfileContent
 import com.ayan.keepup.feature.profile.ProfileGroupsUi
+import com.ayan.keepup.feature.profile.ProfilePeopleUi
 import com.ayan.keepup.feature.profile.ProfileUi
 import com.ayan.keepup.feature.profile.RecapBoxUi
 import com.ayan.keepup.feature.ranks.GoalDialog
 import com.ayan.keepup.feature.recap.RecapEntryUi
 import com.ayan.keepup.feature.recap.RecapsContent
 import com.ayan.keepup.feature.recap.RecapsUi
+import com.ayan.keepup.feature.settings.PrivacyActions
 import com.ayan.keepup.feature.settings.SettingsContent
 import com.ayan.keepup.feature.settings.SettingsUiState
 import com.ayan.keepup.feature.studio.ClipState
@@ -86,7 +88,11 @@ class PagesStillActivity : ComponentActivity() {
         setContent {
             StoicTheme(uiScale = stillUiScale(), light = stillLight()) {
                 when (show) {
-                    "profile" -> Tab { ProfileContent(sampleProfile(), ProfileGroupsUi("Desk Crew · 4 members", "Shown in your study groups"), ProfileActions()) }
+                    "profile" -> Tab {
+                        // --ez people true adds Tier 2 S1's followers row.
+                        val people = if (intent.getBooleanExtra("people", false)) ProfilePeopleUi("3 followers · 2 following", requests = 2) else null
+                        ProfileContent(sampleProfile(), ProfileGroupsUi("Desk Crew · 4 members", "Shown in your study groups"), ProfileActions(), people)
+                    }
                     "profileempty" -> Tab { ProfileContent(emptyProfile(), ProfileGroupsUi("Sign in to join one", "Only on this phone"), ProfileActions()) }
                     "profilefreeze" -> Tab {
                         ProfileContent(
@@ -112,7 +118,13 @@ class PagesStillActivity : ComponentActivity() {
                         var appearance by remember {
                             mutableStateOf(Appearance.entries.firstOrNull { it.name == intent.getStringExtra("appearance") } ?: Appearance.DEFAULT)
                         }
-                        SettingsContent(signedIn().copy(appearance = appearance), {}, {}, {}, {}, {}, {}, {}, {}, {}, onPickAppearance = { appearance = it })
+                        var approve by remember { mutableStateOf(true) }
+                        val people = intent.getBooleanExtra("people", false)
+                        SettingsContent(
+                            signedIn().copy(appearance = appearance, approveFollowers = if (people) approve else null), {}, {}, {}, {}, {}, {}, {}, {}, {},
+                            onPickAppearance = { appearance = it },
+                            privacy = PrivacyActions(onApproveFollowers = { approve = it }),
+                        )
                     }
                     "settingsout" -> SettingsContent(
                         SettingsUiState(keep = KeepFullRecordings.THREE_DAYS, usage = USAGE, notificationAccess = NotificationAccess.NOT_ASKED, crashReportsAvailable = false),
@@ -150,7 +162,7 @@ class PagesStillActivity : ComponentActivity() {
                     "groupgoal" -> Backdrop { GoalDialog(Group("g1", "Desk Crew", "K7P2QM", 4, weeklyGoalHours = 40), {}, {}) }
                     "timepicker" -> Backdrop {
                         LaunchedEffect(Unit) {
-                            TimePickerDialog(this@PagesStillActivity, R.style.Theme_Stoic_TimePicker, { _, _, _ -> }, 22, 0, false).show()
+                            TimePickerDialog(this@PagesStillActivity, timePickerTheme(stillLight()), { _, _, _ -> }, 22, 0, false).show()
                         }
                     }
                 }

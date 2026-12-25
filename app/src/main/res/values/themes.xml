@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!--
         Only the window theme lives in XML (what shows before Compose draws).
         Everything else is styled in Compose. Dark only (Momentum): background #0A0C0A.
@@ -30,6 +30,33 @@
         <item name="android:numbersSelectorColor">@color/picker_primary</item>
         <item name="android:numbersBackgroundColor">@color/picker_tint</item>
         <item name="android:numbersTextColor">@color/picker_soft</item>
+    </style>
+
+    <!-- The light look's time picker (L3): the light sheet, the deep green selector with pale numbers on it. -->
+    <style name="Theme.Stoic.TimePicker.Light" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/picker_dialog_background_light</item>
+        <item name="android:backgroundDimAmount">0.66</item>
+        <item name="android:colorAccent">@color/picker_light_primary</item>
+        <item name="android:colorControlActivated">@color/picker_light_primary</item>
+        <item name="android:colorBackground">@color/picker_light_background</item>
+        <item name="android:textColorPrimary">@color/picker_light_ink</item>
+        <item name="android:textColorSecondary">@color/picker_light_soft</item>
+        <item name="android:textColorPrimaryInverse">@color/picker_light_on_primary</item>
+        <item name="android:textColorSecondaryInverse">@color/picker_light_on_primary_soft</item>
+        <!-- Light bar icons over the dimmed page, as behind Stoic's own dialogs (light README 3.3). -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:timePickerStyle">@style/Stoic.TimePicker.Light</item>
+    </style>
+
+    <style name="Stoic.TimePicker.Light" parent="android:Widget.Material.Light.TimePicker">
+        <!-- Deep green with pale text, like the light look's sage buttons (apps can't set the header's
+             text colour: Android draws it in the inverse text colours below). -->
+        <item name="android:headerBackground">@color/picker_light_primary</item>
+        <item name="android:numbersSelectorColor">@color/picker_light_primary</item>
+        <item name="android:numbersBackgroundColor">@color/picker_light_tint</item>
+        <item name="android:numbersTextColor">@color/picker_light_numbers</item>
+        <item name="android:numbersInnerTextColor">@color/picker_light_numbers</item>
     </style>
 
 </resources>
