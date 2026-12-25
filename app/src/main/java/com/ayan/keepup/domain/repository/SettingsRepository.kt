@@ -33,6 +33,8 @@ interface SettingsRepository {
     suspend fun setShowFocusing(enabled: Boolean)
     /** Settings → Privacy (Part C step 18). */
     suspend fun setPrivateProfile(enabled: Boolean)
+    /** Settings → Privacy → Approve followers (Tier 2 S1). */
+    suspend fun setApproveFollowers(enabled: Boolean)
     suspend fun setNotesSeenAt(millis: Long)
 
     /** Settings → Notifications (Part C step 16). */

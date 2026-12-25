@@ -39,7 +39,7 @@ tester's details until you remove them; then they are deleted within 180 days.)
    for example 0.5.1 → 501; testers' phones only treat a higher number as an update).
 2. Commit everything. The script refuses to upload uncommitted code, so every build a friend has
    matches a commit.
-3. In PowerShell, from `F:\Stoic`:
+3. In PowerShell, from `C:\Project Folder\Stoic`:
 
    ```
    powershell -ExecutionPolicy Bypass -File scripts\distribute.ps1 -Notes "What's new, in a sentence or two."

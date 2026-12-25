@@ -18,14 +18,23 @@
 //   node friends.mjs show                          every group: members, times, notes
 //   node friends.mjs days                          whose synced days and group lists exist (step 18's delete)
 //
+// Following (Tier 2 S1); "the app's user" is the card whose ID isn't a friend's:
+//   node friends.mjs card Maya [open]              Maya's card and follow code (open = she doesn't approve followers)
+//   node friends.mjs follow Maya [name]            Maya follows (or asks to follow) the app's user, or [name]
+//   node friends.mjs accept Maya [name]            Maya accepts the app's user's (or [name]'s) request
+//   node friends.mjs unfollow Maya [name]          Maya unfollows / takes her request back
+//   node friends.mjs remove Maya [name]            Maya removes a follower (or declines a request)
+//   node friends.mjs numbers Maya 380 5 84         what Maya's followers see: 380 min this week, 5-day streak, 84 h
+//   node friends.mjs follows                       every card, follow and set of numbers (no names of real people)
+//
 // Every write goes through the real firestore.rules (loaded into the emulator on each run) and
 // has the app's own shape (the helpers in test/setup.js), so this also exercises the rules.
 // A friend's user ID is "friend-<name>"; the app's user is the member whose ID isn't.
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, collectionGroup, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
-import { joinGroup, leaveGroup, makeGroup, note, noteId, noteRef, thisMonday, today } from './test/setup.js';
+import { Timestamp, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
+import { accept, follow, followRef, followStats, joinGroup, leaveGroup, makeCard, makeGroup, note, noteId, noteRef, thisMonday, today } from './test/setup.js';
 
 const PROJECT = 'stoic-9a515'; // the app's project ID (the emulators never touch the real one)
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -173,8 +182,64 @@ async function run(command, args) {
       });
       break;
     }
+    case 'card': {
+      const [name, open] = args;
+      const { db, uid } = friend(name);
+      const code = Array.from({ length: 6 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
+      await makeCard(db, uid, { name, code, approve: open !== 'open' });
+      console.log(`${name}'s card: ${open === 'open' ? 'anyone can follow' : 'approves followers'}, link https://stoic-9a515.web.app/follow/${code}`);
+      break;
+    }
+    case 'follow': {
+      const [name, toName] = args;
+      const { db, uid } = friend(name);
+      const to = await personId(toName);
+      const state = await follow(db, uid, to);
+      console.log(`${name} → ${toName ?? 'the app user'}: ${state}`);
+      break;
+    }
+    case 'accept': {
+      const [name, fromName] = args;
+      const { db, uid } = friend(name);
+      await accept(db, await personId(fromName), uid);
+      console.log(`${name} accepted ${fromName ?? 'the app user'}`);
+      break;
+    }
+    case 'unfollow':
+    case 'remove': {
+      const [name, otherName] = args;
+      const { db, uid } = friend(name);
+      const other = await personId(otherName);
+      await deleteDoc(command === 'unfollow' ? followRef(db, uid, other) : followRef(db, other, uid));
+      console.log(`${name} ${command === 'unfollow' ? 'unfollowed' : 'removed'} ${otherName ?? 'the app user'}`);
+      break;
+    }
+    case 'numbers': {
+      const [name, weekMinutes = '0', streak = '0', totalHours = '0'] = args;
+      const { db, uid } = friend(name);
+      await setDoc(doc(db, 'followStats', uid), followStats({
+        weekSeconds: Number(weekMinutes) * 60, streakDays: Number(streak), totalSeconds: Number(totalHours) * 3600,
+      }));
+      console.log(`${name}'s followers see ${weekMinutes} min this week, a ${streak}-day streak, ${totalHours} h in all`);
+      break;
+    }
+    case 'follows': {
+      await env.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        for (const c of (await getDocs(collection(db, 'users'))).docs) {
+          const { name, approve, code } = c.data();
+          console.log(`card ${c.id}: ${name}, ${approve ? 'approves followers' : 'open'}, code ${code}`);
+        }
+        for (const f of (await getDocs(collection(db, 'follows'))).docs) console.log(`follow ${f.id}: ${f.data().state}`);
+        for (const n of (await getDocs(collection(db, 'followStats'))).docs) {
+          const d = n.data();
+          console.log(`numbers ${n.id}: week ${Math.round(d.weekSeconds / 60)} min (of ${d.weekStart}), streak ${d.streakDays} (to ${d.streakDay}), total ${Math.round(d.totalSeconds / 3600)} h`);
+        }
+      });
+      break;
+    }
     default:
-      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days (see the top of friends.mjs)');
+      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days, card, follow, accept, unfollow, remove, numbers, follows (see the top of friends.mjs)');
   }
 }
 
@@ -183,6 +248,17 @@ function friend(name) {
   if (!name) throw new Error('which friend?');
   const uid = `friend-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   return { uid, db: env.authenticatedContext(uid, { name }).firestore() };
+}
+
+/** A friend's user ID, or with no name the app's user (the card whose ID isn't a friend's). */
+async function personId(name) {
+  if (name) return friend(name).uid;
+  let id;
+  await env.withSecurityRulesDisabled(async (context) => {
+    id = (await getDocs(collection(context.firestore(), 'users'))).docs.map((d) => d.id).find((d) => !d.startsWith('friend-'));
+  });
+  if (!id) throw new Error("the app's user has no card yet (open Stoic signed in)");
+  return id;
 }
 
 /** The friend's group (the latest they joined) and its member lines. */

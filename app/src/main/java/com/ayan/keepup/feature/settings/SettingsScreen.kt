@@ -140,6 +140,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
         onPrivateProfile = viewModel::setPrivateProfile,
         onShowFocusing = viewModel::setShowFocusing,
         onLeave = viewModel::leave,
+        onApproveFollowers = viewModel::setApproveFollowers,
         // Google's account sheet needs the activity (it confirms it's the signed-in person).
         onDeleteAccount = { activity?.let(viewModel::deleteAccount) },
     )

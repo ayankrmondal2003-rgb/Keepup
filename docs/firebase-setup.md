@@ -32,10 +32,10 @@ Stoic's Firebase project (the same one as the Play Console is best). They take a
 6. **Download google-services.json.** Save it as:
 
    ```
-   F:\Stoic\app\google-services.json
+   C:\Project Folder\Stoic\app\google-services.json
    ```
 
-   It goes inside the `app` folder, next to `app\build.gradle.kts`, not in `F:\Stoic` itself.
+   It goes inside the `app` folder, next to `app\build.gradle.kts`, not in `C:\Project Folder\Stoic` itself.
    - It is in `.gitignore`: never commit it.
    - Keep a copy somewhere safe outside the project, for example next to your upload key in
      `stoic-keys\`. You can also download it again any time: Project settings → Your apps → Stoic.
@@ -86,7 +86,7 @@ on, this PC's signing key fingerprint, and a fresh `google-services.json`. About
    → **Save**. (To read it again, or on another PC: `./gradlew signingReport`, the `debug` variant's
    SHA1 line.)
 3. **Download `google-services.json` again** (same page, the `google-services.json` button) and
-   replace `F:\Stoic\app\google-services.json` with it. The new file holds the OAuth client IDs that
+   replace `C:\Project Folder\Stoic\app\google-services.json` with it. The new file holds the OAuth client IDs that
    sign-in needs; with the old one the app says "This build of Stoic can't sign in."
 4. **Before testers get a Play build** (not needed now): add two more SHA-1 fingerprints in the same
    place, then download the file once more:
@@ -106,7 +106,7 @@ Firebase user ID). Deleting someone there deletes their Stoic account (until Par
 
 Signed-in users' session details (start and end time, focus time, category; never videos, photos,
 titles or notes) go into Cloud Firestore, one document per day. It needs a database and the rules in
-`F:\Stoic\firestore.rules`. About 5 minutes; free on the Spark plan.
+`C:\Project Folder\Stoic\firestore.rules`. About 5 minutes; free on the Spark plan.
 
 1. **Create the database.** Console menu → **Build** → **Firestore Database** (or search for
    "Firestore") → **Create database**.
@@ -116,7 +116,7 @@ titles or notes) go into Cloud Firestore, one document per day. It needs a datab
    - **Security rules:** **Start in production mode** (everything locked until step 2).
    - **Create.** It takes a minute.
 2. **Publish Stoic's rules.** In Firestore Database, tab **Rules** → select everything in the editor
-   and delete it → paste the whole of `F:\Stoic\firestore.rules` → **Publish**. If the editor marks
+   and delete it → paste the whole of `C:\Project Folder\Stoic\firestore.rules` → **Publish**. If the editor marks
    an error, don't publish: copy the message to Claude.
 3. Tell Claude it's done. Claude rebuilds, and the sessions on the F62 sync by themselves (you're
    signed in). They show under **Firestore Database → Data → stats → (your user ID) → days**, one
@@ -127,11 +127,11 @@ the free daily limits (50,000 reads, 20,000 writes).
 
 ## 7. Study groups: publish the new rules (Part C step 15a)
 
-Study groups live in the same database. They need the updated `F:\Stoic\firestore.rules` (the
+Study groups live in the same database. They need the updated `C:\Project Folder\Stoic\firestore.rules` (the
 session rules are unchanged; the group rules are added below them). About 2 minutes.
 
 1. Console → **Firestore Database** → tab **Rules** → select everything in the editor and delete it
-   → paste the whole of `F:\Stoic\firestore.rules` → **Publish**. If the editor marks an error,
+   → paste the whole of `C:\Project Folder\Stoic\firestore.rules` → **Publish**. If the editor marks an error,
    don't publish: copy the message to Claude.
 2. Tell Claude it's done.
 
@@ -144,12 +144,12 @@ Step 15b adds "focusing now", today's focus time, the group goal, cheers and nud
 rules once more, and the tappable invite link (`https://stoic-9a515.web.app/join/K7P2QM`) needs a
 small website on Firebase Hosting (free on the Spark plan).
 
-1. **Rules**: as in section 7, paste the whole of `F:\Stoic\firestore.rules` → **Publish**. Do this
+1. **Rules**: as in section 7, paste the whole of `C:\Project Folder\Stoic\firestore.rules` → **Publish**. Do this
    before installing the 15b build: the app writes the new fields, and the old rules refuse them.
 2. **Log in the Firebase CLI** (once per PC; Node.js and `firebase-tools` are installed): in Claude
    Code type `! firebase login`, pick your Google account in the browser, allow the access. Claude
    never picks the account.
-3. **The site** (Claude runs it after you approve): `firebase deploy --only hosting` from `F:\Stoic`.
+3. **The site** (Claude runs it after you approve): `firebase deploy --only hosting` from `C:\Project Folder\Stoic`.
    It publishes `hosting/public`: the invite page (`join.html` + `join.js`, shows the code, "Open in
    Stoic"), a short home page, the privacy policy (`privacy.html` + `privacy.css`, served at `/privacy`
    since 24 Dec 2026; the site's Content-Security-Policy allows no inline styles or scripts), a 404 page
@@ -171,12 +171,12 @@ small website on Firebase Hosting (free on the Spark plan).
 Step 16's notifications need no new Firebase product and stay on the free Spark plan (no Cloud
 Functions, no Cloud Messaging): each phone looks for news itself, about every 15 minutes.
 
-1. **Rules**: as in section 7, paste the whole of `F:\Stoic\firestore.rules` → **Publish**, before
+1. **Rules**: as in section 7, paste the whole of `C:\Project Folder\Stoic\firestore.rules` → **Publish**, before
    installing the step 16 build. New: any member may mark the week the group reached its goal
    (`goalReachedWeek`), and a new goal takes the mark away.
 2. **The notes index** (`firestore.indexes.json`): lets a phone ask only for cheers and nudges sent
    since its last check (fields `to` + `at` of `notes`). Either Claude runs, after you approve,
-   `firebase deploy --only firestore:indexes --project stoic-9a515` from `F:\Stoic`, or in the console
+   `firebase deploy --only firestore:indexes --project stoic-9a515` from `C:\Project Folder\Stoic`, or in the console
    Firestore Database → Indexes → Composite → Create index: collection ID `notes`, fields `to`
    Ascending and `at` Ascending, query scope Collection. It takes a few minutes to build. Without it
    the app still works, reading every unclosed cheer and nudge on each check (a few more reads).
@@ -223,6 +223,31 @@ day. The phone keeps each group's week totals by member ID for 8 weeks (DataStor
 because member lines move on to the new week on Monday. The privacy policy has a "Weekly wrap"
 paragraph: deploy the hosting site for it to go live.
 
+## 14. Following: rules again + the follow link page (Tier 2 step S1)
+
+S1 adds four collections to `firestore.rules`: `users/{uid}` (a person's card: name in groups, whether
+they approve followers, their follow link's code), `followCodes/{code}` (which card a follow link opens),
+`follows/{from}_{to}` (one document per pair: a request or an accepted follow) and `followStats/{uid}`
+(this week's focus time, the streak and the total hours, readable only by the owner and their accepted
+followers). The rules tests pass with them (154 tests; `test/follows.test.js`). No index is needed (the
+app's two queries are on one field each).
+
+1. Firebase console → **Firestore Database → Rules**: replace everything with the new
+   `firestore.rules` from the repo, then **Publish**.
+2. Until then the old rules refuse every read and write of the new collections: People says "Couldn't
+   load your followers…", Follow fails, and the card is retried with the next change. Groups, sync and
+   everything else work as before.
+3. The follow link page: `hosting/public/follow.html` + `follow.js` and a `/follow/**` rewrite in
+   `firebase.json`; the privacy policy gained a "Following" section. They go live with
+   `firebase deploy --only hosting --project stoic-9a515` (ask the owner first). Until then a follow link
+   still opens Stoic on a phone that has it (the App Link filter checks only the domain's
+   `assetlinks.json`, already live), but shows Hosting's 404 page in a browser.
+
+Reads: People reads the two lists live while it's open, one card per person shown and one set of numbers
+per person followed; Profile and Ranks share the same live lists. The publisher writes the card when the
+name or Approve followers changes, and the numbers (at most once a minute, only when they change and only
+while someone follows the user) while Stoic is open.
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
@@ -248,7 +273,13 @@ leaving deletes the group, its code and all its notes. Step 18: a member line wi
 holds `private: true` and only the name and week (no today, no "focusing now"); a group keeps the user
 IDs in `createdBy` and `goalSetBy` after that member leaves or deletes their account (random IDs that
 show no name). Delete account removes the member lines, notes, own list, synced days and the
-Authentication account. Invite link pages (Hosting) have no cookies
+Authentication account. Following (Tier 2 S1): a card per signed-in user who opened People, followed
+someone or was followed (name in groups, Approve followers yes/no, the follow link's code; readable by
+anyone signed in who knows the user ID or the code, never listable), each follow as `from`, `to`, state
+(requested / following) and time (readable only by the two), and the numbers followers see (this week's
+focus time with its Monday, the current streak with its last day, the total; readable by the owner and
+accepted followers). Delete account removes every follow both ways, the numbers, the code and the card.
+Invite link pages (Hosting) have no cookies
 or trackers; Hosting keeps the usual web request logs.
 
 For crash reports, see the privacy policy's "Crash reports" section. In short:

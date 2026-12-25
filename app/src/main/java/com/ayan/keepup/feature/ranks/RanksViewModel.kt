@@ -105,6 +105,8 @@ data class RanksUiState(
     /** Step 16: in a group, and Android's notification permission was never asked: the sheet first. */
     val askNotifications: Boolean = false,
     val activity: RanksActivity = RanksActivity(),
+    /** Who the user follows and has asked to (Tier 2 S1); null while it can't be read (the button hides). */
+    val people: com.ayan.keepup.domain.model.People? = null,
 ) {
     val board: Live<List<LeaderRow>>? get() = live?.board
 
@@ -131,6 +133,7 @@ class RanksViewModel @Inject constructor(
     private val notifier: AlertNotifier,
     private val time: TimeSource,
     private val saved: SavedStateHandle,
+    private val following: com.ayan.keepup.domain.usecase.Following,
 ) : ViewModel() {
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
@@ -186,6 +189,9 @@ class RanksViewModel @Inject constructor(
         inGroup && !s.notificationsPromptDone && !s.notificationsAsked && permission.needsPermission && !permission.granted
     }.distinctUntilChanged()
 
+    private val people: Flow<com.ayan.keepup.domain.model.People?> =
+        following.people.map { (it as? Live.Ready)?.value }.onStart { emit(null) }
+
     val state: StateFlow<RanksUiState> = combine(
         combine(names, tab, myGroups, selected) { (account, name, isPrivate), t, list, group -> Head(account, name, isPrivate, t, list, group) },
         live,
@@ -193,8 +199,8 @@ class RanksViewModel @Inject constructor(
         combine(groups.inbox.onStart { emit(emptyList()) }, pendingInvite.code, askNotifications.onStart { emit(false) }) { inbox, invite, ask ->
             Triple(inbox, invite != null, ask)
         },
-        activity,
-    ) { head, groupLive, day, (inbox, invite, ask), now ->
+        combine(activity, people) { a, p -> a to p },
+    ) { head, groupLive, day, (inbox, invite, ask), (now, followPeople) ->
         RanksUiState(
             account = head.account,
             tab = RanksTab.valueOf(head.tab),
@@ -208,6 +214,7 @@ class RanksViewModel @Inject constructor(
             invitePending = invite && head.account == null,
             askNotifications = ask,
             activity = now,
+            people = followPeople,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RanksUiState(account = accounts.account.value))
 
@@ -339,6 +346,14 @@ class RanksViewModel @Inject constructor(
         when (val result = groups.send(type, groupId, member, zone)) {
             is GroupResult.Ok -> RanksActivity(message = if (type == NoteType.CHEER) cheerSentText(member.name) else nudgeSentText(member.name))
             is GroupResult.Problem -> RanksActivity(message = noteProblemText(result.problem, type))
+        }
+    }
+
+    /** The member card's Follow (Tier 2 S1): following at once, or a request when they approve followers. */
+    fun follow(member: GroupMember) = perform {
+        when (val result = following.follow(member.uid)) {
+            is GroupResult.Ok -> RanksActivity(message = com.ayan.keepup.feature.people.followDoneText(member.name, result.value))
+            is GroupResult.Problem -> RanksActivity(message = com.ayan.keepup.feature.people.followProblemText(result.problem, member.name))
         }
     }
 

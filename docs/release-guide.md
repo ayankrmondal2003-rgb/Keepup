@@ -36,7 +36,7 @@ reset it; the app itself is never lost. Still, keep it safe.
    to use the same one. 10000 days ≈ 27 years (Play wants the key to last at least 25 years).
 3. Back up `stoic-upload.jks` **and the password** somewhere other than this PC (a password
    manager, or a USB drive you keep safe). Never put the key or password into git or a chat.
-4. Create `F:\Stoic\keystore.properties` (next to `settings.gradle.kts`) with:
+4. Create `C:\Project Folder\Stoic\keystore.properties` (next to `settings.gradle.kts`) with:
 
    ```
    storeFile=C:/Users/ayank/stoic-keys/stoic-upload.jks
@@ -53,7 +53,7 @@ trying a release build on your phone, but Play rejects such a bundle.
 
 ## 2. Build the bundle
 
-1. In `F:\Stoic`, run `./gradlew bundleRelease`. (Android Studio's "Generate Signed App Bundle"
+1. In `C:\Project Folder\Stoic`, run `./gradlew bundleRelease`. (Android Studio's "Generate Signed App Bundle"
    wizard isn't needed: the Gradle task signs the bundle with the key in `keystore.properties`.)
 2. The bundle is `app\build\outputs\bundle\release\app-release.aab`.
 3. Check it is signed with your upload key, not the debug key:
@@ -154,6 +154,11 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
     cheers/nudges are all **App activity → Other actions** (and Name). Before the Play build, add Play's
     app signing key SHA-256 to `hosting/public/.well-known/assetlinks.json` and deploy (see
     `docs/firebase-setup.md` section 8), or invite links open the web page instead of the app.
+  - **From the following build (Tier 2 S1):** still no new data type: the card (name, Approve followers,
+    the follow link's code) is **Personal info → Name** and **User IDs**; follows are **User IDs**; the
+    numbers followers see are **App activity → Other actions**. Shared stays **No** (a follower sees them
+    only after the user shares a link or a group and, unless they turned Approve followers off, accepts
+    them). Follow links use the same `assetlinks.json` as invite links.
   These answers were checked against Play's Data safety help and Firebase's data disclosure page on
   23 Dec 2026; Play changes the form's wording now and then, so match by meaning.
 - **App category:** Productivity. **Contact details:** the email above.

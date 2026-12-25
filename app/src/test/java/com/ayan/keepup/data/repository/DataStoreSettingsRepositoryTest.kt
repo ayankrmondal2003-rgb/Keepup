@@ -99,6 +99,10 @@ class DataStoreSettingsRepositoryTest {
         assertFalse(repo.settings.first().privateProfile)
         repo.setPrivateProfile(true)
         assertTrue(repo.settings.first().privateProfile)
+        // Approve followers (S1) starts on.
+        assertTrue(repo.settings.first().approveFollowers)
+        repo.setApproveFollowers(false)
+        assertFalse(repo.settings.first().approveFollowers)
 
         val memory = DataStoreGroupMemory(dataStore)
         memory.setAlertMarks(AlertMarks("me", 1_000L, mapOf("g1" to GroupMarks(4, 900L))))

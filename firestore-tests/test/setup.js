@@ -17,7 +17,9 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   setLogLevel,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -230,6 +232,57 @@ export function noteRef(db, gid, id) {
 
 export function note(type, from, fromName, to, day = today()) {
   return { type, from, fromName, to, day, at: serverTimestamp() };
+}
+
+// ---- Following (FirestoreFollowRepository, Tier 2 S1) ----
+
+/** A person's card: users/{uid}. */
+export function card(name, code, approve = true) {
+  return { name, approve, code, updatedAt: serverTimestamp() };
+}
+
+/** The first card, made with its follow code in one batch (the app first checks the code is free). */
+export async function makeCard(db, uid, { name, code, approve = true }) {
+  await getDoc(doc(db, 'followCodes', code));
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid), card(name, code, approve));
+  batch.set(doc(db, 'followCodes', code), { uid });
+  return batch.commit();
+}
+
+/** A later card: a new name or approve setting, the same code. */
+export function updateCard(db, uid, { name, code, approve = true }) {
+  return setDoc(doc(db, 'users', uid), card(name, code, approve));
+}
+
+export function followRef(db, from, to) {
+  return doc(db, 'follows', `${from}_${to}`);
+}
+
+/** Following, or asking to: the state the target's card calls for, as Following.follow writes it. */
+export async function follow(db, from, to) {
+  const target = await getDoc(doc(db, 'users', to));
+  const state = target.data()?.approve === false ? 'following' : 'requested';
+  await setDoc(followRef(db, from, to), { from, to, state, at: serverTimestamp() });
+  return state;
+}
+
+/** Accepting a request. */
+export function accept(db, from, to) {
+  return updateDoc(followRef(db, from, to), { state: 'following', at: serverTimestamp() });
+}
+
+/** What FollowPublisher writes for followers. */
+export function followStats(overrides = {}) {
+  return {
+    weekStart: thisMonday(),
+    weekSeconds: 3 * 3600,
+    streakDays: 4,
+    streakDay: today(),
+    totalSeconds: 80 * 3600,
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
 }
 
 export { deleteDoc };

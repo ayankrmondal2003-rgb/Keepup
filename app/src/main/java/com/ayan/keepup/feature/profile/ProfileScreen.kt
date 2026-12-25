@@ -85,10 +85,12 @@ fun ProfileScreen(
     onOpenJourney: () -> Unit,
     onOpenTrophies: () -> Unit,
     onOpenRecaps: () -> Unit,
+    onOpenPeople: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val people by viewModel.people.collectAsStateWithLifecycle()
     var editingName by rememberSaveable { mutableStateOf(false) }
     val actions = ProfileActions(
         onOpenSettings = onOpenSettings,
@@ -100,8 +102,9 @@ fun ProfileScreen(
         onOpenTrophies = onOpenTrophies,
         onOpenRecaps = onOpenRecaps,
         onUseFreeze = viewModel::useFreeze,
+        onOpenPeople = onOpenPeople,
     )
-    ProfileContent(ui, groups, actions)
+    ProfileContent(ui, groups, actions, people)
     val current = ui
     if (editingName && current != null) {
         StoicTextInputDialog(
@@ -133,7 +136,7 @@ internal class ProfileActions(
 )
 
 /** Tier 2 S1: "12 followers · 8 following" and the requests waiting; null hides the row (signed out). */
-internal data class ProfilePeopleUi(val line: String, val requests: Int)
+data class ProfilePeopleUi(val line: String, val requests: Int)
 
 /**
  * Profile, top to bottom (drawings 05, 05b): the title and the gear; the tinted card (picture, name,

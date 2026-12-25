@@ -43,6 +43,11 @@ data class UserSettings(
      * name and this week's focus time (no today, no "focusing now"), and nobody can nudge the user.
      */
     val privateProfile: Boolean = false,
+    /**
+     * Settings → Privacy → Approve followers (Tier 2 S1): on, each new follower waits for the user's
+     * OK; off, anyone with their follow link or a shared group's card follows at once.
+     */
+    val approveFollowers: Boolean = true,
     /** Cheers and nudges sent up to this server time (epoch ms) were closed on Ranks (step 15b). */
     val notesSeenAt: Long = 0L,
     /** Settings → Notifications (Part C step 16): which kinds notify, each on by default. */

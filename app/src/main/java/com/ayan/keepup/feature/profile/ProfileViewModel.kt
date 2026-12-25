@@ -99,17 +99,28 @@ class ProfileViewModel @Inject constructor(
     recaps: RecapCalculator,
     accounts: AccountRepository,
     studyGroups: StudyGroups,
+    following: com.ayan.keepup.domain.usecase.Following,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
+
+    /** Followers and following (Tier 2 S1): "3 followers · 2 following" and the requests; null while signed out. */
+    val people: StateFlow<ProfilePeopleUi?> = following.people.onStart { emit(null) }.map { live ->
+        if (live == null) return@map null
+        val people = (live as? Live.Ready)?.value
+        ProfilePeopleUi(
+            com.ayan.keepup.feature.people.peopleLine(people?.followers?.size ?: 0, people?.following?.size ?: 0),
+            people?.requests?.size ?: 0,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The "Study groups" card's line and the note under the name (Part C step 15a). */
     val groups: StateFlow<ProfileGroupsUi> = combine(accounts.account, studyGroups.mine.onStart { emit(null) }) { account, live ->
         val list = (live as? Live.Ready)?.value
-        ProfileGroupsUi(groupsCardLine(account != null, list), profileNameNote(inGroups = !list.isNullOrEmpty()))
+        ProfileGroupsUi(groupsCardLine(account != null, list), profileNameNote(inGroups = !list.isNullOrEmpty(), signedIn = account != null))
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        ProfileGroupsUi(groupsCardLine(accounts.account.value != null, null), profileNameNote(inGroups = false)),
+        ProfileGroupsUi(groupsCardLine(accounts.account.value != null, null), profileNameNote(inGroups = false, signedIn = accounts.account.value != null)),
     )
 
     private val zone = ZoneId.systemDefault()

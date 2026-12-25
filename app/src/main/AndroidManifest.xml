@@ -86,6 +86,8 @@
                 <data android:scheme="https" />
                 <data android:host="stoic-9a515.web.app" />
                 <data android:pathPrefix="/join/" />
+                <!-- Follow links (Tier 2 S1): https://stoic-9a515.web.app/follow/K7P2QM opens People. -->
+                <data android:pathPrefix="/follow/" />
             </intent-filter>
         </activity>
 

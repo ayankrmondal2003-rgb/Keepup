@@ -65,8 +65,15 @@ fun freezeStatus(usedOn: java.time.LocalDate?, today: java.time.LocalDate): Stri
 private fun monthName(day: java.time.LocalDate): String =
     day.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
 
-/** Under the name on Profile: where the name shows (Part C step 15a). */
-fun profileNameNote(inGroups: Boolean): String = if (inGroups) "Shown in your study groups" else "Only on this phone"
+/**
+ * Under the name on Profile: where the name shows (Part C step 15a). Signed in, it is on the user's
+ * follow card too (Tier 2 S1), which friends see when they follow them.
+ */
+fun profileNameNote(inGroups: Boolean, signedIn: Boolean = inGroups): String = when {
+    inGroups -> "Shown in your study groups and to followers"
+    signedIn -> "Shown to people who follow you"
+    else -> "Only on this phone"
+}
 
 /**
  * The freeze line on the weekly streak card (drawing 05), as a title and a quieter line: "1 streak

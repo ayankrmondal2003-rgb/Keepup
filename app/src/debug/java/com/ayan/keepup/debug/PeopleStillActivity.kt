@@ -43,6 +43,15 @@ class PeopleStillActivity : ComponentActivity() {
                         )
                     }
                     "peopleempty" -> PeopleContent(PeopleUi(emptyList(), emptyList(), emptyList(), approveFollowers = true), PeopleActions())
+                    "peopleout" -> PeopleContent(PeopleUi(emptyList(), emptyList(), emptyList(), approveFollowers = true, signedOut = true), PeopleActions())
+                    "peoplemessage" -> PeopleContent(
+                        PeopleUi(FOLLOWERS, FOLLOWING, REQUESTS, approveFollowers = true, message = "Ana follows you now.", busy = true),
+                        PeopleActions(),
+                    )
+                    "personmessage" -> PersonContent(
+                        person(FollowState.NOT_FOLLOWING, followsYou = false).copy(stats = null, approvesFollowers = false, message = "You're offline. Try again when you're connected."),
+                        PersonActions(),
+                    )
                     "person" -> PersonContent(person(FollowState.FOLLOWING, followsYou = false), PersonActions())
                     "personlocked" -> PersonContent(person(FollowState.NOT_FOLLOWING, followsYou = false).copy(stats = null), PersonActions())
                     "personrequested" -> PersonContent(person(FollowState.REQUESTED, followsYou = false).copy(stats = null), PersonActions())

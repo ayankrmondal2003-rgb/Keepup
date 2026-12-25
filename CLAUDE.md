@@ -1,5 +1,8 @@
 # Keepup — project context for Claude
 
+**Project folder (since 26 Dec 2026): `C:\Project Folder\Stoic`** (moved from `F:\Stoic` because drive F: is failing;
+quote the path in commands: it has a space). Older notes below that mention F: describe that time.
+
 "Strava for productivity": the user props their phone on a desk, starts a study
 session, and the camera records it. The screen dims while recording to save
 battery. Afterwards they get **credited study time** (only time actually captured
@@ -92,7 +95,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good, the owner: "committed"; on 25 Dec `git log` here still ended at 2493378)), then Tier 2 (S1 from 25 Dec).**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 built (26 Dec), waiting for the owner's phone check and "next".**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -2273,7 +2276,7 @@ emulator) done (approved 24 Dec with "next", committed as 916750b); banners now 
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
 banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
 cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Then the Momentum look (M1–M9) and the
-light look (L1–L3), done 25 Dec 2026. Now (25 Dec): Tier 2, S1 (following).** Goal: Strava's features that make sense for focus/study
+light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2, S1 (following) built, waiting for the owner's "next".** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -2615,7 +2618,50 @@ reused for leaderboards), `reports/{id}` (write-only).
   for the owner's OK. Accept buttons are Dark with Accent text (one sage button a page). F: logged another error on 26 Dec
   (00:23) after the reconnect, so these were built from a copy on C: (`C:\Users\ayank\stoic-build\`, robocopy without build
   folders; F: stays the source, the copy is overwritten for each build).
-  Next: after the OK, the data (Firestore, rules + tests, emulator) as a separate half.
+  The stills were approved on 26 Dec with Claude's three choices (dark Accept buttons, the name "Approve followers", the person's
+  name as the page title); L3 and the screens were committed as 599a3cd.
+  Firebase half (26 Dec 2026, in `C:\Project Folder\Stoic`; **rules to be pasted by the owner; hosting not deployed yet**):
+  - Firestore (`firestore.rules`, "Following"): `users/{uid}` = card {name, approve, code, updatedAt (server time)}, get by anyone
+    signed in, never listed, made in one batch with `followCodes/{code}` = {uid} (get only), the code never changes;
+    `follows/{from}_{to}` = {from, to, state requested|following, at}: made by `from` (both cards needed; "requested" exactly when
+    the target's card approves followers; user IDs with "_" refused), accepted only by `to` (requested → following, only state +
+    at), deleted by either, read/listed only by the two; `followStats/{uid}` = {weekStart, weekSeconds ≤ 7 days, streakDays,
+    streakDay, totalSeconds ≤ 100 years, updatedAt}, written by its owner, read by the owner and accepted followers. No index.
+    Groups' "no other collections" test now checks that cards can't be listed (a card is readable).
+  - Rules tests: `firestore-tests/test/follows.test.js` (22) → 156 in all. Weakened copies (scratchpad loop over each `&&` line of
+    the Following rules, 38 copies): 29 caught after 8 tests were added for gaps the first run showed; the 9 left are backed up by
+    other checks (listed in `docs/rules-tests.md`). `friends.mjs`: card, follow, accept, unfollow, remove, numbers, follows.
+  - App: `domain/model/Follows.kt` (FollowCard, FollowStatus, Follow, FollowNumbers, People.of), `domain/repository/FollowRepository`
+    → `data/follows/FirestoreFollowRepository` (log `KeepupFollows`; card read from the server before writing; codes from
+    `InviteCodes`, 5 tries for a free one), `domain/usecase/Following.kt` (`FollowLinks` …/follow/CODE, `PendingFollow`,
+    `FollowNumbersRules` (readers count an old week as 0 and a streak whose last day is before yesterday as over), `Following`
+    (shared live lists, card written when name or Approve followers changed in this run, follow writes the user's card first)),
+    `data/follows/FollowPublisher` (started by `KeepupApplication`; only while Stoic is visible: the card 2 s after a change, the
+    numbers (Profile's week, streak and total, frozen days included) only while someone follows the user, when they change).
+    `UserSettings.approveFollowers` (DataStore `approve_followers`, default on). Delete account: groups → `Following.deleteAll`
+    (every follow both ways, the numbers, code, card) → the account; its dialog now names followers and the people followed.
+  - UI: `feature/people/PeopleViewModel.kt` (People and Person view models), `PeopleScreen`/`PersonScreen` routes (`PeopleRoute`,
+    `PersonRoute(uid, name)`), new states: signed out ("Sign in to follow your friend"), a message line, busy. Profile's row
+    (`ProfileViewModel.people`), Profile's name note signed in: "Shown to people who follow you" / "…study groups and to
+    followers". Ranks' member card Follow (`RanksUiState.people`, hidden for oneself and signed out). Settings → Privacy →
+    Approve followers (shown signed in). Follow links: manifest `pathPrefix="/follow/"`, `MainActivity` → `PendingFollow` →
+    People (not over Record), signed out it waits for sign-in. Hosting: `hosting/public/follow.html` + `follow.js`, rewrite
+    `/follow/**` in `firebase.json`. Privacy policy: "Following" section, short version, deletion (dated 26 Dec 2026).
+    Debug stills added: `PeopleStillActivity --es show peopleout|peoplemessage|personmessage`.
+  - Checks: build + 453 unit tests (`FollowingTest.kt`: links, numbers, lists, Following with `FakeFollowServer`; DeleteAccount
+    with follows; DataStore round trip) + 156 rules tests. Android 9 emulator (made-up Sam, Maya, Leo, Priya, Zoe): card made on
+    opening; Maya's request → Profile "1 request" → Accept → "Maya follows you now", Sam's numbers sent; Leo's link (open) →
+    following at once, "25m this week"; Maya's link → "Ask to follow" → accepted → "6h 20m this week · 5-day streak", her page
+    with stats → Unfollow → locked → Remove from followers; Approve followers off → card open (same code), Priya followed at
+    once; Priya's group joined by link, member card "Follow Priya" → request; Delete account → no card, code, follows or
+    numbers of Sam left, friends' data kept; a follow link while signed out → sign-in card → after sign-in the dialog. F62
+    (backup `C:\Users\ayank\stoic-db-backups\2026-12-26-before-S1b\app-data.tar`; the F62 was signed out already, its sign-in
+    store empty): dark look = the 23 stills from a 599a3cd build (temporary worktree, removed) and this build identical below the
+    status bar apart from the breathing live dots; contrast over 38 captures (both looks): under 4.5 only disabled buttons
+    ("Following", "Follow request sent", Accept/Decline while busy) and measuring artefacts checked by eye ("Not now", the "2026"
+    gradient); touch: shared buttons drawn 45.5 dp with Compose's 48-dp touch area (M9), the bottom row cut by uiautomator;
+    export check 103 of 103 identical to the M8 baseline, folder deleted; settings, every table, thumbnails and time-lapses
+    identical to the backup.
 - S2. Feed of friends' sessions: time-lapse thumbnail, title, note, stats, kudos count, comments.
 - S3. Kudos + comments + notifications (Part C's 15-min background check, no FCM).
 - S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.

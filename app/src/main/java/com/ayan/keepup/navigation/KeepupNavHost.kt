@@ -23,6 +23,8 @@ import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.feature.about.AboutScreen
 import com.ayan.keepup.feature.goals.GoalScreen
 import com.ayan.keepup.feature.journey.JourneyScreen
+import com.ayan.keepup.feature.people.PeopleScreen
+import com.ayan.keepup.feature.people.PersonScreen
 import com.ayan.keepup.feature.recap.RecapScreen
 import com.ayan.keepup.feature.recap.RecapsScreen
 import com.ayan.keepup.feature.trophies.TrophiesScreen
@@ -65,6 +67,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class GoalRoute(val goalId: Long = 0)
 /** Sign in with Google (Part C step 13), from Ranks and Settings. */
 @Serializable object SignInRoute
+/** Followers, following and requests (Tier 2 S1), from Profile or a follow link. */
+@Serializable object PeopleRoute
+/** Someone's page (S1); [name] as the list showed it, so the title is there before the card loads. */
+@Serializable data class PersonRoute(val uid: String, val name: String = "")
 
 /**
  * The tab screen ([TabsRoute]: Progress, Ranks, Studio, Profile, kept built by TabPages) is the
@@ -79,6 +85,7 @@ fun KeepupNavHost(
     openRecord: Flow<Unit> = emptyFlow(),
     openRanks: Flow<Unit> = emptyFlow(),
     openWrap: Flow<Int> = emptyFlow(),
+    openPeople: Flow<Unit> = emptyFlow(),
 ) {
     val tabs = rememberTabState()
     val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab, tabs) }
@@ -95,6 +102,12 @@ fun KeepupNavHost(
     LaunchedEffect(openWrap) {
         // The weekly wrap's notification (step 19); never over a session on the Record screen.
         openWrap.collect { week -> if (navController.currentDestination?.hasRoute<RecordRoute>() != true) openWeek(week) }
+    }
+    LaunchedEffect(openPeople) {
+        // A follow link (S1); never over a session on the Record screen (it waits in PendingFollow).
+        openPeople.collect {
+            if (navController.currentDestination?.hasRoute<RecordRoute>() != true) navController.navigate(PeopleRoute) { launchSingleTop = true }
+        }
     }
     // The bar is drawn once, over all the tab pages (TabChrome), so it stays still while they change.
     val entry by navController.currentBackStackEntryAsState()
@@ -133,6 +146,7 @@ fun KeepupNavHost(
                                 onOpenJourney = { navController.navigate(JourneyRoute) },
                                 onOpenTrophies = { navController.navigate(TrophiesRoute) },
                                 onOpenRecaps = { navController.navigate(RecapsRoute) },
+                                onOpenPeople = { navController.navigate(PeopleRoute) },
                             )
                             StoicTab.Record -> Unit
                         }
@@ -162,6 +176,17 @@ fun KeepupNavHost(
             composable<SignInRoute> {
                 // Signed in, "Continue without an account" and Back all return to where it was opened.
                 SignInScreen(onDone = { navController.popBackStackSafely() })
+            }
+            composable<PeopleRoute> {
+                PeopleScreen(
+                    onBack = { navController.popBackStackSafely() },
+                    onOpenPerson = { uid, name -> navController.navigate(PersonRoute(uid, name)) },
+                    onSignIn = { navController.navigate(SignInRoute) },
+                )
+            }
+            composable<PersonRoute> {
+                // PersonViewModel reads uid and name from the route itself.
+                PersonScreen(onBack = { navController.popBackStackSafely() })
             }
             composable<AboutRoute> {
                 AboutScreen(onBack = { navController.popBackStackSafely() })

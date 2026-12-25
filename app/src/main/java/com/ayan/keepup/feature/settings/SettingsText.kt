@@ -75,11 +75,11 @@ fun privacyGroupsNote(groups: Live<List<Group>>?): String? = when (groups) {
 fun deleteAccountMessage(groupCount: Int?): String {
     val groups = when (groupCount) {
         0 -> ""
-        null -> " and your place in your study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
-        1 -> " and your place in your study group, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
-        else -> " and your place in your $groupCount study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
+        null -> ", and your place in your study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
+        1 -> ", and your place in your study group, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
+        else -> ", and your place in your $groupCount study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
     }
-    return "This deletes your Stoic account and what it keeps online: your synced sessions$groups. " +
+    return "This deletes your Stoic account and what it keeps online: your synced sessions, your followers and the people you follow$groups. " +
         "Sessions and videos on this phone stay. You can't undo this.\n\nNext, pick your Google account to confirm it's you."
 }
 

@@ -104,6 +104,7 @@ class SettingsViewModel @Inject constructor(
     private val studyGroups: StudyGroups,
     private val accountDeletion: DeleteAccount,
     private val picker: GoogleAccountPicker,
+    private val following: com.ayan.keepup.domain.usecase.Following,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -135,6 +136,8 @@ class SettingsViewModel @Inject constructor(
             crashReports = s.crashReports,
             showFocusing = s.showFocusing,
             privateProfile = s.privateProfile,
+            // Tier 2 S1: only signed in, in a build that can follow.
+            approveFollowers = s.approveFollowers.takeIf { account != null && following.available },
             account = account,
         )
     }.combine(studyGroups.mine) { state, groups -> state.copy(groups = groups) }
@@ -183,6 +186,11 @@ class SettingsViewModel @Inject constructor(
     /** GroupStatsPublisher follows it too: on takes today and "focusing now" off every group's line (step 18). */
     fun setPrivateProfile(enabled: Boolean) {
         viewModelScope.launch { settings.setPrivateProfile(enabled) }
+    }
+
+    /** FollowPublisher writes it into the user's card: off, new followers follow at once (S1). */
+    fun setApproveFollowers(enabled: Boolean) {
+        viewModelScope.launch { settings.setApproveFollowers(enabled) }
     }
 
     /** Leaves [group] as Ranks does (its notifications go too). */

@@ -219,6 +219,8 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             onCheer = { viewModel.cheer(group.id, member); memberUid = null },
             onNudge = { viewModel.nudge(group.id, member); memberUid = null },
             onDismiss = { memberUid = null },
+            follow = state.people?.takeIf { member.uid != state.account?.uid }?.let { com.ayan.keepup.feature.people.followStateOf(it, member.uid) },
+            onFollow = { viewModel.follow(member); memberUid = null },
         )
     }
     state.activity.joinPreview?.let { preview ->

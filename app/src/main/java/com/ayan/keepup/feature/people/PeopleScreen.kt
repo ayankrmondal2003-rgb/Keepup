@@ -1,5 +1,7 @@
 package com.ayan.keepup.feature.people
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,11 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -52,6 +59,64 @@ import com.ayan.keepup.feature.ranks.initialOf
  * People are found only through a study group's member card or a personal follow link (no search).
  */
 
+/** People, from Profile's row or a follow link. */
+@Composable
+fun PeopleScreen(
+    onBack: () -> Unit,
+    onOpenPerson: (uid: String, name: String) -> Unit,
+    onSignIn: () -> Unit,
+    viewModel: PeopleViewModel = hiltViewModel(),
+) {
+    val ui by viewModel.state.collectAsStateWithLifecycle()
+    val link by viewModel.followLink.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.shareRequests.collect { message ->
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, message)
+            try {
+                context.startActivity(Intent.createChooser(send, "Share your follow link"))
+            } catch (_: ActivityNotFoundException) {
+                // No app can share text: nothing to do.
+            }
+        }
+    }
+    val shown = ui ?: PeopleUi(emptyList(), emptyList(), emptyList(), approveFollowers = true)
+    PeopleContent(
+        shown,
+        PeopleActions(
+            onBack = onBack,
+            onTab = viewModel::selectTab,
+            onOpenPerson = { uid ->
+                val name = (shown.followers + shown.following + shown.requests).firstOrNull { it.uid == uid }?.name.orEmpty()
+                onOpenPerson(uid, name)
+            },
+            onAccept = viewModel::accept,
+            onDecline = viewModel::decline,
+            onShareLink = viewModel::shareLink,
+            onSignIn = onSignIn,
+        ),
+    )
+    link?.let { FollowLinkDialog(it.card.uid, it.card.name, it.card.approvesFollowers, viewModel::followFromLink, viewModel::dismissLink) }
+}
+
+/** Someone's page, from a People list. */
+@Composable
+fun PersonScreen(onBack: () -> Unit, viewModel: PersonViewModel = hiltViewModel()) {
+    val ui by viewModel.state.collectAsStateWithLifecycle()
+    // Empty for the moment the follows load (they're usually cached already).
+    val shown = ui ?: return
+    PersonContent(
+        shown,
+        PersonActions(
+            onBack = onBack,
+            onFollow = viewModel::follow,
+            onCancelRequest = viewModel::unfollow,
+            onUnfollow = viewModel::unfollow,
+            onRemoveFollower = viewModel::removeFollower,
+        ),
+    )
+}
+
 /** How this phone's user stands with someone. */
 enum class FollowState { NOT_FOLLOWING, REQUESTED, FOLLOWING }
 
@@ -65,6 +130,12 @@ data class PeopleUi(
     /** On (the default): each new follower waits for approval. */
     val approveFollowers: Boolean,
     val showFollowing: Boolean = false,
+    /** A problem or what just happened ("Request sent…"), above the lists. */
+    val message: String? = null,
+    /** An action is on its way: Accept and Decline wait. */
+    val busy: Boolean = false,
+    /** Opened by a follow link while signed out: only the sign-in card. */
+    val signedOut: Boolean = false,
 )
 
 internal class PeopleActions(
@@ -74,6 +145,7 @@ internal class PeopleActions(
     val onAccept: (String) -> Unit = {},
     val onDecline: (String) -> Unit = {},
     val onShareLink: () -> Unit = {},
+    val onSignIn: () -> Unit = {},
 )
 
 /**
@@ -83,17 +155,31 @@ internal class PeopleActions(
 @Composable
 internal fun PeopleContent(ui: PeopleUi, actions: PeopleActions) {
     StoicPushedPage("People", actions.onBack) {
+        if (ui.signedOut) {
+            // Not drawn (a follow link opened while signed out): the sign-in card, as Ranks has one.
+            StoicCard(tinted = true, rim = true) {
+                Text("Sign in to follow your friend", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Following needs an account, so your friend can see who follows them. Everything else in Stoic works without one.",
+                    style = StoicType.BodySmall,
+                    color = StoicColors.Soft,
+                )
+                StoicButton("Sign in", actions.onSignIn, color = StoicButtonColor.Dark)
+            }
+            return@StoicPushedPage
+        }
         Text(
             "People who follow you see your name, this week's focus time, your streak and your total hours. Never your videos or photos.",
             style = StoicType.BodySmall,
             color = StoicColors.Soft,
         )
+        ui.message?.let { Text(it, style = StoicType.BodySmallMedium, color = StoicColors.Ink, modifier = Modifier.padding(top = 4.dp)) }
         if (ui.requests.isNotEmpty()) {
             SectionHeading("Follow requests", Modifier.padding(top = 10.dp)) { HeadingNote("${ui.requests.size}") }
             Column(Modifier.fillMaxWidth().stoicCard(StoicShapes.Card).padding(horizontal = 16.dp)) {
                 ui.requests.forEachIndexed { i, person ->
                     if (i > 0) StoicDivider()
-                    RequestRow(person, actions)
+                    RequestRow(person, actions, enabled = !ui.busy)
                 }
             }
         }
@@ -161,7 +247,7 @@ private fun PersonRow(person: PersonUi, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RequestRow(person: PersonUi, actions: PeopleActions) {
+private fun RequestRow(person: PersonUi, actions: PeopleActions, enabled: Boolean = true) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             StoicAvatar(initialOf(person.name), size = 42.dp, colors = avatarColors(person.uid, isMe = false))
@@ -172,8 +258,8 @@ private fun RequestRow(person: PersonUi, actions: PeopleActions) {
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Dark with Accent text, not sage: the page keeps at most one sage button (README).
-            StoicButton("Accept", { actions.onAccept(person.uid) }, Modifier.weight(1f), color = StoicButtonColor.Dark, height = 44.dp, contentColor = StoicColors.Accent)
-            StoicButton("Decline", { actions.onDecline(person.uid) }, Modifier.weight(1f), color = StoicButtonColor.Dark, height = 44.dp)
+            StoicButton("Accept", { actions.onAccept(person.uid) }, Modifier.weight(1f), color = StoicButtonColor.Dark, height = 44.dp, contentColor = StoicColors.Accent, enabled = enabled)
+            StoicButton("Decline", { actions.onDecline(person.uid) }, Modifier.weight(1f), color = StoicButtonColor.Dark, height = 44.dp, enabled = enabled)
         }
     }
 }
@@ -187,6 +273,8 @@ data class PersonPageUi(
     /** Null until you may see them (a private account you don't follow yet). */
     val stats: List<Pair<String, String>>?,
     val approvesFollowers: Boolean,
+    val message: String? = null,
+    val busy: Boolean = false,
 )
 
 internal class PersonActions(
@@ -217,7 +305,11 @@ internal fun PersonContent(ui: PersonPageUi, actions: PersonActions) {
             val stats = ui.stats
             if (stats == null) {
                 Text(
-                    "Once ${ui.name} accepts, you'll see their focus time this week, their streak and their total hours here.",
+                    if (ui.follow == FollowState.NOT_FOLLOWING && !ui.approvesFollowers) {
+                        "Follow ${ui.name} to see their focus time this week, their streak and their total hours here."
+                    } else {
+                        "Once ${ui.name} accepts, you'll see their focus time this week, their streak and their total hours here."
+                    },
                     style = StoicType.BodySmall,
                     color = StoicColors.Soft,
                     modifier = Modifier.padding(top = 16.dp),
@@ -235,19 +327,21 @@ internal fun PersonContent(ui: PersonPageUi, actions: PersonActions) {
             }
         }
         Spacer(Modifier.height(6.dp))
+        ui.message?.let { Text(it, style = StoicType.BodySmallMedium, color = StoicColors.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
         when (ui.follow) {
             FollowState.NOT_FOLLOWING -> StoicButton(
                 if (ui.approvesFollowers) "Ask to follow" else if (ui.followsYou) "Follow back" else "Follow",
                 actions.onFollow,
                 height = 56.dp,
+                enabled = !ui.busy,
             )
             FollowState.REQUESTED -> {
-                StoicButton("Cancel request", actions.onCancelRequest, color = StoicButtonColor.Dark, height = 56.dp)
+                StoicButton("Cancel request", actions.onCancelRequest, color = StoicButtonColor.Dark, height = 56.dp, enabled = !ui.busy)
                 Text("Request sent. ${ui.name} sees it on their Profile.", style = StoicType.BodySmall, color = StoicColors.Soft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            FollowState.FOLLOWING -> StoicButton("Unfollow", actions.onUnfollow, color = StoicButtonColor.Dark, height = 56.dp)
+            FollowState.FOLLOWING -> StoicButton("Unfollow", actions.onUnfollow, color = StoicButtonColor.Dark, height = 56.dp, enabled = !ui.busy)
         }
-        if (ui.followsYou) QuietLink("Remove ${ui.name} from your followers", actions.onRemoveFollower)
+        if (ui.followsYou) QuietLink("Remove ${ui.name} from your followers", if (ui.busy) ({}) else actions.onRemoveFollower)
     }
 }
 

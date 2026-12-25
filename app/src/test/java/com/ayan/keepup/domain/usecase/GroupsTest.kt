@@ -235,7 +235,8 @@ class RanksTextTest {
         assertEquals("Night Owls · 6 members", groupsCardLine(signedIn = true, groups = listOf(group)))
         assertEquals("Night Owls and 1 more group", groupsCardLine(signedIn = true, groups = listOf(group, group)))
         assertEquals("Night Owls and 2 more groups", groupsCardLine(signedIn = true, groups = listOf(group, group, group)))
-        assertEquals("Shown in your study groups", profileNameNote(inGroups = true))
+        assertEquals("Shown in your study groups and to followers", profileNameNote(inGroups = true))
+        assertEquals("Shown to people who follow you", profileNameNote(inGroups = false, signedIn = true))
         assertEquals("Only on this phone", profileNameNote(inGroups = false))
     }
 }

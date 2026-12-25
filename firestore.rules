@@ -353,5 +353,118 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isOwner(uid) && !existsAfter(memberPath(gid, uid));
     }
+
+    // ---- Following (Tier 2 step S1) ----
+    //   users/{uid}           = { name, approve, code, updatedAt }  the person's card: the name followers see,
+    //                           whether each new follower waits for their OK (approve, on by default), their
+    //                           follow code. Anyone signed in who knows the user ID (from a shared group or a
+    //                           follow link) may read it; nobody can list them, so nobody can be searched for.
+    //   followCodes/{code}    = { uid }  a follow link's code → whose it is; read by anyone signed in who
+    //                           knows it, never listed; made by its owner with their card.
+    //   follows/{from}_{to}   = { from, to, state, at }  one per pair: "requested" (waits for `to`'s OK) or
+    //                           "following". Only the two people read it; `from` makes it ("following" at
+    //                           once only when `to` doesn't approve followers), `to` accepts a request, either
+    //                           deletes it (unfollow, cancel, decline, remove a follower).
+    //   followStats/{uid}     = { weekStart, weekSeconds, streakDays, streakDay, totalSeconds, updatedAt }
+    //                           what followers see: this week's focus time, the daily streak (and the last
+    //                           day it counts, so an old one can be read as over) and the total. Only its
+    //                           owner and people following them read it.
+    // User IDs never hold "_" (Firebase's are letters and digits), so a follow's ID names both people.
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function followPath(from, to) {
+      return /databases/$(database)/documents/follows/$(from + '_' + to);
+    }
+
+    function follows(from, to) {
+      return exists(followPath(from, to)) && get(followPath(from, to)).data.state == 'following';
+    }
+
+    function validCard(d) {
+      return d.keys().hasOnly(['name', 'approve', 'code', 'updatedAt'])
+        && d.keys().hasAll(['name', 'approve', 'code', 'updatedAt'])
+        && validName(d.name)
+        && d.approve is bool
+        && d.code is string && d.code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && d.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+      // The code is fixed once made: an old link keeps working (and goes with the account).
+      allow create: if isOwner(uid) && validCard(request.resource.data)
+        && getAfter(/databases/$(database)/documents/followCodes/$(request.resource.data.code)).data.uid == uid;
+      allow update: if isOwner(uid) && validCard(request.resource.data)
+        && request.resource.data.code == resource.data.code;
+      allow delete: if isOwner(uid);
+    }
+
+    match /followCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      // Only with the owner's new card that names it; a taken code can't be written over (an update).
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && !exists(userPath(request.auth.uid))
+        && getAfter(userPath(request.auth.uid)).data.code == code;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /follows/{followId} {
+      // Either of the two, also before it exists ("do I follow them?"): the ID names them.
+      allow get: if signedIn()
+        && (followId.split('_')[0] == request.auth.uid || followId.split('_')[1] == request.auth.uid);
+      allow list: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+
+      // Both people have a card; a request when `to` approves followers (or has no say yet), else
+      // "following" at once.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'state', 'at'])
+        && request.resource.data.keys().hasAll(['from', 'to', 'state', 'at'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && !request.resource.data.to.matches('.*_.*')
+        && followId == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.at == request.time
+        && exists(userPath(request.auth.uid))
+        && exists(userPath(request.resource.data.to))
+        && request.resource.data.state
+          == (get(userPath(request.resource.data.to)).data.get('approve', true) ? 'requested' : 'following');
+
+      // Accepting: only the person asked, only "requested" → "following".
+      allow update: if signedIn()
+        && resource.data.to == request.auth.uid
+        && resource.data.state == 'requested'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'at'])
+        && request.resource.data.state == 'following'
+        && request.resource.data.at == request.time;
+
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    match /followStats/{uid} {
+      allow get: if isOwner(uid) || (signedIn() && follows(request.auth.uid, uid));
+      allow list: if false;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['weekStart', 'weekSeconds', 'streakDays', 'streakDay', 'totalSeconds', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['weekStart', 'weekSeconds', 'streakDays', 'streakDay', 'totalSeconds', 'updatedAt'])
+        && request.resource.data.weekStart is int && request.resource.data.weekStart >= 0 && request.resource.data.weekStart <= 99991231
+        && request.resource.data.weekSeconds is int && request.resource.data.weekSeconds >= 0 && request.resource.data.weekSeconds <= 604800
+        && request.resource.data.streakDays is int && request.resource.data.streakDays >= 0 && request.resource.data.streakDays <= 36600
+        && request.resource.data.streakDay is int && request.resource.data.streakDay >= 0 && request.resource.data.streakDay <= 99991231
+        // A lifetime of focus, at most: 100 years of 24-hour days.
+        && request.resource.data.totalSeconds is int && request.resource.data.totalSeconds >= 0
+        && request.resource.data.totalSeconds <= 3162240000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+    }
   }
 }

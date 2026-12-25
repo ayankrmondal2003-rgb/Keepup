@@ -365,8 +365,9 @@ describe('leaving', () => {
 
 describe('everything else', () => {
   it('no other collections or documents can be read or written', async () => {
+    // users/{uid} is a person's card since S1 (follows.test.js): readable, but only well-formed with its code.
     await assertFails(setDoc(doc(alice(), 'users', 'alice'), { name: 'Alice' }));
-    await assertFails(getDoc(doc(alice(), 'users', 'alice')));
+    await assertFails(getDocs(collection(alice(), 'users')));
     await assertFails(setDoc(doc(alice(), 'stats', 'alice'), { total: 1 }));
     await assertFails(setDoc(doc(alice(), 'anything', 'else'), { x: 1 }));
     await assertFails(getDocs(collection(alice(), 'stats')));

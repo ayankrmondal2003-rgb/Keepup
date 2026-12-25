@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var accounts: AccountRepository
     @Inject lateinit var pendingInvite: PendingInvite
+    @Inject lateinit var pendingFollow: com.ayan.keepup.domain.usecase.PendingFollow
     @Inject lateinit var pendingGroup: PendingGroupOpen
     @Inject lateinit var visibility: AppVisibility
     @Inject lateinit var alertNotifier: AlertNotifier
@@ -80,6 +81,10 @@ class MainActivity : ComponentActivity() {
     /** Invite links (Part C step 15b): open Ranks, where the waiting code is shown. */
     private val ranksRequests = Channel<Unit>(Channel.CONFLATED)
     private val openRanks = ranksRequests.receiveAsFlow()
+
+    /** Follow links (Tier 2 S1): open People, where the waiting code is shown. */
+    private val peopleRequests = Channel<Unit>(Channel.CONFLATED)
+    private val openPeople = peopleRequests.receiveAsFlow()
 
     /**
      * Holds the activity's first frame until [ready] (at most a second), as Android's splash
@@ -188,7 +193,7 @@ class MainActivity : ComponentActivity() {
                     if (appReady) {
                         when (onboardingDone == true || finishedOnboarding) {
                             // Under the splash all four tab pages are built at once, while nothing moves.
-                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap)
+                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap, openPeople = openPeople)
                             false -> when {
                                 onboardingDone != false -> Unit
                                 showingSignIn -> SignInScreen(
@@ -250,10 +255,18 @@ class MainActivity : ComponentActivity() {
         ranksRequests.trySend(Unit)
     }
 
-    /** An invite link (https://stoic-9a515.web.app/join/K7P2QM): its code waits for Ranks. */
+    /**
+     * An invite link (https://stoic-9a515.web.app/join/K7P2QM): its code waits for Ranks. A follow
+     * link (…/follow/K7P2QM, Tier 2 S1): its code waits for People.
+     */
     private fun takeInviteLink(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val data = intent.data ?: return
+        com.ayan.keepup.domain.usecase.FollowLinks.codeIn(data.host, data.path)?.let { follow ->
+            pendingFollow.offer(follow)
+            peopleRequests.trySend(Unit)
+            return
+        }
         val code = InviteLinks.codeIn(data.host, data.path) ?: return
         pendingInvite.offer(code)
         ranksRequests.trySend(Unit)

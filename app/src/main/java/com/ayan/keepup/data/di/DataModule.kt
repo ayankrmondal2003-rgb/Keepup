@@ -174,6 +174,12 @@ abstract class BindingsModule {
         impl: com.ayan.keepup.data.groups.FirestoreGroupRepository,
     ): com.ayan.keepup.domain.repository.GroupRepository
 
+    // Following (Tier 2 S1).
+    @Binds @Singleton
+    abstract fun bindFollowRepository(
+        impl: com.ayan.keepup.data.follows.FirestoreFollowRepository,
+    ): com.ayan.keepup.domain.repository.FollowRepository
+
     // Notifications (Part C step 16).
     @Binds @Singleton
     abstract fun bindGroupMemory(impl: com.ayan.keepup.data.alerts.DataStoreGroupMemory): com.ayan.keepup.domain.repository.GroupMemoryRepository

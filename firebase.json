@@ -14,6 +14,10 @@
       {
         "source": "/join/**",
         "destination": "/join.html"
+      },
+      {
+        "source": "/follow/**",
+        "destination": "/follow.html"
       }
     ],
     "headers": [

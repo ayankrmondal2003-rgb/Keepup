@@ -245,6 +245,10 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
         state.value = state.value.copy(privateProfile = enabled)
     }
 
+    override suspend fun setApproveFollowers(enabled: Boolean) {
+        state.value = state.value.copy(approveFollowers = enabled)
+    }
+
     override suspend fun setNotesSeenAt(millis: Long) {
         state.value = state.value.copy(notesSeenAt = maxOf(state.value.notesSeenAt, millis))
     }

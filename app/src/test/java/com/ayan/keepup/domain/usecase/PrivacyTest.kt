@@ -109,7 +109,12 @@ class DeleteAccountTest {
     private val days = FakeDayServer()
     private val sync = SyncSessions(phone, records, days, FakeTimeSource(wallClockMs = at(23, 12)), SilentLogger)
     private val memory = FakeGroupMemory()
-    private val deleteAccount = DeleteAccount(accounts, groups, sync, memory, SilentLogger)
+    private val follows = com.ayan.keepup.testing.FakeFollowServer()
+    private val following = Following(
+        follows, accounts, com.ayan.keepup.testing.FakeSettingsRepository(),
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+    )
+    private val deleteAccount = DeleteAccount(accounts, groups, following, sync, memory, SilentLogger)
 
     private val me = MemberStats("Ayan", 20261221, 0)
     private lateinit var owls: Group
@@ -243,18 +248,39 @@ class DeleteAccountTest {
     }
 
     @Test
+    fun `following goes too, after the groups and before the account (Tier 2 S1)`() = runTest {
+        signedInWithData()
+        follows.saveCard("riya", "Riya", approvesFollowers = false)
+        assertEquals(GroupResult.Ok(com.ayan.keepup.domain.model.FollowStatus.FOLLOWING), following.follow("riya"))
+        follows.follow("riya", "me")
+        assertNull(deleteAccount("token"))
+        assertTrue(follows.follows.value.isEmpty())
+        assertNull(follows.cards["me"])
+        assertEquals(setOf("riya"), follows.cards.keys)
+    }
+
+    @Test
+    fun `offline while unfollowing, the account stays`() = runTest {
+        signedInWithData()
+        following.myCard()
+        follows.offline = true
+        assertEquals(DeleteProblem.OFFLINE, deleteAccount("token"))
+        assertTrue(accounts.account.value != null)
+    }
+
+    @Test
     fun `signed out, there's nothing to delete`() = runTest {
-        val nobody = DeleteAccount(FakeAccountRepository(), groups, sync, memory, SilentLogger)
+        val nobody = DeleteAccount(FakeAccountRepository(), groups, following, sync, memory, SilentLogger)
         assertEquals(DeleteProblem.NOT_SIGNED_IN, nobody("token"))
     }
 
     @Test
     fun `the dialog says what goes and what stays, and the card what happened`() {
         val none = deleteAccountMessage(0)
-        assertTrue(none.startsWith("This deletes your Stoic account and what it keeps online: your synced sessions. "))
+        assertTrue(none.startsWith("This deletes your Stoic account and what it keeps online: your synced sessions, your followers and the people you follow. "))
         assertTrue(none.contains("Sessions and videos on this phone stay. You can't undo this."))
         assertTrue(none.endsWith("Next, pick your Google account to confirm it's you."))
-        assertTrue(deleteAccountMessage(1).contains("your synced sessions and your place in your study group, with the cheers"))
+        assertTrue(deleteAccountMessage(1).contains("the people you follow, and your place in your study group, with the cheers"))
         assertTrue(deleteAccountMessage(3).contains("your place in your 3 study groups"))
         assertTrue(deleteAccountMessage(null).contains("your place in your study groups"))
 

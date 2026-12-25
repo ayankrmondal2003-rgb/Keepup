@@ -42,6 +42,7 @@ class KeepupApplication : Application() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var sessionSync: SessionSyncRunner
     @Inject lateinit var groupStats: GroupStatsPublisher
+    @Inject lateinit var followPublisher: com.ayan.keepup.data.follows.FollowPublisher
     @Inject lateinit var alertNotifier: SystemAlertNotifier
     @Inject lateinit var alertSchedule: AlertSchedule
     @Inject lateinit var openAppAlerts: OpenAppAlerts
@@ -68,6 +69,8 @@ class KeepupApplication : Application() {
         // Signed in (Part C step 14): kept sessions' details sync to the account while Stoic runs.
         sessionSync.start(appScope)
         groupStats.start(appScope)
+        // Following (Tier 2 S1): the user's card and, while someone follows them, their numbers.
+        followPublisher.start(appScope)
         // Notifications (Part C step 16): Android's channels for them, the 15-minute background
         // check while it has something to do, and banners for news while Stoic is open.
         alertNotifier.createChannels()

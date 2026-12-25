@@ -49,6 +49,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val CrashReports = booleanPreferencesKey("crash_reports")
         val ShowFocusing = booleanPreferencesKey("show_focusing")
         val PrivateProfile = booleanPreferencesKey("private_profile")
+        val ApproveFollowers = booleanPreferencesKey("approve_followers")
         val NotesSeenAt = longPreferencesKey("notes_seen_at")
 
         // Notifications (Part C step 16). The channels turned *off* are stored, so a new kind starts on.
@@ -97,6 +98,7 @@ class DataStoreSettingsRepository @Inject constructor(
             crashReports = prefs[Keys.CrashReports] ?: true,
             showFocusing = prefs[Keys.ShowFocusing] ?: true,
             privateProfile = prefs[Keys.PrivateProfile] ?: false,
+            approveFollowers = prefs[Keys.ApproveFollowers] ?: true,
             notesSeenAt = prefs[Keys.NotesSeenAt] ?: 0L,
             alertChannels = prefs[Keys.AlertChannelsOff].orEmpty()
                 .let { off -> AlertChannel.entries.filterNot { it.name in off }.toSet() },
@@ -182,6 +184,10 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setPrivateProfile(enabled: Boolean) {
         dataStore.edit { it[Keys.PrivateProfile] = enabled }
+    }
+
+    override suspend fun setApproveFollowers(enabled: Boolean) {
+        dataStore.edit { it[Keys.ApproveFollowers] = enabled }
     }
 
     override suspend fun setNotesSeenAt(millis: Long) {

@@ -13,7 +13,7 @@ live in `firestore-tests/node_modules/` and never go into the app.
 Once, after cloning (needs Node.js 24.12 or newer):
 
 ```powershell
-cd F:\Stoic\firestore-tests
+cd "C:\Project Folder\Stoic\firestore-tests"
 npm ci
 ```
 
@@ -22,12 +22,12 @@ Every time (the emulator needs Java 21 or newer; Android Studio's own Java is fi
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
-cd F:\Stoic\firestore-tests
+cd "C:\Project Folder\Stoic\firestore-tests"
 npm test
 ```
 
 `npm test` starts the emulator, runs every `test/*.test.js` file and stops it again. The end of the
-output should say `ℹ fail 0` (24 Dec 2026: 134 tests since step 18, about 20 seconds). The first run downloads the
+output should say `ℹ fail 0` (26 Dec 2026: 154 tests since Tier 2 S1, about 25 seconds). The first run downloads the
 emulator (about 60 MB, into Firebase's own cache).
 
 **Run them whenever `firestore.rules` changes, before pasting the rules into the Firebase console**
@@ -43,6 +43,7 @@ leaves them out on purpose.
 | `test/members.test.js` | Member lines: each member writes only their own name, week and today totals, "focusing now" and its heartbeat (server time only). |
 | `test/goals.test.js` | The weekly goal (any member, 0–500 h, signed with their own user ID) and its "reached" mark. |
 | `test/notes.test.js` | Cheers and nudges: one of each a day per pair, signed with the sender's ID and name, nudges only to someone with under a minute today, private to sender and receiver, closed by either, gone when someone leaves. |
+| `test/follows.test.js` | Tier 2 S1: a card and its follow code are made together and can't take another person's code; cards hold only name / approve / a valid code / server time, are read but never listed, and keep their code; a follow is a request when the card approves followers and following at once otherwise (never skipping the request), signed by its own ID and the server time, needs both cards, can't be overwritten; only the person asked accepts and changes nothing else; either of the two ends it; only the two read or list it; the numbers are bounded, readable by the owner and accepted followers only (not a pending request, not after removal); "Delete account" the app's way leaves nothing of that person. |
 | `test/privacy.test.js` | Step 18: a private line holds only the name and week (no today, no "focusing now", with them it's refused), turned on and off the app's way, a true/false flag only its member sets; nobody nudges a private member, cheers still go, a private member can nudge others; only the owner deletes synced days; "Delete account" the app's way (leave each group, then delete the days) leaves nothing of that person behind while the others' groups and notes stay. |
 | `test/setup.js` | Helpers that write exactly what the Android app writes (`FirestoreGroupRepository`, `DayDocumentMapper`). |
 
@@ -54,8 +55,15 @@ it: `!exists(group)` when a new invite code is made (a group's code can never ch
 only made or deleted together with its group), and `isOwner(uid)` when a member line is made (only
 the person themselves can add the group to their list, and the count only rises with the sender's
 own line). Step 18 added 4 more weakened copies (anyone may delete a day; a private line keeps today;
-`private` not a true/false; a nudge ignores a private profile): each made 1–2 tests fail. The tests
-found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
+`private` not a true/false; a nudge ignores a private profile): each made 1–2 tests fail. Tier 2 S1
+(26 Dec 2026): 38 copies, each without one line of the Following rules. The first run left 17 uncaught;
+8 of them were real gaps in the tests (a code made without its card or with an extra field, a follow
+signed with someone else's `from`, a user ID holding "_", accepting twice, a bad `weekStart` or
+`totalSeconds`), now tested, so 29 are caught. The other 9 are backed up by other checks: the three
+`hasAll` lines (a missing field fails where the next line reads it), the card's and the code's
+pattern (a card's code must be its code document's ID), the code's owner and "no card yet" (the
+card's own checks and its fixed code), `to is string` (the follow ID is built from it), and the
+target's card (its `approve` is read for the state). The tests found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
 `$env:RULES_FILE = "C:\path\to\copy.rules"` before `npm test` (remove it afterwards with
 `Remove-Item Env:RULES_FILE`).
 
@@ -84,7 +92,7 @@ join your group, appear as "focusing now", and cheer or nudge you. It uses the *
 1. Start the Firebase emulators (Auth + Firestore) and leave the window open (Java as above):
 
    ```powershell
-   cd F:\Stoic\firestore-tests
+   cd "C:\Project Folder\Stoic\firestore-tests"
    npm run emulators
    ```
 
@@ -123,6 +131,12 @@ join your group, appear as "focusing now", and cheer or nudge you. It uses the *
    node friends.mjs show
    node friends.mjs days                    # who still has synced days / a group list
    node friends.mjs newweek Priya           # step 19: Priya's phone has started next week
+   node friends.mjs card Maya               # S1: Maya's card (approves followers) + her follow link
+   node friends.mjs card Leo open           # S1: anyone can follow Leo at once
+   node friends.mjs follow Maya             # S1: Maya asks to follow you (People shows the request)
+   node friends.mjs accept Maya             # S1: Maya accepts your request to follow her
+   node friends.mjs numbers Maya 380 5 84   # S1: what Maya's followers see (380 min, 5-day streak, 84 h)
+   node friends.mjs follows                 # S1: every card, follow and set of numbers
    ```
 
    **Sunday wrap on the emulator** (step 19): only on the Android emulator, never on a real phone,

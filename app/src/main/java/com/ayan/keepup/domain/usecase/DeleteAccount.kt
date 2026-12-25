@@ -24,7 +24,9 @@ import kotlinx.coroutines.sync.withLock
  *     group the user is the last member of goes with its invite code), then read the list again: the
  *     account goes only when no group is left (one joined on another phone meanwhile, or a list read
  *     that missed one, stops it here);
- *  4. delete the Firebase account itself, which signs out. Only now: afterwards the rules let
+ *  4. end every follow both ways and delete the user's card, follow code and the numbers followers
+ *     saw (Tier 2 S1);
+ *  5. delete the Firebase account itself, which signs out. Only now: afterwards the rules let
  *     nobody touch the data any more.
  * Everything on the phone (sessions, videos, settings) stays. Each step can be repeated, so after a
  * problem (offline…) trying again carries on; while the account stays, syncing to it starts again
@@ -34,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 class DeleteAccount @Inject constructor(
     private val accounts: AccountRepository,
     private val groups: GroupRepository,
+    private val following: Following,
     private val sync: SyncSessions,
     private val memory: GroupMemoryRepository,
     private val log: AppLogger,
@@ -49,13 +52,13 @@ class DeleteAccount @Inject constructor(
             sync.reopen(uid)
             return@withLock problem.asDeleteProblem()
         }
-        val problem = leaveAll(uid) ?: accounts.delete()
+        val problem = leaveAll(uid) ?: unfollowAll(uid) ?: accounts.delete()
         if (problem != null) {
             sync.reopen(uid)
             return@withLock problem
         }
         memory.forget()
-        log.info(TAG, "account deleted: synced days deleted, every group left")
+        log.info(TAG, "account deleted: synced days deleted, every group left, following deleted")
         null
     }
 
@@ -79,6 +82,12 @@ class DeleteAccount @Inject constructor(
                 DeleteProblem.FAILED
             }
         }
+    }
+
+    /** Follows, card, code and numbers (S1). Null when gone. */
+    private suspend fun unfollowAll(uid: String): DeleteProblem? = when (val result = following.deleteAll(uid)) {
+        is GroupResult.Ok -> null
+        is GroupResult.Problem -> result.problem.asDeleteProblem()
     }
 
     private fun GroupProblem.asDeleteProblem() = if (this == GroupProblem.OFFLINE) DeleteProblem.OFFLINE else DeleteProblem.FAILED
