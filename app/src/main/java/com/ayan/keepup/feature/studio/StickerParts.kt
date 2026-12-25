@@ -8,17 +8,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import java.io.File
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,12 +29,16 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +52,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -61,13 +61,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
-import com.ayan.keepup.core.designsystem.component.stoic.CloseButton
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
-import com.ayan.keepup.core.designsystem.component.stoic.SegmentedStyle
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
+import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
+import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
@@ -79,6 +78,7 @@ import com.ayan.keepup.domain.model.StickerFrame
 import com.ayan.keepup.domain.model.StickerInk
 import com.ayan.keepup.domain.model.StickerLayout
 import com.ayan.keepup.domain.model.StickerPlacement
+import java.io.File
 
 /** The layouts' names on their tiles. */
 val StickerLayout.label: String
@@ -116,15 +116,15 @@ fun StickerPicture(layout: StickerLayout, ink: StickerInk, content: StickerConte
 }
 
 /**
- * The Sticker tab's stage: light ink over the session's photo (as it would look over a picture),
- * dark ink over the plain card colour.
+ * A sticker in the Sticker tab's carousel: light ink over the session's photo (as it would look
+ * over a picture), dark ink over the pale sage colour (a dark-ink sticker needs a light backdrop).
+ * The caller gives the size and the shape.
  */
 @Composable
 fun StickerStage(photo: ImageBitmap?, layout: StickerLayout, ink: StickerInk, content: StickerContent?, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (ink == StickerInk.Light) StoicCameraColors.TemplateBase else StoicColors.Surface)
+            .background(if (ink == StickerInk.Light) StoicColors.TintStage else StoicColors.AccentPale)
             .semantics { contentDescription = "${layout.label} sticker preview" },
     ) {
         if (ink == StickerInk.Light && photo != null) {
@@ -185,8 +185,9 @@ private fun newCaptureUri(context: Context): Uri {
 }
 
 /**
- * The sticker editor (not in Figma; approved as a phone still): the picked photo or video in a
- * 9:16 or 4:5 frame with the sticker on it. One finger drags it, two fingers resize and turn it.
+ * The sticker editor (not drawn; in the Time-lapse studio's look): the studio's head with a back
+ * button, Story / Post, the picked photo or video in a 9:16 or 4:5 frame with the sticker on it,
+ * then the buttons. One finger drags the sticker, two fingers resize and turn it.
  */
 @Composable
 fun StickerEditor(
@@ -207,34 +208,28 @@ fun StickerEditor(
     Column(
         Modifier
             .fillMaxSize()
-            .background(StoicColors.Background)
+            .stoicPage()
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = StoicSpacing.ScreenHorizontal),
     ) {
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Add your sticker", style = StoicType.StudioTitle, color = StoicColors.Ink)
-                Spacer(Modifier.height(3.dp))
-                Text("Over your own photo or video", style = StoicType.BodySmall, color = StoicColors.MutedForm)
-            }
-            CloseButton(onClick = onClose)
-        }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
+        StudioHead("Over your own photo or video", onClose, title = "Add your sticker")
+        Spacer(Modifier.height(16.dp))
         SegmentedChips(
             StickerFrame.entries.map { it.label },
             selectedIndex = editor.frame.ordinal,
             onSelect = { onPickFrame(StickerFrame.entries[it]) },
-            style = SegmentedStyle.Solid,
+            height = 44.dp,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val ratio = editor.frame.width.toFloat() / editor.frame.height
             // As big as fits: limited by the height for a story, often by the width for a post.
             val frameModifier = if (maxWidth / maxHeight > ratio) Modifier.fillMaxSize().aspectRatio(ratio, matchHeightConstraintsFirst = true)
             else Modifier.fillMaxWidth().aspectRatio(ratio)
-            Box(frameModifier.clip(RoundedCornerShape(14.dp)).background(StoicColors.TintStage)) {
+            val shape = StoicShapes.Card
+            Box(frameModifier.clip(shape).background(StoicColors.Surface).border(1.dp, StoicColors.PictureRing, shape)) {
                 when (val background = editor.background) {
                     StickerBackground.None -> EmptyBackground(onPickMedia, onTakePhoto)
                     is StickerBackground.Image -> if (photo != null) {
@@ -247,25 +242,26 @@ fun StickerEditor(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             if (editor.background == StickerBackground.None) "Pick a photo or video to put your sticker on."
             else "Drag to move · pinch to resize · twist to turn",
             style = StoicType.Label,
-            color = StoicColors.MutedForm,
+            color = StoicColors.Muted,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
         if (editor.background != StickerBackground.None) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StoicButton("Change photo or video", onPickMedia, Modifier.weight(1f), color = StoicButtonColor.Soft, height = 44.dp)
-                StoicButton("Take a photo", onTakePhoto, Modifier.weight(1f), color = StoicButtonColor.Soft, height = 44.dp, icon = StoicIcons.Camera)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // The longer label gets more of the row, so neither touches its edges.
+                StoicButton("Change photo or video", onPickMedia, Modifier.weight(1.3f), color = StoicButtonColor.Dark, height = 48.dp)
+                StoicButton("Take a photo", onTakePhoto, Modifier.weight(1f), color = StoicButtonColor.Dark, height = 48.dp, icon = StoicIcons.kit(KitIcon.Camera, 16f, 1.7f))
             }
             Spacer(Modifier.height(10.dp))
         }
         shareMessage?.let {
-            Text(it, style = StoicType.Label, color = StoicColors.MutedForm, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(it, style = StoicType.Label, color = StoicColors.Soft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(5.dp))
         }
         val video = editor.background is StickerBackground.Video
@@ -273,14 +269,15 @@ fun StickerEditor(
             if (video) "Share video" else "Share photo",
             onShare,
             Modifier.fillMaxWidth(),
-            icon = StoicIcons.Share,
+            height = 56.dp,
             enabled = editor.background != StickerBackground.None && content != null && !busy,
+            leading = { Icon(StoicIcons.kit(KitIcon.Share, 21f, 1.9f), contentDescription = null, tint = StoicColors.OnPrimary) },
         )
         Spacer(Modifier.height(8.dp))
         Text(
             if (video) "MP4 · ${editor.frame.label} · up to 60 s" else "PNG · ${editor.frame.label}",
             style = StoicType.Label,
-            color = StoicColors.MutedForm,
+            color = StoicColors.Muted,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -295,8 +292,8 @@ private fun EmptyBackground(onPickMedia: () -> Unit, onTakePhoto: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StoicButton("Photo or video", onPickMedia, Modifier.fillMaxWidth(), icon = StoicIcons.Photo)
-        StoicButton("Take a photo", onTakePhoto, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, icon = StoicIcons.Camera)
+        StoicButton("Photo or video", onPickMedia, Modifier.fillMaxWidth(), height = 52.dp, icon = StoicIcons.kit(KitIcon.Photo, 16f, 1.7f))
+        StoicButton("Take a photo", onTakePhoto, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, height = 52.dp, icon = StoicIcons.kit(KitIcon.Camera, 16f, 1.7f))
     }
 }
 

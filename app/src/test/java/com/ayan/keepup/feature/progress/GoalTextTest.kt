@@ -19,6 +19,8 @@ class GoalTextTest {
         val row = goalRow(progress(weekGoal, 14 * 3600L + 20 * 60, wednesday.plusDays(4)), wednesday)
         assertEquals("All focus · this week", row.title)
         assertEquals("14h 20m of 20h", row.amount)
+        assertEquals("14h 20m", row.done)
+        assertEquals("20h", row.target)
         assertEquals("5h 40m to go · 5 days left", row.status)
         assertEquals(0.7166f, row.fraction, 0.001f)
     }
@@ -68,7 +70,8 @@ class FocusBestTextTest {
         assertEquals("10 pm–12 am", hourWindow(22, 2))
         assertEquals("12–2 am", hourWindow(0, 2))
         assertEquals("11 pm–12 am", hourWindow(23, 1))
-        assertEquals("Most focus on Mondays · 5–7 pm", heatmapCaption(java.time.DayOfWeek.MONDAY, 17, 2))
+        assertEquals("Most focus on Mondays, 5–7 pm", heatmapCaption(java.time.DayOfWeek.MONDAY, 17, 2))
+        assertEquals("Fridays", weekdayPlural(java.time.DayOfWeek.FRIDAY))
     }
 
     @Test
@@ -80,11 +83,13 @@ class FocusBestTextTest {
             subject = "Study", startTimeMillis = start, endTimeMillis = start + 3_600_000, creditedSeconds = 3600,
         )
         val map = com.ayan.keepup.domain.usecase.FocusHeatmapCalculator.of(listOf(session), monday, monday.plusDays(6), zone)
-        val ui = with(ProductivityViewModel) { map.toUi() }!!
+        val ui = map.toUi()!!
         assertEquals(168, ui.levels.size)
         assertEquals(4, ui.levels[17])
         assertEquals(167, ui.levels.count { it == 0 })
-        assertEquals("Most focus on Mondays · 5–6 pm", ui.caption) // one hour: the next one is empty
-        assertEquals(null, with(ProductivityViewModel) { com.ayan.keepup.domain.usecase.FocusHeatmapCalculator.of(emptyList(), monday, monday, zone).toUi() })
+        assertEquals("Most focus on Mondays, 5–6 pm", ui.caption) // one hour: the next one is empty
+        assertEquals("Mondays", ui.day)
+        assertEquals("5–6 pm", ui.window)
+        assertEquals(null, com.ayan.keepup.domain.usecase.FocusHeatmapCalculator.of(emptyList(), monday, monday, zone).toUi())
     }
 }

@@ -1,6 +1,5 @@
 package com.ayan.keepup.feature.signin
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
@@ -25,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,7 +33,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.FormLink
@@ -44,6 +41,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicLogo
 import com.ayan.keepup.core.designsystem.component.stoic.StoicLogoSize
+import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.GoogleBrandColors
 import com.ayan.keepup.core.designsystem.theme.StoicColors
@@ -70,7 +68,6 @@ fun SignInScreen(onDone: () -> Unit, onBack: () -> Unit = onDone, viewModel: Sig
     val uri = LocalUriHandler.current
     BackHandler(onBack = onBack)
     LaunchedEffect(state.signedIn) { if (state.signedIn) onDone() }
-    LightStatusBarIcons(activity)
     SignInContent(
         state,
         onGoogle = { activity?.let(viewModel::continueWithGoogle) },
@@ -86,7 +83,7 @@ private fun SignInContent(
     onWithoutAccount: () -> Unit,
     onPrivacyPolicy: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(StoicColors.PrimaryDark)) {
+    Column(Modifier.fillMaxSize().stoicPage()) {
         // Figma "Account masthead": 211 tall under the status bar, logo at the top, title at the bottom.
         Column(
             Modifier
@@ -96,8 +93,8 @@ private fun SignInContent(
                 .padding(start = StoicSpacing.FormHorizontal, end = StoicSpacing.FormHorizontal, top = 26.dp, bottom = 44.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            StoicLogo(size = StoicLogoSize.Header, color = StoicColors.OnMasthead, textColor = StoicColors.OnMasthead)
-            Text(SIGN_IN_TITLE, style = StoicType.Hero, color = StoicColors.OnMasthead)
+            StoicLogo(size = StoicLogoSize.Header)
+            Text(SIGN_IN_TITLE, style = StoicType.Hero, color = StoicColors.Ink)
         }
 
         // Figma "Account form sheet": top corners 24, its own light colour. Scrolls on small phones;
@@ -107,7 +104,7 @@ private fun SignInContent(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(StoicShapes.FormSheet)
-                .background(StoicColors.FormSheet),
+                .background(StoicColors.Sheet),
         ) {
             Column(
                 Modifier
@@ -146,7 +143,7 @@ private fun SignInContent(
                         enabled = state.available && !state.busy,
                         leading = { GoogleMark() },
                     )
-                    StoicButton("Continue without an account", onClick = onWithoutAccount, height = 54.dp, color = StoicButtonColor.Outline)
+                    StoicButton("Continue without an account", onClick = onWithoutAccount, height = 54.dp, color = StoicButtonColor.Dark)
                     FormLink("Privacy policy", onClick = onPrivacyPolicy, modifier = Modifier.minimumInteractiveComponentSize())
                 }
             }
@@ -162,18 +159,6 @@ private fun GoogleMark() {
         contentAlignment = Alignment.Center,
     ) {
         Image(StoicIcons.GoogleG, contentDescription = null, modifier = Modifier.size(15.dp))
-    }
-}
-
-/** Light status bar icons over the dark masthead while this screen is open (the app's default is dark). */
-@Composable
-private fun LightStatusBarIcons(activity: Activity?) {
-    DisposableEffect(activity) {
-        if (activity == null) return@DisposableEffect onDispose { }
-        val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-        val before = bars.isAppearanceLightStatusBars
-        bars.isAppearanceLightStatusBars = false
-        onDispose { bars.isAppearanceLightStatusBars = before }
     }
 }
 

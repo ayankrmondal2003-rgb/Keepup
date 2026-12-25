@@ -91,7 +91,300 @@ Rules:
   (`FLAG_KEEP_SCREEN_ON`) while recording; restore previous brightness on leaving.
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
+## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
+**Status (25 Dec 2026): M1–M4 done (approved with "next"). M5 built, waiting for the owner's "next".**
+The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
+- **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
+  It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
+  redesign's Figma notes below are history). The HTML files are the source of truth (1 CSS px = 1 dp, font px = sp).
+  Read the README completely before each step; look at the pictures and the HTML of the screens the step touches.
+- The owner's rules:
+  - The logo, the logo font (Inter) and the app icon never change.
+  - Videos, photo posts, stickers and recap cards that people save or share look exactly as before (README section 8,
+    points 1–3: their colours are frozen in `ShareColors.kt`). Prove it with the export check (below) in every step
+    that could touch them.
+  - All features and data stay. Only the look changes, plus the README's short "New behaviour" list (section 7).
+  - Never put the designs' sample names, numbers or photos into the app.
+  - Figtree and its licence from Google Fonts are approved. No other new dependency or permission without asking.
+  - Screens that are not drawn: show the owner a still picture first and wait for the OK.
+  - Never commit: the owner commits.
+- Steps (README section 10), each with its own phone check and "next"; Tier 2 comes after M9:
+  | Step | What | Check |
+  |------|------|-------|
+  | M1 | Freeze the shared colours, then tokens, Figtree, theme, window, `StoicPage` and the shared parts. Layouts stay. | Exports byte-identical, logo unchanged, the whole app dark and readable |
+  | M2 | Bottom bar and Progress | 3-button and gesture navigation; empty week; real data |
+  | M3 | Ranks | Debug stills with 1, 2, 3 and 6 members |
+  | M4 | Record, options, session, resting screen, breaks | A real session with a Pomodoro round; dims after 5 s |
+  | M5 | Studio, Creating, Time-lapse studio, share, celebration, sticker editor | One clip saved from every tab |
+  | M6 | Profile, Settings, all pushed pages, dialogs, time picker | Every page opened once |
+  | M7 | First launch, sign-in, splash | Fresh start on the Android 9 emulator |
+  | M8 | Widget, notification accent, recap cards | Stills first |
+  | M9 | Movement, large font, narrow and wide phones, Android 9; delete unused tokens and parts | A full round on the F62 |
+- Export check (debug only): `adb shell am start -S -n com.ayan.keepup/.debug.ExportStillsActivity` draws all 103
+  shared pictures (4 video templates, 4 photo posts, every sticker layout in both inks, every recap card of a week with
+  a group, a month and a year, their totals stickers, the widget samples) from fixed sample data into
+  `files/exportstills/` with `hashes.txt` (SHA-256 each); logcat `KeepupExportStills` "done: 103 pictures". Compare
+  `hashes.txt` with the baseline made before M1: `C:\Users\ayank\stoic-db-backups\2026-12-24-M1-export-baseline\before.tar`
+  (the whole `files/exportstills` folder; open it with `tar --force-local`). Delete `files/exportstills` on the phone
+  afterwards (`run-as com.ayan.keepup rm -r files/exportstills`).
+M1 (done 24 Dec 2026, approved with "next"):
+- Frozen first (README 8.1–8.3): `theme/ShareColors.kt` = `ShareColors` (the old values `RecapPainter`,
+  `StickerPainter` and `TemplatePainter` use; they import nothing else), `WidgetColors` (the widget keeps its light
+  card until M8), `NotificationColors.Accent` #3E5846 (`SystemAlertNotifier`, `WeeklyWrapWorker`, until M8).
+- Logo: `StoicColors.Logo` #F8F8F2 is the default of `StoicSymbol`/`StoicLogo`; `StoicType.wordmark(size)` is built
+  straight in Inter (not through `stoic()`); the splash wordmark is pinned at 59.8 sp, line 65, spacing −2.6: unchanged.
+- Font: `res/font/figtree.ttf` (variable, wght 300–900, has `tnum`; github google/fonts `ofl/figtree`, 62,712 bytes)
+  + `licenses/fonts/OFL-Figtree.txt`. `StoicFigtreeFamily` (400–700); `stoic()` = Figtree with tabular numbers. About
+  has a new "Font credits" card (Figtree by Erik Kennedy, Inter by Rasmus Andersson, SIL OFL 1.1, links to Google Fonts).
+- Tokens: `StoicColors` = README section 3 (dark only: Background #0A0C0A, Surface #141714, Sheet #101410, Raised
+  #202720, Ink #F3F9F3, Soft #C2C8C1, Muted #9CA39C, Accent #AAD6AE, AccentPale, OnPrimary #162319, OnPale, the
+  see-through lines, charts, goal shares, badges, share tiles). Removed: FormSheet, MutedForm, Primary, PrimaryDark,
+  Link, OnMasthead, StickerTrack, StickerBarSoft (163 uses renamed: FormSheet → Sheet, MutedForm → Soft,
+  Primary/PrimaryDark/Link → Accent). `StoicSurfaces`: page glow, grain, tinted card, pale card, sage button, sheet
+  ramp, tab, glass, nav pill. `StoicType` = README section 4 (new `PageTitle` 28; nothing below 12). `StoicShapes` /
+  `StoicSpacing` = section 5 (pills, sheets/dialogs 32, cards 24, inputs 20; page sides 20, sign-in 24).
+- Window and theme: `SystemBarStyle.dark` for both bars; `app_background` #0A0C0A; `Theme.Material.NoActionBar`
+  parents (also values-v31); the time picker dark (`picker_*` in colors.xml, `Widget.Material.TimePicker`);
+  `darkColorScheme` from the tokens; default press feedback `SoftPressIndication.OnDark`. The sign-in screen's and
+  Record's light status-bar code is gone.
+- `Modifier.stoicPage()` (`component/stoic/StoicPage.kt`): background, the radial glow from the top left, the grain
+  tile (`drawable-nodpi/page_grain.png`, 320 px drawn as 160 dp, alpha 0.5). Used by the tab scaffold, pushed pages,
+  splash, sign-in, onboarding, studio, recap, sticker editor and the showcase.
+- `component/stoic/SurfaceModifiers.kt`: `stoicCard` (tinted: gradient, edge line and 12 specks), `paleCard`,
+  `sageFill` (glow + top edge), `raisedFill`, `tabFill`, `sheetSurface` (sheets, dialogs, date picker, break menu,
+  share sheet, celebration).
+- Shared parts: `StoicButtonColor.Sage` (was Dark/Green) and `.Dark` (was Soft/Outline); SegmentedChips 46-dp pills;
+  ChoiceChip; `PillBadgeColor.OnTint/Tint`; round close, stepper and back buttons; toggle 50×30 with a 24 thumb;
+  text field 56 tall with an Accent ring when focused; nav bar selected pill (still full width: it floats in M2);
+  BadgeRing earned / not earned; HeroCard tinted, ContentCard and SectionCard on `stoicCard`.
+- Found on the phone: intro lines on the brightest part of the glow (Recaps, Trophy case, a recap page's subtitle) were
+  Muted at 3.8:1; now Soft (≥5.7:1). Every other text colour is ≥5:1 on its background.
+- Left for their steps: BreakTimer 64 and OptionTile sizes and `StoicCameraColors` (M4), the illustration styles
+  (M7), the floating nav bar and Progress layout (M2), widget, notification accent and recap cards (M8). Every screen
+  keeps its old layout until its step, so some text (now larger, in Figtree) may look tight until then.
+- Checks: build + 414 unit tests. F62: export check 103 of 103 byte-identical after the token change and again on the
+  final build, then `files/exportstills` deleted; splash, Progress, Ranks, Profile, Settings, About, Trophy case,
+  Recaps, a week's wrap, the name dialog, the showcase; Studio only as a heavily blurred capture (thumbnails show the
+  owner), deleted; Record opened and left without a crash (no screenshot: live camera).
+M2 (done 24 Dec 2026, approved with "next"): the floating bottom bar and the Progress tab.
+- Bar (`component/stoic/StoicNavBar.kt`): a glass pill 66 tall, 16 from the sides, padding 5, cells 2 | 72 | 2; selected
+  item in the white pill with a top line (`NavSelectedEdge`), Accent icon + label; Record = a 58 dp round sage button
+  (radial light at 42%, white ring, 5 dp dark halo, sage glow; inside, the owner's choice since 24 Dec: the kit's camera
+  `StoicIcons.RecordCamera` 26 dp, line 2 dp, instead of the drawing's ring + dot) standing 20 dp above the glass, inside the
+  bar's own box so it gets touches; the Record cell under it opens Record too (TalkBack reads the cell, the button is
+  hidden from it). `rememberTabBarSpace()` = `TabBarSpace(bottom, pageSpace, fadeHeight)`: 8 dp above the system
+  buttons, 16 dp from the edge without them; pages leave 106 + that free; the fade is 116 + that tall. Replaces B11's
+  `union` inset rule (the bar still handles the inset itself).
+- `navigation/TabScaffold.kt`: a Box: the page (full window, `LocalTabBarSpace` = the page space, also passed as
+  padding), the fade (`StoicSurfaces.NavFade`), the bar, the banner host on top. `StoicTabPage` ends with
+  `LocalTabBarSpace` (12 dp outside the scaffold), so Ranks, Studio and Profile end above the bar.
+- Progress (`feature/progress`): `ProgressUi.kt` (the model, `ProgressPrefs` = daily goal, Profile name, stored timer;
+  `ProductivitySummary.toUi(today, prefs)`, `todayUi`, `FocusHeatmap.toUi`), `ProgressTop.kt` (header: glass logo
+  circle, streak pill `streakTitle` and `StoicAvatar` both open Profile; date line; headline with "momentum" in the
+  Accent→AccentPale gradient; start card: pale card, `drawable-nodpi/progress_hourglass.webp` (from
+  `ui design/momentum/assets/hourglass.png`, 34.7 kB, decoration) card width − 162 wide, the stored timer
+  (`timerLine`: "Pomodoro · 4 × 25 min" / "Countdown · 1½ hours" / "Stopwatch · open-ended"), "Start a session" opens
+  Record and never starts recording; the weekly wrap as a tinted card under it; Today with the pill, percent (keeps
+  counting past 100) and `GoalTube`), `ProgressLower.kt` (the raised half: Focus time + dates, 44-dp tabs, the tinted
+  card with total, change line (rise icon and Accent only when more; Soft otherwise), chart, `ChartKey`; 3 tiles;
+  Month: Activity calendar + "15 of 19 days"; All time: Best day card; Goals with `GoalTube` 14 (GoalRowUi gained
+  `done`/`target`); Focus by category: a bar of the first 4 categories + one rest segment (min 4% each) and a row per
+  category; When you focus best: "Most focus on Fridays,\n7–9 pm" + heatmap). `ProductivityScreen.kt`: one scroll
+  below the status bar; `TopThenLowerHalf` (a two-part Layout: the lower half is at least the screen's remaining height
+  and grows past it; a `weight` squeezed it, found on the phone).
+- Charts (`component/stoic/FocusCharts.kt`, replaces FocusBarChart/ActivityCells): `FocusTubes` (week 36 wide, all time
+  44), `FocusMonthBars`, `GlassTube`, `GoalTube`, `ChartKey`, `MonthCalendar`, `FocusHeatmapGrid`. A full tube = the
+  daily goal (week, month); all time = the best month; past empty days are empty glass, days to come and empty months
+  dashed. The best one is picked at first (none without focus); a tap picks another (`rememberSaveable` per range),
+  days to come can't be picked. Bubbles: week "6h 40m", month "Fri 18 · 6h 40m", all time "66h 08m".
+- Texts (`ProductivityText.kt`): `todayLine`, `sinceText` ("Since September 14", year when not this year), `chartYears`
+  (All time's header: "2026"), `bestDayDate`, `monthBubble`, `perActiveDay` (Month's third tile replaces the streak),
+  `activeDaysOf`, `timerLine`, `weekdayPlural`, `dailyGoalKey`; `heatmapCaption` now "Most focus on Mondays, 5–7 pm".
+  Removed: `chartTopHours`, `bestDayText`, `StoicProgressBar`, the old chart tokens. `SegmentedChips(height)`,
+  `Modifier.glassFill`, `Modifier.dashedOutline`, icons `Flame`/`Rise`, Nav icons 22/1.6 (`navIcon`).
+- Not drawn, shown to the owner as stills: the empty week and empty sections (real data on the F62), goal reached
+  (117%, full tube), "19% less than last week", a name's letter, the wrap card, goal cards. Empty lines (Soft):
+  "Set the hours you aim for…", "Nothing here yet. Record a session to see it.", "Record a few sessions to see the
+  days and hours you focus most." Loading: the page stays empty for a moment.
+- Debug: `adb shell am start -n com.ayan.keepup/.debug.ProgressStillActivity [--es range WEEK|MONTH|ALL_TIME]` draws
+  Progress from made-up sessions (debug builds only; the app never shows them).
+- Checks: build + 420 unit tests (new `ProgressUiTest` 5; ProductivityText/GoalText tests updated). Contrast: every
+  new text pair ≥7:1 except the selected tab's Accent label, 7.4:1 where it sits (4.5 at the pill's very top). F62
+  (3-button navigation, Android 13): bar 8 dp above the system buttons; Progress on real data (empty week: four empty
+  tubes, three dashed; Month "Sun 13 · 2m" picked, day 8 tap → "Tue 8 · 0m", a future day ignored, calendar from
+  Tuesday the 1st, "1 of 24 days", "Per active day 2m"; All time: December full, July–November dashed, "Since
+  December 13", Best day); streak pill and picture → Profile; start card → Record (checked by its texts, no
+  screenshot), Back → Progress; raised button's top edge → Record, Back → the tab it came from; Ranks, Profile and
+  Studio (blurred capture only, deleted) end above the bar; export check 103 of 103 byte-identical, folder deleted.
+  New tap points (px): bar cells y ≈ 2120 at x 153/343/540/736/926, the raised button (540, 2015–2080). Not tested:
+  gesture navigation (the F62 stays on 3 buttons; the owner checks it).
+M3 (done 24 Dec 2026, approved with "next"): Ranks (drawings 02, 02b).
+- Order (README's screens table): news → group card → This week (podium + rows) → nudge → group goal → footer. Header
+  34/40 + subtitle 4 dp under it (`ScreenHeader`, Studio too), tabs 18 dp below.
+- Group card (tinted, rim): 46-dp tile (`StoicIcons.GroupTile`, `TintTile`), "Name ⌄" (`StoicIcons.Down`) over
+  `groupLine` "6 members · Dec 21–27" (the whole block opens the group list), Raised Invite (`StoicButton(hug, sidePadding,
+  contentColor = Accent)`); a line, then the live dot (8 dp + 4 dp `LiveDotRing`) "2 focusing now" (TalkBack adds the
+  names) or the idle dot "Nobody focusing right now"; up to 4 faces two a row (avatar 38 with a sage ring, name, "2h 45m
+  today"). The invite code moved into the group list dialog ("6 members · Invite code K7P 2QM" on each group).
+- Board: `SectionHeading("This week")` + "Resets every Monday". **Podium** (`component/stoic/Podium.kt`, README 7.5) once
+  three members have ≥1 min this week (`showsPodium`): second / first / third, blocks 84 wide, height = share of first ×
+  159, never under 96 (`podiumBlockHeight`), radius 28; yours = the best-day tube + glow (`PodiumYouGlow`), a sage ring
+  round your picture, time in Accent; others `PodiumOthers` + `PodiumRing` + `PodiumShade`. Rows card (62 tall,
+  dividers): place "4" (`rankLabel` no longer pads), avatar 38, name 16/22, time Soft, chevron (`StoicIcons.RowNext`);
+  your row: "You" SemiBold, time Accent, no chevron, not tappable. TalkBack: "Ben, 19h 50m this week. Place 4. Cheer or
+  nudge" / "Ana, second place, 29h 05m this week".
+- Nudge card (avatar 42, sage Nudge 44, before the goal). Group goal: `SectionHeading` + `HeadingLink("Change")`; tinted
+  card: total 38/43 + "of 90h together" (baseline), a 32-tall bar of shares 3 dp apart (ends radius 16, inner 5) and the
+  hatched rest (`drawHatch`, now internal), TalkBack "87 percent of the group goal" (`goalPercentText`); legend dots 9;
+  line; "19h 15m to go · 4 days left" + "Set by Ana". Share colours: you `GoalShares[0]`, others the next three in turn,
+  "N others" `GoalShareOthers`. No goal: the text + Dark "Set a goal". Footer "Tap a friend to cheer them on." (2+).
+- Pictures: `StoicAvatar(initial, size, colors, ring)`: letter 40% of the size (`StoicType.avatarLetter`), ring 2 dp
+  sitting 3 dp out with the page colour between; `avatarColors(uid, isMe)` = `AvatarYou` or one of the five
+  `AvatarOthers` pairs by the ID's hash. Ranks' `Initial` (also the banner) draws it.
+- Not drawn, restyled and shown as stills: news card (rim, avatar 42 + ring, close), message card, sign-in card (also
+  the invite-waiting text), no-groups card, Global card (all tinted + rim with the tile), loading / offline lines (Body
+  Soft), goal reached (shares fill the bar, "Goal reached together" Accent), no goal, nobody focusing, the member card
+  (avatar by ID, live dot), goal dialog, group list. Signed out / no groups keep "Ranked by focus time. Resets every
+  Monday." centred.
+- Shared: `component/stoic/SectionHeading.kt` (`SectionHeading`, `HeadingNote`, `HeadingLink`; Progress's own
+  heading moved here), `StoicType.RowTitleStrong` / `PodiumRank`, `StoicSurfaces.Podium*` / `AvatarRingGap`.
+- Debug: `adb shell am start -S -n com.ayan.keepup/.debug.RanksStillActivity [--ei members 1|2|3|6] [--es show
+  board|member|goal|groups|nogoal|reached|quiet|signedout|invite|nogroups|global|loading|failed|message]`: made-up
+  people (Kim = you, Ana, Ben, Cleo, Dev, Eli; none from the drawings) run through the app's own board, goal, faces and
+  nudge rules; dark bars and the floating bar.
+- Checks: build + 424 unit tests (new `RanksBoardTest` 4: podium rule, block heights, board texts, picture colours;
+  `rankLabel` test now "1"). Contrast: place numbers on the podium (large text) ≥3.8:1, every other new pair ≥7:1, the
+  letters on pictures 5.2:1 at their centre. Touch: every new target ≥48 dp (uiautomator; the bar cells read smaller
+  there only because Compose cuts the parts the raised button covers). F62: real data = signed in, no groups (the
+  no-groups card), Global; stills 1 member (rows only, "Set by you", no footer), 2 (rows only, Ana focusing), 3 (podium,
+  you second, nudge), 6 (podium, you third, rows 4–6, "1 other"), and every state above; export check 103 of 103
+  byte-identical, `files/exportstills` deleted. Stills: scratchpad `m3-members-sheet.png`, `m3-sheet-a.png`,
+  `m3-sheet-b.png` (may be cleared).
+M4 (done 24 Dec 2026, approved with "next" on 25 Dec): Record, options, in session, resting screen, breaks (drawings 03–03f).
+- Ready (`RecordUi.kt`): `ReadyShade`; top row = round glass Close (leaves Record) · "New session" + "Rear camera · 720p" ·
+  round glass Switch camera (only with two cameras; the camera label is no longer a button); `ViewfinderCorners` 74 dp
+  under the top row (≤318 tall, never into the controls); a glass strip with Stopwatch / Countdown / Pomodoro
+  (`SegmentedChips(onCamera)`: 2 dp apart, unselected without a fill) that changes the stored timer at once
+  (`selectTimer`); the timer line (`timerSummary`: "25 min focus · 5 min rest · 4 rounds", "1½ hours of focus · ends by
+  itself", "Open-ended · stop when you feel done") with a down mark opens the options; side buttons the stored sound
+  (its icon sage unless Silence, label its name, opens the options as in the drawing's link) and Options; `StartButton`
+  (90 white ring, 74 sage radial, glow). Swipe up still opens the options.
+- In session: `SessionShade`; `LivePill` (36, glass, sage dot; grey when paused or saving), the timer 86/92
+  (`StoicType.SessionTimer`), the line (problems, "Paused while you were away" etc. unchanged, 16/22 OnCamera),
+  Pomodoro's rounds as a `SegmentBar` 214 wide (`RecordHeading.rounds` = `RoundsBar(count, done, part)`: rounds done,
+  then the share of the current one; full after all rounds; at a break the finished round is full); the sound pill
+  (glass, "Rain sounds" / "Sound off", TalkBack "Rain sounds, turn off"), Pause (86 glass; Resume with a play mark when
+  paused) and Stop (86 sage radial + glow, dark 29 dp square), "^ Options".
+- Resting screen (replaces the old near-black overlay with pill + timer): pure black, "Recording" 14/19 Muted with an
+  8 dp `RestingAccent` dot (grey when not recording), the time 86/92 Regular Muted (`RestingTimer`), the rounds bar 4 tall
+  at 50%; on a break "On a break" + the break's time. TalkBack: "Recording, 37 minutes 24 seconds. Tap to wake"
+  (`spokenClock`; its tap wakes the screen through `RecordActions.onWake`). Dimming rules unchanged (5 s, 0.01).
+- Take a break: a bottom sheet now (`BreakSheet`, scrim `ScrimCamera`): "Take a break" + "Choose how long to pause
+  recording." (`StoicSheet(subtitle)`), three `OptionTile`s (112 tall, "5" 34/40 + " min", arrow circle; the last
+  length taken is sage with the glow). The old floating menu with its pointer is gone.
+- Break page (`BreakPage`): the radial `BreakShade` (an ellipse 90% × 60% round 42% down), "On a break" + the line,
+  `TickRing` (`RoundParts.kt`: 60 ticks from the top clockwise, radii 126–144/148, 3.5 dp; `BreakScreen.Countdown.ticksLeft`
+  = the share of the break left × 60, rounded up, so a tick goes grey after each 1/60), "04:32" 72/76 (`BreakTimer`, one
+  text, no digit boxes) + "of 5 min" (the picked length comes from `lastBreakMinutes`; Pomodoro's from the plan), "Stretch,
+  drink some water, look far away.", glass "Resume now" / "Keep going" (long break). Break complete: the same page, every
+  tick sage, "00:00", "Resume whenever you're ready.", sage "Resume recording".
+- Options sheet (`RecordPreferences.kt`): Timer (tabs 44 + `timerSteppers`: Pomodoro Focus / Rest / Rounds tiles 74
+  tall, "25" + "min", up-down mark, TalkBack "Focus: 25 min. Tap to change", a tap steps the value as before; Countdown one
+  "Length" tile across the row; Stopwatch "Open-ended. Stop when you feel done."; hidden in session), Sound (four tiles 82
+  tall, the chosen one sage 13% + a 1.5 dp Accent ring), a card with the three rows (`PreferenceRow(icon)`: moon, padlock,
+  dim; 66 tall; 13/17 Muted detail; 8 dp before the switch so "Silence notifications while recording" fits one line on
+  384 dp), Done. `StoicToggle` reserves only its drawn 50 dp when the row handles the tap (Settings' rows too, 3.5 dp).
+- Not drawn, restyled (stills): Countdown / Stopwatch strip and steppers, the options in session and on Android 9, a
+  Stopwatch / Countdown session (no sound = no pill), paused, away, camera problem, sound off, saving, resting on a break,
+  Pomodoro short / long break, Do Not Disturb sheet (also pinned), Lock mode sheet, the camera permission and low-storage
+  notices (Background, BodyLarge Ink, Sage + Dark buttons).
+- Shared: `CameraControls.kt` rewritten (`CameraScrim(brush)`, `Modifier.cameraGlass`, `CameraRoundButton`,
+  `CameraSideButton`, `StartButton`, `PauseButton`, `StopButton`, `LivePill`, `SoundPill`, `OptionsLink`,
+  `ViewfinderCorners`; the old Start/Pause/Stop/RecordingPill/SwipeUpHint are gone); `RoundParts.kt` (`SegmentBar`,
+  `TickRing`); kit icons through `StoicIcons.kit(KitIcon, size, stroke)` (paths copied from `kit.mjs`: Close, Flip,
+  Sliders, Rain, Silence, LoFi, Cafe, Pause, Up, Down, Arrow, Moon, Padlock, Dim, UpDown); `StoicCameraColors` = Momentum's
+  (glass, shades, corners, ring and glows, segment, break shade, ticks, resting) plus Frame / Text / PauseFill /
+  TemplateBase / TemplateCaps that Studio still reads until M5; `StoicType.SessionTimer`, `RestingTimer`, `TimerLine`,
+  `BreakTimer` 72/76, `OptionTile` 34/40; `StoicSheet` close 44 dp.
+- Debug: `adb shell am start -S -n com.ayan.keepup/.debug.RecordStillActivity --es show <state>` draws Record over a plain
+  placeholder (no camera): ready, readycountdown, readystopwatch, prefs, prefscountdown, prefsstopwatch, prefssession,
+  prefsold, session, stopwatch, countdown, paused, away, problem, soundoff, saving, resting, restingbreak, breaksheet,
+  break, shortbreak, longbreak, complete, dnd, dndpinned, lock, permission, lowstorage.
+- Checks: build + 427 unit tests (`TimerDetailTest` for the strip line and steppers, `BreakScreenTest` ticks and lengths,
+  `RecordHeadingTest` rounds bar and spoken time). Contrast: every new text pair ≥7:1 on known backgrounds (text over the
+  live camera sits on the drawn shades). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-M4\app-data.tar`),
+  checked by on-screen texts, window brightness and touch bounds only (no Record screenshots): Close and Switch camera
+  48 dp, side buttons 56 dp; Switch camera → "Rear camera · 720p"; the strip → Countdown "3 hours of focus · ends by
+  itself" → Pomodoro again; swipe up, the timer line and the sound button each open the options, Done closes; Start →
+  "Recording", "Round 1 of 2 · 1 min left"; untouched 5 s → `sbrt=0.01` + "Recording, 13 seconds. Tap to wake"; a tap
+  wakes it; Pause → the sheet (5 / 10 / 15 minutes) → its close; the round ended by itself → "On a break", "Recording is
+  paused. Round 2 starts by itself.", "00:30", "of 1 min", "Resume now"; the break dimmed ("On a break, 14 seconds. Tap
+  to wake"); round 2 began by itself; a tap on the dimmed screen only wakes it (Stop needed a second tap, as designed);
+  Stop → the record celebration → studio → Discard session; Record's Close → Progress. Afterwards: settings file
+  byte-identical (restored: camera lens and timer taps), every table identical (only `sqlite_sequence` moved), the same
+  thumbnails and time-lapses, no recordings left; export check 103 of 103 byte-identical, `files/exportstills` deleted.
+  Stills (scratchpad, may be cleared): `m4-cmp1.png`, `m4-cmp2.png` (drawings beside the phone), `m4-sheet-a.png` … `-d.png`.
+M5 (built 25 Dec 2026, waiting for "next"): Studio, Creating, Time-lapse studio, share, celebration, sticker editor (drawings 04–04f).
+- Studio tab (`StudioGrid.kt`): `studioPage(sections)` (`StudioText.kt`) takes the newest clip out as the Latest card and
+  leaves it out of the grid (empty sections dropped; the captions still count every session). Latest: 300 tall, radius 28,
+  photo at 50% / 58% (`SessionPhoto(alignment)`), `LatestShade` + `PictureRing`, "Latest" sage pill, clip pill 32, the 64 dp
+  `PlayMark` (`StudioParts.kt`), title + "Dec 22 · Study", time 28/34 Accent. Sections: `SectionHeading` + `HeadingNote`;
+  grid 2 columns, gaps 20 / 10; `ClipCard`: photo 206 tall, radius 24, `ClipShade`, `ClipRing`, length pill 28 (`PillSmall`),
+  time 24/30 (`ClipTime`), title 16/22 SemiBold, date 13/17 Muted. Not ready: `MakingVeil` + `ClipStatus` (Making = "Making…
+  N%" + an 8 dp bar, as drawn; Not made / Failed / No video keep today's texts; the second line is Ink, as Soft falls to
+  3.3:1 over a bright photo). Empty: ContentCard "No time-lapses yet".
+- Time-lapse studio (`TimelapseStudioScreen.kt`, `StudioParts.kt`): `StudioHead` (round glass back 48, "Time-lapse studio"
+  + subtitle, clip pill 32); tabs 44; `TemplateCarousel` (372 tall; the middle 206×366 for video, 256×320 for post and
+  sticker, 2 dp Accent ring + 7 dp `TemplateRing` + `PlayerShadow`; side stills at 168/206 scale and
+  `CAROUSEL_SIDE_ALPHA` 0.42, tucked 2 dp under the middle, left = previous, right = next, going round
+  (`carouselNeighbour`); 48 dp swipe; TalkBack "Previous" / "Next" actions, the sides hidden from it; only the middle one
+  plays (`TemplatePreview`); the sides are `TemplateStill` / `PostPicture` / `StickerStage`). Under it: 4 equal
+  `ChoiceChip(fillWidth)` (Video, Post); Sticker: the layout chips + "Ink" + Light / Dark ink. `StatsCard` (3 columns with
+  lines, "Pause" for one: `pausesLabel`), `QualityCard` (`ScoreRing` 62, `scoreFraction`), `MilestonesCard` (not drawn: 66
+  dp rows, badge in a sage ring, a star for a record, "Sticker"), `TitleNoteCard` (66 dp rows), the warning in a card,
+  "Category" 18/23 + chips, "Discard session" 48 tall. Fixed bottom (`StudioActions`): a fade to the background over 58 dp,
+  the share line, "Share video" / "Share post" / "Add to a photo or video" (sage 56) and a **round 56 dp Save button**
+  (README "New behaviour" 6; TalkBack "Save MP4 / PNG / sticker PNG to your gallery"; the same `viewModel.save()` as the
+  sheet's Save row). The "MP4 · 9:16 vertical" caption is gone. The page scrolls below the status bar.
+- Creating (04b): `CreatingPage` (head without the pill) + `CreatingTimelapse(…, thumbnailPath, footer)`: picture at most
+  206×366 (shrinks on short screens), dim above the part made (`CreatingDim` = saturation 0.7 × brightness 0.42), full
+  colour below, a 3 dp Accent line with `CreatingLineGlow`; "57%" 56/60 (`BigPercent`), title, line; the note at the
+  bottom with Discard under it. Failed / No video: the same page, no percent, "Try again" / "Done".
+- Share sheet (04e): `Destination(title, description, KitIcon, target)`; 68 dp rows with dividers, 44 dp tiles (the first
+  sage, the others `ShareTile`), chevron, close 44. Recap's card list uses it too (ShareInstagram*/WhatsApp*/Neutral* gone).
+- Celebration (04f): `Modifier.celebrationSurface` (radial light over `CelebrationBase`, edge, specks, rim) +
+  `CelebrationShadow`; 104 dp `roundSage` disc with a 9 dp `StarHalo` and `StarGlow`, a filled star for a record or the
+  badge for a milestone; "New record" / "Milestone" (`StatusStrong` Accent), title 28/34, detail Soft; further cards as rows;
+  "Make a sticker" (sage 54) over "Nice" (dark 54).
+- Sticker editor (not drawn): `StudioHead` "Add your sticker" / "Over your own photo or video" (back closes it), Story /
+  Post 44, frame radius 24 with `PictureRing`, hint Muted, Dark buttons 48 (the long one 1.3× wider), Share sage 56.
+- Shared: `RoundIconButton`, `ScoreRing`, `ChoiceChip(fillWidth)` (48 dp touch, 44 drawn, ring `ChipRing`), `kitFilled(KitFill
+  .Play/.Star)`, kit icons Back, Next, Share, More, Download, Camera, Clip, Chat, Photo, Plus; `SessionPhoto(alignment,
+  colorFilter)`; `roundSage` is public in `SurfaceModifiers.kt`. Tokens: StoicColors ClipShade, LatestShade, ClipRing,
+  PictureRing, ClipPill, PlayFill, PlayRing, MakingVeil, MakingTrack, ChipRing, ScoreTrack, ShareTile; StoicSurfaces
+  PlayerShadow, CAROUSEL_SIDE_ALPHA, CREATING_BRIGHTNESS/SATURATION, CreatingLineGlow, PictureShadow, Celebration*, StarHalo,
+  StarGlow; type BigPercent, ClipTime, PillSmall, StatusStrong. Removed: `StoicCameraColors` Frame / Text / PauseFill /
+  TemplateBase / TemplateCaps, `TemplateTile`, the old share tile tokens.
+- Debug: `adb shell am start -S -n com.ayan.keepup/.debug.StudioStillActivity --es show <state>` (grid, latestmaking, empty,
+  creating, creatingstart, failed, novideo, video, post, sticker, stickerdark, saving, saved, warning, milestones, share,
+  sharepost, celebration, milestone, twocards, editor, editorpost, editorempty): made-up sessions, pictures drawn from the
+  tokens into `cache/studiostill` (delete it afterwards); the player gets a missing file, so it keeps the picture.
+- Checks: build + 431 unit tests (4 new in `StudioTextTest`: `studioPage` twice, `carouselNeighbour`, `pausesLabel` /
+  `scoreFraction`). Touch: every target ≥48 dp (uiautomator cuts the window at 2173 px, so the bottom row reads short
+  there). Contrast: new text pairs ≥5:1 on known backgrounds; text over photos sits on the drawn shades (worst case, a
+  white photo: pills 6.2:1, clip status lines 5.3:1). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-25-before-M5\app-data.tar`),
+  checked by texts only on Record and the real studio: front → rear camera; a 1 m 17 s Pomodoro session (round 1, break,
+  Resume now, Stop) → "New record · Longest session yet" → Nice → studio "15s clip"; swipe Halo → Film (chip and preview);
+  Save MP4 (round button) → `Movies/Stoic/stoic_20261225_0139.mp4` 720×1280, 15.0 s, 8.0 MB; Photo post → Save PNG →
+  1080×1350, 1.76 MB; Sticker → Save sticker PNG → `… (1).png` 1080×964, 121 kB; share sheet and editor opened and closed;
+  Discard. The three files deleted from MediaStore by ID (folders empty again); every table identical (only
+  `sqlite_sequence` moved); settings restored byte-identical; same thumbnails and time-lapses; no recordings left; real
+  Studio tab: Latest = the newest, "Earlier · 5 sessions" with the other 4. Export check 103 of 103 byte-identical,
+  `files/exportstills` deleted. Seen, not changed: the record line "1m · up from 1m" (old rounding in the record text).
+  Stills (scratchpad, may be cleared): `m5/m5-drawn-sheet.png`, `m5/m5-notdrawn-a.png`, `m5/m5-notdrawn-b.png`.
+
 ## UI designs — the UI must match these EXACTLY
+**Replaced** (24 Dec 2026): the UI follows `ui design/momentum/` (see "Momentum look" above). Kept for history.
 All designs live in **`ui design/`** (repo root, note the space):
 
 | Screen                    | PNG (the look)           | HTML (source of truth) | Phase |
@@ -145,6 +438,7 @@ Dark (recording): body text `#D8D1C4`, secondary text `#B8B0A2`, raised surface
 - Touch targets must be at least 48 dp even where the mockup draws 44 dp: enlarge the hit area and keep the drawn size.
 
 ## Design tokens ("study aesthetic")
+**Replaced**: Momentum's tokens (`StoicColors.kt`, README section 3) since M1. Kept for history.
 Light theme:
 
 | Token        | Hex       |
@@ -1219,9 +1513,20 @@ dependency). Full guide: `docs/app-distribution.md`.
     best day, sessions, streak, compared with last week), offline and without an account too; signed in, one card per study
     group (group total vs its goal, my hours, my rank). **Only you + totals** on the shared group card: group name, total vs
     goal, my hours and rank ("2nd of 6"); no other member's name leaves the app.
-    Done (24 Dec 2026; the owner called it finished and committed it). No Figma frames (emulator stills). Not done: the
-    emulator re-check of the snapshot fix below (unit-tested; the emulators were stopped when the PC ran low on memory) and an
-    F62 install of the final build. **The privacy policy's weekly wrap text is not deployed yet** (ask before deploying).
+    Done (24 Dec 2026; the owner called it finished and committed it as cc353dc). No Figma frames (emulator stills).
+    Finished afterwards (24 Dec, the owner's request): the snapshot fix re-checked on the Android 9 emulator (emulator started
+    with `-memory 2048` and the Firebase emulators with `JAVA_TOOL_OPTIONS=-Xmx512m`, as the PC had ~3.3 GB free): Maya 600 min,
+    Leo 95, Priya 240, Sam 2 min, goal 20 h; Sunday 18:05 → saved 56,223 s; `friends.mjs newweek Priya` → run again → still
+    56,223 s (before the fix: 41,823); Monday 07:01 → still 56,223 s, next run 2027-01-03 18:00; the wrap's group card "Night
+    Owls: 15h 37m of 20h together … Your place 4th of 4 · Goal 4h 22m short", 9 cards. A saved week of another (made-up) account
+    stays in `group_weeks` but is never shown (the wrap filters by uid). Emulators shut down, `auto_time` back to 1, logs deleted.
+    F62: backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-C19-install\app-data.tar` (the whole app folder), the final
+    build installed over the old one (data kept); Progress (no wrap card on a Thursday), Ranks, Studio, Profile ("Your Year in
+    Focus 2026 is ready"), Recaps ("Weeks · Week of Dec 7") → the week's 8 cards (no group: no group card), Settings' Weekly wrap
+    switch off/on stored as `weekly_wrap_alert`, the OPEN_WRAP intent → that week; no crash. The job stays off on the F62
+    (notifications not allowed, no group): as designed. Settings file put back byte-identical, every table identical. Note: the
+    trophies card counts records only from sessions of ≥1 min (`RecordsCalculator.MIN_SECONDS`), so "Most sessions in a week 1
+    session" while the week had 5. Hosting deployed the same day (owner's OK): live /privacy byte-identical to the repo.
     - Domain: `model/WeeklyWrap.kt` (`GroupWeek`: group, Monday, own uid, goal, seconds per member ID, savedAt; total, mine,
       memberCount, `myRank` = 1 + members with more; `WrapNotice`). `usecase/WeeklyWrap.kt`: `WeeklyWrap` (a week's wrap opens
       on its Sunday at 18:00; `freshWeek` = this week's from Sunday 6 pm, last week's all of Monday; Recaps lists the last 8
@@ -1269,6 +1574,7 @@ dependency). Full guide: `docs/app-distribution.md`.
 
 ## Redesign to "Stoic" (owner decisions, 14 Dec 2026)
 **Status (22 Dec 2026): redesign complete (R1–R9 done; R8's choices approved by the owner: "ok do it all"); old design system deleted. Next: Phase 4 Tier 1.**
+**Since 24 Dec 2026 the look follows `ui design/momentum/` (see "Momentum look"), not the Figma file or the tokens below.**
 New designs in Figma: https://www.figma.com/design/eFDQDFZSdLIUCTHEIiDv7p/Untitled (22 frames, one page).
 Read exact values with the claude.ai Figma connector (`get_design_context` per frame; signed in, no `/mcp`
 needed). The file has no Figma variables: the tokens below were taken from the frames' code.
@@ -1651,8 +1957,9 @@ request ("publish the app in distribution"); hosting deployed the same day, so h
 Every later upload needs the owner's OK. C17 (rules tests on the emulator + the app with made-up friends on the Android 9
 emulator) done (approved 24 Dec with "next", committed as 916750b); banners now queue in order (the owner's request with
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
-banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, the owner called it
-finished; policy not deployed yet). Part C complete.** Goal: Strava's features that make sense for focus/study
+banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
+cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Next: the Momentum look (M1–M9, see
+"Momentum look"), then Tier 2.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -1668,9 +1975,9 @@ Order:
 - Finish the redesign: R7 (Productivity, then the Studio grid; no Room migration needed, see R7a), R8 (Profile,
   Settings, About), R9 (onboarding).
 - Then Tier 1 (T1–T9) → A3/A4 (DND, Lock) → A6 (widget) → Part B (release) → Part C (C13–C19) →
-  Tier 2 (S1–S8) → Tier 3 only when the owner asks.
+  the Momentum look (M1–M9, owner 24 Dec 2026) → Tier 2 (S1–S8) → Tier 3 only when the owner asks.
 - Rules for every step: any screen or sticker layout not in the Figma file is first proposed as frames in the
-  Figma file (Figma MCP) in the Stoic style and approved before code; build + tests; check on the F62; wait
+  Figma file (Figma MCP) in the Stoic style and approved before code (since Momentum: a still picture in the Momentum style); build + tests; check on the F62; wait
   for "next"; never commit. Everything keeps working offline without an account.
 
 ### Tier 1: offline, no account (Room v3→v4, one migration in T1)

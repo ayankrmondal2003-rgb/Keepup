@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window background before Compose draws: the Stoic background (StoicColors.Background). -->
-    <color name="app_background">#F8F8F2</color>
-    <!-- App icon (B7): StoicColors.Primary behind StoicColors.Background. -->
+    <!-- Window background before Compose draws, and the Android 12+ splash: StoicColors.Background. -->
+    <color name="app_background">#0A0C0A</color>
+    <!-- App icon (B7): unchanged by Momentum (the owner's wish). -->
     <color name="icon_background">#3E5846</color>
     <color name="icon_symbol">#F8F8F2</color>
-    <!-- Android's own time picker (quiet hours, C16): StoicColors.Primary, Tint and Ink. -->
-    <color name="picker_primary">#3E5846</color>
-    <color name="picker_tint">#E8EEE4</color>
-    <color name="picker_ink">#252D26</color>
+    <!-- Android's own time picker (quiet hours, C16), dark: StoicColors.Accent, Surface, Ink, Raised, Sheet. -->
+    <color name="picker_primary">#AAD6AE</color>
+    <color name="picker_tint">#141714</color>
+    <color name="picker_ink">#F3F9F3</color>
+    <color name="picker_header">#202720</color>
+    <color name="picker_background">#101410</color>
 </resources>

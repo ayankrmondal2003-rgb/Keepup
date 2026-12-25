@@ -1,6 +1,10 @@
 package com.ayan.keepup.feature.progress
 
+import com.ayan.keepup.core.util.formatStudyTime
+import com.ayan.keepup.domain.model.TimerMode
+import com.ayan.keepup.domain.model.TimerSettings
 import com.ayan.keepup.domain.usecase.ProductivityRange
+import com.ayan.keepup.feature.record.countdownLength
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -40,22 +44,42 @@ fun changeText(percent: Int, range: ProductivityRange): String {
 /** "6 days", "1 day", "0 days". */
 fun daysText(days: Int): String = if (days == 1) "1 day" else "$days days"
 
-/** Hours on the chart's axis, rounded up to a tidy top value: 2, 4, 6, 8 … up to 24, then 10s, then 50s. */
-fun chartTopHours(maxSeconds: Long): Int {
-    val hours = maxSeconds / 3600.0
-    val step = when {
-        hours <= 24 -> 2
-        hours <= 200 -> 10
-        else -> 50
-    }
-    return maxOf(step, (kotlin.math.ceil(hours / step) * step).toInt())
+/** The date above the headline: "Saturday, Dec 19". */
+fun todayLine(date: LocalDate): String =
+    "${date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}, ${monthShort(date)} ${date.dayOfMonth}"
+
+/** Under the all-time total: "Since September 14", with the year when it isn't this year. */
+fun sinceText(first: LocalDate, today: LocalDate): String =
+    if (first.year == today.year) "Since ${monthFull(first)} ${first.dayOfMonth}" else "Since ${monthFull(first)} ${first.dayOfMonth}, ${first.year}"
+
+/** Top right of All time: the year(s) its months cover, "2026" or "2025–2026". */
+fun chartYears(first: LocalDate, last: LocalDate): String =
+    if (first.year == last.year) "${first.year}" else "${first.year}–${last.year}"
+
+/** All time's best day: "Friday, Dec 18", with the year when it isn't this year. */
+fun bestDayDate(date: LocalDate, today: LocalDate): String {
+    val day = "${date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}, ${monthShort(date)} ${date.dayOfMonth}"
+    return if (date.year == today.year) day else "$day, ${date.year}"
 }
 
-/** "Best day: Friday · 8h" (week) or "Best day: Dec 14 · 2h 40m" (month, all time). */
-fun bestDayText(range: ProductivityRange, date: LocalDate, seconds: Long): String {
-    val day = if (range == ProductivityRange.WEEK) date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-    else "${monthShort(date)} ${date.dayOfMonth}"
-    return "Best day: $day · ${shortDuration(seconds)}"
+/** The month's bubble: "Fri 18 · 6h 40m". */
+fun monthBubble(date: LocalDate, seconds: Long): String =
+    "${date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${date.dayOfMonth} · ${formatStudyTime(seconds)}"
+
+/** Month's third tile: focus per active day, "4h 20m" ("0m" without any). */
+fun perActiveDay(totalSeconds: Long, activeDays: Int): String =
+    formatStudyTime(if (activeDays > 0) totalSeconds / activeDays else 0)
+
+/** Next to "Activity": "15 of 19 days" (days with focus of the month's days so far). */
+fun activeDaysOf(active: Int, days: Int): String = "$active of $days ${if (days == 1) "day" else "days"}"
+
+/**
+ * The start card's timer: "Pomodoro · 4 × 25 min", "Countdown · 3 hours", "Stopwatch · open-ended".
+ */
+fun timerLine(timer: TimerSettings): String = when (timer.mode) {
+    TimerMode.Stopwatch -> "Stopwatch · open-ended"
+    TimerMode.Countdown -> "Countdown · ${countdownLength(timer.countdownMinutes)}"
+    TimerMode.Pomodoro -> "Pomodoro · ${timer.rounds} × ${timer.focusMinutes} min"
 }
 
 /** Short duration for running text: "8h", "2h 40m", "40m", "30s". */
@@ -94,6 +118,9 @@ fun hourWindow(start: Int, hours: Int): String {
     return if (aPart == bPart && end > Math.floorMod(start, 24)) "$a–$b $bPart" else "$a $aPart–$b $bPart"
 }
 
-/** "Most focus on Mondays · 5–7 pm". */
+/** The heatmap's best weekday, plural: "Mondays". */
+fun weekdayPlural(day: DayOfWeek): String = "${day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}s"
+
+/** "Most focus on Mondays, 5–7 pm" (the line above the heatmap, as TalkBack reads it). */
 fun heatmapCaption(bestDay: DayOfWeek, bestHour: Int, windowHours: Int): String =
-    "Most focus on ${bestDay.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}s · ${hourWindow(bestHour, windowHours)}"
+    "Most focus on ${weekdayPlural(bestDay)}, ${hourWindow(bestHour, windowHours)}"

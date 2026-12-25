@@ -47,7 +47,7 @@ fun StoicPushedPage(
     Column(
         modifier
             .fillMaxSize()
-            .background(StoicColors.Background)
+            .stoicPage()
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
@@ -65,11 +65,11 @@ fun StoicPushedPage(
                     .clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(40.dp).clip(StoicShapes.Pill).background(StoicColors.Tint), contentAlignment = Alignment.Center) {
-                    Icon(StoicIcons.Back, contentDescription = "Back", tint = StoicColors.Primary)
+                Box(Modifier.size(40.dp).clip(StoicShapes.Pill).background(StoicColors.RoundButton), contentAlignment = Alignment.Center) {
+                    Icon(StoicIcons.Back, contentDescription = "Back", tint = StoicColors.Ink)
                 }
             }
-            Text(title, style = StoicType.StudioTitle, color = StoicColors.Ink)
+            Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
         }
         Column(
             Modifier

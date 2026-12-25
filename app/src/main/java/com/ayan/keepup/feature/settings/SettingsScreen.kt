@@ -206,8 +206,8 @@ private fun SettingsContent(
             }
             when {
                 state.account != null ->
-                    StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, enabled = !state.signingOut && !state.deleting)
-                state.accountAvailable -> StoicButton("Sign in", onSignIn, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
+                    StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, enabled = !state.signingOut && !state.deleting)
+                state.accountAvailable -> StoicButton("Sign in", onSignIn, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark)
                 else -> accountNote(available = false)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
             }
             // Part C step 18: a quiet link under Sign out; the dialog says what goes and what stays.
@@ -262,7 +262,7 @@ private fun SettingsContent(
             }
             StoicButton(
                 "Clean up now", onCleanUp, Modifier.fillMaxWidth(),
-                color = StoicButtonColor.Soft,
+                color = StoicButtonColor.Dark,
                 enabled = state.keep != KeepFullRecordings.FOREVER && !state.cleaning,
             )
             cleanupMessage(state.keep, state.cleaning, state.lastCleanup)?.let {
@@ -291,7 +291,7 @@ private fun NotificationsCard(state: SettingsUiState, actions: NotificationActio
         CardHeading("Notifications", if (signedIn) NOTIFICATIONS_BODY else NOTIFICATIONS_BODY_SIGNED_OUT)
         notificationsOffText(state.notificationAccess)?.let { off ->
             Text(off, style = StoicType.Label, color = StoicColors.Muted)
-            StoicButton(notificationsButtonText(state.notificationAccess), actions.onAllow, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
+            StoicButton(notificationsButtonText(state.notificationAccess), actions.onAllow, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark)
         }
         if (signedIn) {
             AlertChannel.entries.forEach { channel ->
@@ -365,7 +365,7 @@ private fun GroupRow(group: Group, enabled: Boolean, onLeave: () -> Unit) {
             Text(group.name, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(memberCountText(group.memberCount), style = StoicType.BodySmall, color = StoicColors.Muted)
         }
-        TextAction("Leave", enabled = enabled, color = StoicColors.Primary, onClick = onLeave)
+        TextAction("Leave", enabled = enabled, color = StoicColors.Accent, onClick = onLeave)
     }
 }
 
@@ -399,7 +399,7 @@ private fun TimeRow(label: String, time: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = StoicType.BodySmall, color = StoicColors.Muted)
-        Text(time, style = StoicType.BodySmallStrong, color = StoicColors.Primary)
+        Text(time, style = StoicType.BodySmallStrong, color = StoicColors.Accent)
     }
 }
 
@@ -427,7 +427,7 @@ private fun SwitchRow(title: String, body: String, checked: Boolean, enabled: Bo
 private fun AccountRow(account: Account) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(36.dp).clip(StoicShapes.Pill).background(StoicColors.Tint), contentAlignment = Alignment.Center) {
-            Text(accountInitial(account), style = StoicType.RowTitle, color = StoicColors.Primary)
+            Text(accountInitial(account), style = StoicType.RowTitle, color = StoicColors.Accent)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(account.shownName, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)

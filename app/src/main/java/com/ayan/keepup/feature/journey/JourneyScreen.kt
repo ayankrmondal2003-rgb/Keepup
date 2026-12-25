@@ -85,7 +85,7 @@ private fun ColumnScope.JourneyContent(
     // Today in the journey, as the templates will say it.
     val (day, left) = ui.todayStamp
     HeroCard(contentPadding = 16.dp, spacing = 2.dp) {
-        Text("TODAY", style = StoicType.OverlineSmall, color = StoicColors.Primary)
+        Text("TODAY", style = StoicType.OverlineSmall, color = StoicColors.Accent)
         Text("Day $day", style = StoicType.HeroNumber, color = StoicColors.Ink)
         Text(
             listOfNotNull("of ${ui.cleanName.ifEmpty { "your journey" }}", left?.let(JourneyStamp::countdownText)).joinToString(" · "),
@@ -173,14 +173,14 @@ private fun ColumnScope.JourneyContent(
 private fun DateRow(label: String, value: String, actions: List<Pair<String, () -> Unit>>, faded: Boolean = false) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = StoicType.Caption, color = StoicColors.MutedForm)
-            Text(value, style = StoicType.BodySmall, color = if (faded) StoicColors.MutedForm else StoicColors.Ink)
+            Text(label, style = StoicType.Caption, color = StoicColors.Soft)
+            Text(value, style = StoicType.BodySmall, color = if (faded) StoicColors.Soft else StoicColors.Ink)
         }
         actions.forEach { (text, onClick) ->
             Text(
                 text,
                 style = StoicType.LinkSmall,
-                color = StoicColors.Primary,
+                color = StoicColors.Accent,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onClick)

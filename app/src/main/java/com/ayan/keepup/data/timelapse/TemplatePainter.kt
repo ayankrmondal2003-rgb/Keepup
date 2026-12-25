@@ -11,7 +11,7 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.ayan.keepup.R
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
+import com.ayan.keepup.core.designsystem.theme.ShareColors
 import com.ayan.keepup.domain.model.PostTemplate
 import com.ayan.keepup.domain.model.TemplateContent
 import com.ayan.keepup.domain.model.VideoTemplate
@@ -341,20 +341,20 @@ class TemplatePainter(context: Context) {
         private const val SEMIBOLD = 600
         private const val BOLD = 700
 
-        // Colours: the design-system tokens (StoicCameraColors), as ARGB ints for Canvas.
-        private val TEMPLATE_DARK = StoicCameraColors.TemplateBase.toArgb()
-        private val WHITE = StoicCameraColors.Text.toArgb()
-        private val CAPS = StoicCameraColors.TemplateCaps.toArgb()
-        private val DIVIDER = StoicCameraColors.TemplateDivider.toArgb()
-        private val DIAL_RING = StoicCameraColors.DialRing.toArgb()
-        private val FLIP_TILE = StoicCameraColors.FlipTile.toArgb()
-        private val FLIP_SEAM = StoicCameraColors.FlipSeam.toArgb()
-        private val PERFORATION = StoicCameraColors.FilmPerforation.toArgb()
-        private val POST_DIAL_FILL = StoicCameraColors.PostDialFill.toArgb()
-        private val POST_DIAL_TICK = StoicCameraColors.PostDialTick.toArgb()
-        private val STAMP_FILL = StoicCameraColors.StampFill.toArgb()
-        private val STAMP_BORDER = StoicCameraColors.StampBorder.toArgb()
-        private val NOTE_SHADOW = StoicCameraColors.StickerShadow.toArgb()
+        // Colours: the frozen share colours (ShareColors, Momentum M1), as ARGB ints for Canvas.
+        private val TEMPLATE_DARK = ShareColors.TemplateBase.toArgb()
+        private val WHITE = ShareColors.White.toArgb()
+        private val CAPS = ShareColors.TemplateCaps.toArgb()
+        private val DIVIDER = ShareColors.TemplateDivider.toArgb()
+        private val DIAL_RING = ShareColors.DialRing.toArgb()
+        private val FLIP_TILE = ShareColors.FlipTile.toArgb()
+        private val FLIP_SEAM = ShareColors.FlipSeam.toArgb()
+        private val PERFORATION = ShareColors.FilmPerforation.toArgb()
+        private val POST_DIAL_FILL = ShareColors.PostDialFill.toArgb()
+        private val POST_DIAL_TICK = ShareColors.PostDialTick.toArgb()
+        private val STAMP_FILL = ShareColors.StampFill.toArgb()
+        private val STAMP_BORDER = ShareColors.StampBorder.toArgb()
+        private val NOTE_SHADOW = ShareColors.WhiteShadow.toArgb()
 
         // The symbol sits 14.44 % in from the top and bottom, 16.67 % from the sides of its box.
         private const val SYMBOL_INSET_X = 0.1667f

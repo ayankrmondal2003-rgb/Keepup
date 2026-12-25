@@ -109,7 +109,7 @@ private fun ProfileContent(
                     .clickable(role = Role.Button, onClickLabel = "Settings", onClick = onOpenSettings),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(StoicIcons.Settings, contentDescription = "Settings", tint = StoicColors.Primary)
+                Icon(StoicIcons.Settings, contentDescription = "Settings", tint = StoicColors.Accent)
             }
         }
         if (ui == null) return@StoicTabPage
@@ -220,7 +220,7 @@ private fun StreakCard(ui: ProfileUi, onUseFreeze: () -> Unit) {
                 Text(offer.title, style = StoicType.RowTitle, color = StoicColors.Ink)
                 Text(offer.body, style = StoicType.Label, color = StoicColors.Muted)
             }
-            StoicButton("Use streak freeze", onUseFreeze, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
+            StoicButton("Use streak freeze", onUseFreeze, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark)
         } else {
             StreakRow(ui.streakTitle, ui.streakSubtitle, ui.streakPill)
         }
@@ -228,7 +228,7 @@ private fun StreakCard(ui: ProfileUi, onUseFreeze: () -> Unit) {
         StreakRow(ui.weeklyTitle, ui.weeklySubtitle, ui.weeklyPill)
         if (offer == null) {
             StoicDivider()
-            Text(ui.freezeStatus, style = StoicType.Label, color = StoicColors.MutedForm)
+            Text(ui.freezeStatus, style = StoicType.Label, color = StoicColors.Soft)
         }
     }
 }
@@ -263,7 +263,7 @@ private fun TrophyCaseCard(trophies: Trophies, onOpen: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(StoicIcons.Trophy, contentDescription = null, tint = StoicColors.Primary)
+            Icon(StoicIcons.Trophy, contentDescription = null, tint = StoicColors.Accent)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Trophy case", style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1)
                 Text(
@@ -274,7 +274,7 @@ private fun TrophyCaseCard(trophies: Trophies, onOpen: () -> Unit) {
                     maxLines = 1,
                 )
             }
-            Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Primary)
+            Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Accent)
         }
         if (latest.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

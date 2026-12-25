@@ -1,62 +1,79 @@
 package com.ayan.keepup.feature.studio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.ayan.keepup.core.designsystem.component.stoic.BadgeRing
+import androidx.compose.ui.window.DialogProperties
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
+import com.ayan.keepup.core.designsystem.component.stoic.celebrationSurface
+import com.ayan.keepup.core.designsystem.component.stoic.roundSage
+import com.ayan.keepup.core.designsystem.icon.KitFill
+import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.domain.model.MilestoneCard
 
 /**
- * What a session that was just recorded reached (Phase 4 T6; not in Figma, shown as a phone
- * still): the first card big (ring with its badge, or a star for a record), any others as small
- * rows under it, then "Nice" (soft) and "Make a sticker" (dark, opens the Milestone sticker).
+ * What a session that was just recorded reached (Phase 4 T6), drawing 04f: a 104 dp round sage
+ * disc with a star (a record) or the badge ("10h", a milestone), "New record" / "Milestone", the
+ * title and the detail; any further cards as small rows; then "Make a sticker" (sage, opens the
+ * Milestone sticker) over "Nice" (dark). 20 dp from the screen's sides.
  */
 @Composable
 fun CelebrationDialog(cards: List<MilestoneCard>, onMakeSticker: () -> Unit, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) { CelebrationContent(cards, onMakeSticker, onDismiss) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CelebrationContent(cards, onMakeSticker, onDismiss, Modifier.padding(horizontal = 20.dp))
+    }
 }
 
 @Composable
-private fun CelebrationContent(cards: List<MilestoneCard>, onMakeSticker: () -> Unit, onDismiss: () -> Unit) {
+private fun CelebrationContent(cards: List<MilestoneCard>, onMakeSticker: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val first = cards.first()
+    val shape = StoicShapes.Dialog
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .clip(StoicShapes.HeroCard)
-            .background(StoicColors.Background)
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .dropShadow(shape, Shadow(radius = 80.dp, color = StoicSurfaces.CelebrationShadow, offset = DpOffset(0.dp, 30.dp)))
+            .celebrationSurface(shape)
+            .padding(start = 22.dp, end = 22.dp, top = 30.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BadgeRing(first.badge, 96.dp, ring = 2.5.dp, textStyle = StoicType.BadgeLarge)
-        Spacer(Modifier.height(16.dp))
-        Text(caption(first), style = StoicType.Overline, color = StoicColors.Primary)
-        Spacer(Modifier.height(6.dp))
-        Text(first.title, style = StoicType.SectionTitle, color = StoicColors.Ink, textAlign = TextAlign.Center)
+        StarDisc(first)
+        Spacer(Modifier.height(26.dp))
+        Text(caption(first), style = StoicType.StatusStrong, color = StoicColors.Accent)
         Spacer(Modifier.height(4.dp))
-        Text(first.detail, style = StoicType.Body, color = StoicColors.Muted, textAlign = TextAlign.Center)
+        Text(first.title, style = StoicType.PageTitle, color = StoicColors.Ink, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(7.dp))
+        Text(first.detail, style = StoicType.BodyLarge, color = StoicColors.Soft, textAlign = TextAlign.Center)
         if (cards.size > 1) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             StoicDivider()
             cards.drop(1).forEach { card ->
                 Row(
@@ -64,36 +81,72 @@ private fun CelebrationContent(cards: List<MilestoneCard>, onMakeSticker: () -> 
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    BadgeRing(card.badge, 36.dp, textStyle = StoicType.LabelStrong)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(card.title, style = StoicType.RowTitleSmall, color = StoicColors.Ink)
-                        Text(card.detail, style = StoicType.Label, color = StoicColors.Muted)
+                    SmallBadge(card)
+                    Column(Modifier.weight(1f)) {
+                        Text(card.title, style = StoicType.RowTitle, color = StoicColors.Ink)
+                        Text(card.detail, style = StoicType.Label, color = StoicColors.Soft)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(22.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoicButton("Nice", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Soft)
-            StoicButton("Make a sticker", onMakeSticker, Modifier.weight(1f), color = StoicButtonColor.Dark)
+        Spacer(Modifier.height(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StoicButton("Make a sticker", onMakeSticker, Modifier.fillMaxWidth(), color = StoicButtonColor.Sage, height = 54.dp)
+            StoicButton("Nice", onDismiss, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, height = 54.dp)
+        }
+    }
+}
+
+/** The 104 dp round sage disc: a 9 dp sage ring round it and a wide glow; a star for a record, else the badge. */
+@Composable
+private fun StarDisc(card: MilestoneCard) {
+    Box(
+        Modifier
+            .size(104.dp)
+            .dropShadow(CircleShape, Shadow(radius = 60.dp, color = StoicSurfaces.StarGlow))
+            .dropShadow(CircleShape, Shadow(radius = 0.dp, spread = 9.dp, color = StoicSurfaces.StarHalo))
+            .clip(CircleShape)
+            .roundSage(0.38f),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (card.kind == MilestoneCard.Kind.RECORD) {
+            Icon(StoicIcons.kitFilled(KitFill.Star, 50f), contentDescription = null, tint = StoicColors.OnPrimary)
+        } else {
+            Text(card.badge, style = StoicType.BadgeLarge, color = StoicColors.OnPrimary, maxLines = 1)
+        }
+    }
+}
+
+/** A further card's badge: 36 dp, sage ring, the badge or a small star. */
+@Composable
+private fun SmallBadge(card: MilestoneCard) {
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).background(StoicColors.BadgeFill).border(2.dp, StoicColors.Accent, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (card.kind == MilestoneCard.Kind.RECORD) {
+            Icon(StoicIcons.kitFilled(KitFill.Star, 16f), contentDescription = null, tint = StoicColors.Accent)
+        } else {
+            Text(card.badge, style = StoicType.LabelStrong, color = StoicColors.Accent, maxLines = 1)
         }
     }
 }
 
 private fun caption(card: MilestoneCard) = when (card.kind) {
-    MilestoneCard.Kind.MILESTONE -> "MILESTONE"
-    MilestoneCard.Kind.RECORD -> "NEW RECORD"
+    MilestoneCard.Kind.MILESTONE -> "Milestone"
+    MilestoneCard.Kind.RECORD -> "New record"
 }
 
-@Preview(widthDp = 360)
+@Preview(widthDp = 390)
 @Composable
 private fun CelebrationPreview() = StoicTheme {
     CelebrationContent(
         listOf(
-            MilestoneCard("hours_10", MilestoneCard.Kind.MILESTONE, "10h", "10 hours of focus", "Every minute on camera"),
             MilestoneCard("record_longest_session", MilestoneCard.Kind.RECORD, "", "Longest session yet", "2h 40m, up from 2h 05m"),
+            MilestoneCard("hours_10", MilestoneCard.Kind.MILESTONE, "10h", "10 hours of focus", "Every minute on camera"),
         ),
         onMakeSticker = {},
         onDismiss = {},
+        modifier = Modifier.padding(20.dp),
     )
 }

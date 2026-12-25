@@ -87,7 +87,13 @@ fun KeepupNavHost(
     NavHost(navController = navController, startDestination = ProgressRoute) {
         composable<ProgressRoute> {
             TabScaffold(StoicTab.Progress, onSelectTab) {
-                ProductivityScreen(onOpenGoal = { id -> navController.navigate(GoalRoute(id)) }, onOpenWrap = openWeek)
+                ProductivityScreen(
+                    onOpenGoal = { id -> navController.navigate(GoalRoute(id)) },
+                    onOpenWrap = openWeek,
+                    // The streak pill and the picture open Profile; the start card opens Record (it never starts by itself).
+                    onOpenProfile = { onSelectTab(StoicTab.Profile) },
+                    onOpenRecord = { onSelectTab(StoicTab.Record) },
+                )
             }
         }
         composable<RanksRoute> {

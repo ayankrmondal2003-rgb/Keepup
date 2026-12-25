@@ -31,8 +31,8 @@ import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /**
- * A yes/no question in the Stoic look (not in Figma): a light card with radius 16, the
- * question (SemiBold 17), an explanation, then "keep" (soft) and the action (dark).
+ * A yes/no question (Momentum): the sheet's dark green with radius 32, the question (28/34), an
+ * explanation, then "keep" (dark) and the action (sage).
  */
 @Composable
 fun StoicConfirmDialog(
@@ -60,25 +60,24 @@ private fun StoicConfirmContent(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(StoicShapes.HeroCard)
-            .background(StoicColors.Background)
+            .sheetSurface(StoicShapes.Dialog)
             .padding(20.dp),
     ) {
-        Text(title, style = StoicType.SectionTitle, color = StoicColors.Ink)
+        Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
         Spacer(Modifier.height(8.dp))
-        Text(message, style = StoicType.Body, color = StoicColors.Muted)
+        Text(message, style = StoicType.Body, color = StoicColors.Soft)
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoicButton(dismissText, onDismiss, Modifier.weight(1f), color = StoicButtonColor.Soft)
-            StoicButton(confirmText, onConfirm, Modifier.weight(1f), color = StoicButtonColor.Dark)
+            StoicButton(dismissText, onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
+            StoicButton(confirmText, onConfirm, Modifier.weight(1f), color = StoicButtonColor.Sage)
         }
     }
 }
 
 /**
- * Asks for one line of text in the Stoic look (not in Figma): title (SemiBold 17), a
- * [StoicTextField], then Cancel (soft) and [confirmText] (dark, enabled once something is typed,
- * unless [allowBlank]). Used for "New category" and the Profile name.
+ * Asks for one line of text: title (28/34), a [StoicTextField], then Cancel (dark) and
+ * [confirmText] (sage, enabled once something is typed, unless [allowBlank]). Used for
+ * "New category" and the Profile name.
  */
 @Composable
 fun StoicTextInputDialog(
@@ -102,8 +101,8 @@ fun StoicTextInputDialog(
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(StoicShapes.HeroCard).background(StoicColors.Background).padding(20.dp)) {
-            Text(title, style = StoicType.SectionTitle, color = StoicColors.Ink)
+        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
+            Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
             Spacer(Modifier.height(14.dp))
             StoicTextField(
                 value = text,
@@ -118,13 +117,13 @@ fun StoicTextInputDialog(
             if (helper != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(helper, style = StoicType.Label, color = StoicColors.MutedForm, modifier = Modifier.weight(1f))
-                    Text("${text.length} / $maxLength", style = StoicType.Label, color = StoicColors.MutedForm)
+                    Text(helper, style = StoicType.Label, color = StoicColors.Muted, modifier = Modifier.weight(1f))
+                    Text("${text.length} / $maxLength", style = StoicType.Label, color = StoicColors.Muted)
                 }
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Soft)
+                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
                 StoicButton(confirmText, { onConfirm(text) }, Modifier.weight(1f), enabled = ok)
             }
         }

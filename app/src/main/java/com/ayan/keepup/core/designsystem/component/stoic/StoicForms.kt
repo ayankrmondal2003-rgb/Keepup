@@ -3,6 +3,8 @@ package com.ayan.keepup.core.designsystem.component.stoic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,14 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -43,9 +45,9 @@ import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /**
- * Labelled text field from Log in / Sign up: "Email" (SemiBold 13) 7 dp above a 53 dp
- * box (fill #F6F8F3, 1 dp border, radius 11, 15 dp side padding). A [password] field
- * hides its text and shows a "Show" / "Hide" link on the right.
+ * Labelled text field (Momentum): the label 7 dp above a 56 dp box (the darkest fill, a 1 dp
+ * white 12% border that turns sage while the field has focus, radius 20, 16 dp side padding).
+ * A [password] field hides its text and shows a "Show" / "Hide" link on the right.
  */
 @Composable
 fun StoicTextField(
@@ -65,6 +67,8 @@ fun StoicTextField(
     focusRequester: FocusRequester? = null,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     // The text and cursor. Text that is already there (editing a title) starts with the cursor at
     // its end; when the caller changes or trims the text, the cursor moves to the end again.
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
@@ -80,8 +84,9 @@ fun StoicTextField(
             modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
             singleLine = singleLine,
             maxLines = if (singleLine) 1 else 4,
+            interactionSource = interaction,
             textStyle = StoicType.Input.copy(color = StoicColors.Ink),
-            cursorBrush = SolidColor(StoicColors.Primary),
+            cursorBrush = SolidColor(StoicColors.Accent),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             visualTransformation = if (password && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
@@ -89,23 +94,23 @@ fun StoicTextField(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (singleLine) Modifier.height(53.dp) else Modifier.heightIn(min = 53.dp))
+                        .then(if (singleLine) Modifier.height(56.dp) else Modifier.heightIn(min = 56.dp))
                         .clip(StoicShapes.Input)
                         .background(StoicColors.InputFill)
-                        .border(1.dp, StoicColors.BorderForm, StoicShapes.Input)
-                        .padding(horizontal = 15.dp, vertical = if (singleLine) 0.dp else 15.dp),
+                        .border(1.dp, if (focused) StoicColors.Accent else StoicColors.BorderForm, StoicShapes.Input)
+                        .padding(horizontal = 16.dp, vertical = if (singleLine) 0.dp else 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {
-                        if (value.isEmpty()) Text(placeholder, style = StoicType.Input, color = StoicColors.MutedForm)
+                        if (value.isEmpty()) Text(placeholder, style = StoicType.Input, color = StoicColors.Muted)
                         innerTextField()
                     }
                     if (password) {
                         Text(
                             if (revealed) "Hide" else "Show",
                             style = StoicType.LinkSmall,
-                            color = StoicColors.Link,
+                            color = StoicColors.Accent,
                             modifier = Modifier.clickable(role = Role.Button) { revealed = !revealed },
                         )
                     }
@@ -116,8 +121,8 @@ fun StoicTextField(
 }
 
 /**
- * "Log in | Sign up" tabs: each half is 47 dp tall over a 2 dp underline (#42614C when
- * selected, #D7DFD5 otherwise); label SemiBold 14 (selected) or Medium 14.
+ * Two underlined tabs: each half is 47 dp tall over a 2 dp underline (sage when selected, white
+ * 12% otherwise); the label light when selected, softer otherwise.
  */
 @Composable
 fun UnderlineTabs(
@@ -139,7 +144,7 @@ fun UnderlineTabs(
                     Text(
                         label,
                         style = if (selected) StoicType.ButtonSmall else StoicType.TabUnselected,
-                        color = if (selected) StoicColors.PrimaryDark else StoicColors.MutedForm,
+                        color = if (selected) StoicColors.Ink else StoicColors.Soft,
                     )
                 }
                 Box(
@@ -147,27 +152,27 @@ fun UnderlineTabs(
                         .fillMaxWidth()
                         .height(2.dp)
                         .clip(StoicShapes.Pill)
-                        .background(if (selected) StoicColors.Link else StoicColors.BorderForm),
+                        .background(if (selected) StoicColors.Accent else StoicColors.BorderForm),
                 )
             }
         }
     }
 }
 
-/** A right-aligned SemiBold 13 link: "Forgot password?". */
+/** A sage link: "Forgot password?". */
 @Composable
 fun FormLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Text(
         text,
         style = StoicType.RowTitleSmall,
-        color = StoicColors.Link,
+        color = StoicColors.Accent,
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
 
 @Preview(widthDp = 390)
 @Composable
-private fun StoicFormsPreview() = StoicPreview(background = StoicColors.FormSheet) {
+private fun StoicFormsPreview() = StoicPreview(background = StoicColors.Sheet) {
     var tab by remember { mutableIntStateOf(0) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("secret") }

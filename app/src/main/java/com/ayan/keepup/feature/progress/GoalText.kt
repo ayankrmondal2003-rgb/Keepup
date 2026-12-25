@@ -20,6 +20,9 @@ data class GoalRowUi(
     val title: String,
     /** "14h 20m of 20h". */
     val amount: String,
+    /** The two parts of [amount]: "14h 20m" and "20h". */
+    val done: String,
+    val target: String,
     /** "5h 40m to go · 4 days left" or "Goal reached". */
     val status: String,
     val fraction: Float,
@@ -54,6 +57,8 @@ fun goalRow(progress: GoalProgress, today: LocalDate): GoalRowUi = GoalRowUi(
     id = progress.goal.id,
     title = goalTitle(progress.goal),
     amount = goalAmount(progress.seconds, progress.goal.targetMinutes),
+    done = formatStudyTime(progress.seconds),
+    target = formatGoal(progress.goal.targetMinutes),
     status = goalStatus(progress, today),
     fraction = progress.fraction,
     reached = progress.reached,

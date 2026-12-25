@@ -16,13 +16,13 @@ import com.ayan.keepup.core.designsystem.theme.GoogleBrandColors
  * `Icon(StoicIcons.Close, tint = …)`: the tint replaces the black used here.
  */
 object StoicIcons {
-    // ---- Bottom bar (18 dp, stroke 1.1625) ---------------------------------------------
+    // ---- Bottom bar (Momentum: 22 dp, stroke 1.6, on Figma's 18-unit paths) ------------
     val NavProgress: ImageVector by lazy {
-        strokeIcon("NavProgress", 18f, 1.1625f, "M3 14.25H15M4.5 11.25V8.25M9 11.25V3.75M13.5 11.25V6")
+        navIcon("NavProgress", "M3 14.25H15M4.5 11.25V8.25M9 11.25V3.75M13.5 11.25V6")
     }
     val NavRanks: ImageVector by lazy {
-        strokeIcon(
-            "NavRanks", 18f, 1.1625f,
+        navIcon(
+            "NavRanks",
             "M12 3.75C12.5967 3.75 13.169 3.98705 13.591 4.40901C14.0129 4.83097 14.25 5.40326 14.25 6" +
                 "C14.25 6.59674 14.0129 7.16903 13.591 7.59099C13.169 8.01295 12.5967 8.25 12 8.25" +
                 "M1.5 15V13.5C1.5 12.5054 1.89509 11.5516 2.59835 10.8483C3.30161 10.1451 4.25544 9.75 5.25 9.75" +
@@ -33,18 +33,18 @@ object StoicIcons {
         )
     }
     val NavRecord: ImageVector by lazy {
-        strokeIcon(
-            "NavRecord", 18f, 1.1625f,
+        navIcon(
+            "NavRecord",
             "M9 2.25A6.75 6.75 0 1 0 9 15.75A6.75 6.75 0 1 0 9 2.25Z",
             "M9 6.75A2.25 2.25 0 1 0 9 11.25A2.25 2.25 0 1 0 9 6.75Z",
         )
     }
     val NavStudio: ImageVector by lazy {
-        strokeIcon("NavStudio", 18f, 1.1625f, "M3 7.5H15M6 3.75L8.25 7.5M10.5 3.75L12.75 7.5M3 3.75H15V14.25H3V3.75Z")
+        navIcon("NavStudio", "M3 7.5H15M6 3.75L8.25 7.5M10.5 3.75L12.75 7.5M3 3.75H15V14.25H3V3.75Z")
     }
     val NavProfile: ImageVector by lazy {
-        strokeIcon(
-            "NavProfile", 18f, 1.1625f,
+        navIcon(
+            "NavProfile",
             "M3 15.75V14.25C3 13.2554 3.39509 12.3016 4.09835 11.5983C4.80161 10.8951 5.75544 10.5 6.75 10.5" +
                 "H11.25C12.2446 10.5 13.1984 10.8951 13.9017 11.5983C14.6049 12.3016 15 13.2554 15 14.25V15.75",
             "M9 3A3 3 0 1 0 9 9A3 3 0 1 0 9 3Z",
@@ -258,6 +258,78 @@ object StoicIcons {
 
     // ---- builder -------------------------------------------------------------------------------
 
+    /** A bottom bar icon: Figma's 18-unit path drawn 22 dp with a 1.6 dp stroke (Momentum, README 6). */
+    private fun navIcon(name: String, vararg paths: String) = strokeIcon(name, 22f, 1.6f * 18f / 22f, *paths, viewport = 18f)
+
+    /** The streak flame (24 grid, drawn 21 dp, stroke 1.7). */
+    val Flame: ImageVector by lazy {
+        strokeIcon(
+            "Flame", 21f, 1.7f * 24f / 21f,
+            "M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.3-1.9-5.2-3.4-7.1-1.2-1.5-1.8-2.9-1.7-4.7-2.6 1-4.3 3.3-4.2 6.2-1-.5-1.6-1.4-1.8-2.5-1.3 1.7-1.9 3.9-1.9 6.2C5.5 18.3 8.1 21 12 21Z",
+            "M12 21c1.7 0 2.9-1.2 2.9-2.9 0-1.7-1.2-2.6-2.1-4.1-1.7.9-3.7 2.2-3.7 4.2C9.1 19.8 10.3 21 12 21Z",
+            viewport = 24f,
+        )
+    }
+
+    /** A rising line ("18% more than last week"; 24 grid, drawn 17 dp, stroke 1.8). */
+    val Rise: ImageVector by lazy {
+        strokeIcon("Rise", 17f, 1.8f * 24f / 17f, "M4 16.5L9.5 11L13 14.5L20 7.5M15 7.5H20V12.5", viewport = 24f)
+    }
+
+    /** Inside the bar's raised Record button: the kit's camera (24 grid), drawn 26 dp with a 2 dp line. */
+    val RecordCamera: ImageVector by lazy {
+        strokeIcon(
+            "RecordCamera", 26f, 2f * 24f / 26f,
+            "M4 8H7.5L9 5.5H15L16.5 8H20V18.5H4ZM12 9.7A3.3 3.3 0 1 0 12 16.3A3.3 3.3 0 1 0 12 9.7Z",
+            viewport = 24f,
+        )
+    }
+
+    /** "Night Owls ▾": the chevron that opens the group list (24 grid, drawn 17 dp, stroke 1.8). */
+    val Down: ImageVector by lazy { strokeIcon("Down", 17f, 1.8f * 24f / 17f, "M6 9.5L12 15.5L18 9.5", viewport = 24f) }
+
+    /** The chevron at the end of a ranking row (24 grid, drawn 18 dp, stroke 1.6). */
+    val RowNext: ImageVector by lazy { strokeIcon("RowNext", 18f, 1.6f * 24f / 18f, "M9 5.5L15.5 12L9 18.5", viewport = 24f) }
+
+    /** Two people in the group card's icon tile (the kit's "ranks", drawn 23 dp, stroke 1.7). */
+    val GroupTile: ImageVector by lazy {
+        strokeIcon(
+            "GroupTile", 23f, 1.7f * 18f / 23f,
+            "M12 3.75A2.25 2.25 0 0 1 12 8.25M1.5 15V13.5A3.75 3.75 0 0 1 5.25 9.75H6.75A3.75 3.75 0 0 1 10.5 13.5V15" +
+                "M12.75 9.75A3.75 3.75 0 0 1 16.5 13.5V15M6 3A2.25 2.25 0 1 0 6 7.5A2.25 2.25 0 1 0 6 3Z",
+            viewport = 18f,
+        )
+    }
+
+    /**
+     * An icon of the Momentum kit (`ui design/momentum/source/kit.mjs`) drawn [size] dp wide with a
+     * [stroke] dp line and round ends, like the kit's `ic(name, size, colour, stroke)`. Made once
+     * for each size and line.
+     */
+    fun kit(icon: KitIcon, size: Float, stroke: Float): ImageVector = kitCache.getOrPut(Triple(icon, size, stroke)) {
+        strokeIcon(icon.name, size, stroke * icon.grid / size, *icon.paths, viewport = icon.grid)
+    }
+
+    private val kitCache = mutableMapOf<Triple<KitIcon, Float, Float>, ImageVector>()
+
+    /**
+     * A filled mark of the kit (`fillIc`: play, star) [size] dp wide: the shape filled and outlined
+     * with a 1.6 line on its 24 grid, so its corners are slightly round.
+     */
+    fun kitFilled(icon: KitFill, size: Float): ImageVector = kitFilledCache.getOrPut(icon to size) {
+        ImageVector.Builder(icon.name, size.dp, size.dp, 24f, 24f).apply {
+            addPath(
+                pathData = addPathNodes(icon.path),
+                fill = SolidColor(Color.Black),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.6f,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }.build()
+    }
+
+    private val kitFilledCache = mutableMapOf<Pair<KitFill, Float>, ImageVector>()
+
     private fun strokeIcon(
         name: String,
         size: Float,
@@ -276,4 +348,39 @@ object StoicIcons {
             )
         }
     }.build()
+}
+
+/** The kit's icons the app draws through [StoicIcons.kit]: their grid and paths, copied from `kit.mjs`. */
+enum class KitIcon(val grid: Float, vararg val paths: String) {
+    Close(24f, "M6 6L18 18M18 6L6 18"),
+    Flip(24f, "M4 10A8 8 0 0 1 18.5 7M20 14A8 8 0 0 1 5.5 17M18.8 3.5V7.3H15M5.2 20.5V16.7H9"),
+    Sliders(24f, "M4 8H10M16 8H20M13 5A3 3 0 1 0 13 11A3 3 0 1 0 13 5ZM4 16H8M14 16H20M11 13A3 3 0 1 0 11 19A3 3 0 1 0 11 13Z"),
+    Rain(24f, "M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.5 1.5A3.5 3.5 0 0 1 17 15M8 18l-1 2M12 18l-1 2M16 18l-1 2"),
+    Silence(24f, "M5 9v6h4l5 4V5L9 9zM17 9l4 6M21 9l-4 6"),
+    LoFi(24f, "M3 14v-2a9 9 0 0 1 18 0v2M3 14h3v5H3zM18 14h3v5h-3z"),
+    Cafe(24f, "M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2"),
+    Pause(28f, "M10.5 5.833V22.167M17.5 5.833V22.167"),
+    Up(24f, "M6 14.5L12 8.5L18 14.5"),
+    Down(24f, "M6 9.5L12 15.5L18 9.5"),
+    Arrow(24f, "M7 17L17 7M8.5 7H17V15.5"),
+    Moon(24f, "M19.5 14.2A7.8 7.8 0 1 1 9.8 4.5A6.2 6.2 0 0 0 19.5 14.2Z"),
+    Padlock(24f, "M6.5 11H17.5V19.5H6.5ZM8.5 11V8A3.5 3.5 0 0 1 15.5 8V11"),
+    Dim(24f, "M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8ZM12 3.5V4.5M12 19.5V20.5M3.5 12H4.5M19.5 12H20.5M6 6L6.7 6.7M17.3 17.3L18 18M6 18L6.7 17.3M17.3 6.7L18 6"),
+    UpDown(24f, "M8 9.5L12 5.5L16 9.5M8 14.5L12 18.5L16 14.5"),
+    Back(24f, "M15 5.5L8.5 12L15 18.5"),
+    Next(24f, "M9 5.5L15.5 12L9 18.5"),
+    Share(24f, "M12 15.5V4M16.5 8L12 4L7.5 8M5 12.5V19.5H19V12.5"),
+    More(24f, "M5.5 12H5.51M12 12H12.01M18.5 12H18.51"),
+    Download(24f, "M12 4V15.5M16.5 11.5L12 15.5L7.5 11.5M5 15V20H19V15"),
+    Camera(24f, "M4 8H7.5L9 5.5H15L16.5 8H20V18.5H4ZM12 9.7A3.3 3.3 0 1 0 12 16.3A3.3 3.3 0 1 0 12 9.7Z"),
+    Clip(24f, "M7.5 3.5H16.5V20.5H7.5ZM10.5 9.3V14.7L14.7 12Z"),
+    Chat(24f, "M4.5 19.5L5.8 15.7A8 8 0 1 1 8.6 18.5ZM9 10.5H15M9 13.5H13"),
+    Photo(18f, "M3 12.75L6.75 9L9.75 12L12 9.75L15 12.75M12 6H12.0075M2.25 3H15.75V15H2.25V3Z"),
+    Plus(24f, "M12 5.5V18.5M5.5 12H18.5"),
+}
+
+/** The kit's filled marks (`fillIc` in `kit.mjs`), drawn through [StoicIcons.kitFilled]. */
+enum class KitFill(val path: String) {
+    Play("M8 5.5L18.5 12L8 18.5Z"),
+    Star("M12 3.2L14.7 9L21 9.7L16.3 14L17.6 20.3L12 17.1L6.4 20.3L7.7 14L3 9.7L9.3 9Z"),
 }

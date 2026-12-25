@@ -25,7 +25,7 @@ import com.ayan.keepup.core.designsystem.theme.StoicType
  * 16.67% left/right and 14.44% top/bottom of the box, so we do the same.
  */
 @Composable
-fun StoicSymbol(size: Dp, modifier: Modifier = Modifier, color: Color = StoicColors.Primary) {
+fun StoicSymbol(size: Dp, modifier: Modifier = Modifier, color: Color = StoicColors.Logo) {
     Box(modifier.size(size)) {
         Icon(
             imageVector = StoicIcons.StoicSymbol,
@@ -53,13 +53,13 @@ enum class StoicLogoSize(val symbol: Dp, val textSp: Float, val gap: Dp) {
     Template(16.571.dp, 16.94f, 3.13.dp),
 }
 
-/** Symbol + "Stoic" wordmark. The text gets the same colour as the symbol unless [textColor] is set. */
+/** Symbol + "Stoic" wordmark, both in the logo colour (#F8F8F2, the owner's wish) unless set otherwise. */
 @Composable
 fun StoicLogo(
     modifier: Modifier = Modifier,
     size: StoicLogoSize = StoicLogoSize.Header,
-    color: Color = StoicColors.Primary,
-    textColor: Color = StoicColors.Ink,
+    color: Color = StoicColors.Logo,
+    textColor: Color = StoicColors.Logo,
 ) {
     Row(
         modifier = modifier,

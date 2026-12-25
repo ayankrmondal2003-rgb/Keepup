@@ -23,7 +23,7 @@ fun StepDots(count: Int, current: Int, modifier: Modifier = Modifier) {
             val width by animateDpAsState(if (i == current) 21.dp else 7.dp, label = "dot")
             Box(
                 Modifier.size(width, 6.dp).clip(StoicShapes.StepDot)
-                    .background(if (i == current) StoicColors.Primary else StoicColors.OnboardingDot),
+                    .background(if (i == current) StoicColors.Accent else StoicColors.OnboardingDot),
             )
         }
     }

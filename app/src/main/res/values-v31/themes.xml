@@ -2,10 +2,10 @@
 <resources>
     <!--
         Android 12+ always shows a system splash at launch (icon on a plain background).
-        We give it the Stoic background and an empty icon, so it looks like the first frame
-        of our own logo reveal (SplashScreen.kt), which plays right after it.
+        We give it the Stoic background (dark, Momentum) and an empty icon, so it looks like the
+        first frame of our own logo reveal (SplashScreen.kt), which plays right after it.
     -->
-    <style name="Theme.Keepup" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Keepup" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/app_background</item>
         <item name="android:windowSplashScreenBackground">@color/app_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>

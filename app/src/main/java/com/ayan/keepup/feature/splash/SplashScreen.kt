@@ -21,13 +21,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ayan.keepup.core.designsystem.component.stoic.StoicSymbol
+import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
-import com.ayan.keepup.core.designsystem.theme.stoic
+import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /** How long the splash stays before [SplashScreen] calls onFinished (Figma: "after delay 1.55 s"). */
 const val SPLASH_DURATION_MS = 1_550
@@ -38,8 +39,8 @@ const val SPLASH_SETTLED_MS = 950L
 /** CSS "ease-out", which Figma's keyframes use. */
 private val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
-/** Figma's splash wordmark: Inter Medium 59.8 / 65, letter spacing −2.6. */
-private val SplashWordmark = stoic(59.8f, FontWeight.Medium, 65f, -2.6f)
+/** Figma's splash wordmark: Inter Medium 59.8 / 65, letter spacing −2.6 (Inter like every wordmark). */
+private val SplashWordmark = StoicType.wordmark(59.8f).copy(lineHeight = 65.sp, letterSpacing = (-2.6).sp)
 
 /**
  * "00 · Splash": the Stoic symbol (108 dp box) over the wordmark, centred, with Figma's
@@ -61,7 +62,7 @@ fun SplashScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(StoicColors.Background)
+            .stoicPage()
             .windowInsetsPadding(WindowInsets.safeDrawing),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
@@ -80,7 +81,7 @@ fun SplashScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         Text(
             "Stoic",
             style = SplashWordmark,
-            color = StoicColors.Ink,
+            color = StoicColors.Logo,
             modifier = Modifier.graphicsLayer {
                 val p = window(clock.value, 0.09f, 0.46f)
                 alpha = lerp(0.17f, 1f, p)

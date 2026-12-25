@@ -50,8 +50,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.ayan.keepup.MainActivity
 import com.ayan.keepup.R
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
-import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.WidgetColors
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.CountedSessionStatuses
 import com.ayan.keepup.domain.recording.SessionManager
@@ -224,7 +223,7 @@ fun WidgetContent(ui: WidgetUi, onRecord: Action, onOpen: Action) {
         GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(rounded(R.drawable.widget_round_card), colorFilter = tint(StoicColors.Background))
+            .background(rounded(R.drawable.widget_round_card), colorFilter = tint(WidgetColors.Card))
             .clickable(onOpen),
     ) {
         if (small) SmallLayout(ui, onRecord, withLine = size.height >= StoicWidget.SMALL_TALL.height) else WideLayout(ui, onRecord, roomy = size.width >= StoicWidget.WIDE_ROOMY.width)
@@ -237,18 +236,18 @@ private fun WideLayout(ui: WidgetUi, onRecord: Action, roomy: Boolean) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Symbol(13.dp, 14.dp)
             Spacer(GlanceModifier.width(6.dp))
-            Text("Today", style = text(12, StoicColors.Muted, FontWeight.Medium))
+            Text("Today", style = text(12, WidgetColors.Muted, FontWeight.Medium))
             Spacer(GlanceModifier.defaultWeight())
             ui.streak?.let { StreakPill(it) }
         }
         Spacer(GlanceModifier.defaultWeight())
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(GlanceModifier.defaultWeight()) {
-                Text(ui.today, style = text(28, StoicColors.Ink, FontWeight.Medium), maxLines = 1)
+                Text(ui.today, style = text(28, WidgetColors.Ink, FontWeight.Medium), maxLines = 1)
                 Spacer(GlanceModifier.height(3.dp))
                 GoalBar(ui.goalFraction)
                 Spacer(GlanceModifier.height(4.dp))
-                Text(ui.goalLine, style = text(11, StoicColors.Muted), maxLines = 1)
+                Text(ui.goalLine, style = text(11, WidgetColors.Muted), maxLines = 1)
             }
             Spacer(GlanceModifier.width(12.dp))
             RecordButton(
@@ -266,10 +265,10 @@ private fun SmallLayout(ui: WidgetUi, onRecord: Action, withLine: Boolean) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Symbol(12.dp, 13.dp)
             Spacer(GlanceModifier.width(5.dp))
-            Text("Today", style = text(11, StoicColors.Muted, FontWeight.Medium))
+            Text("Today", style = text(11, WidgetColors.Muted, FontWeight.Medium))
         }
-        Text(ui.today, style = text(24, StoicColors.Ink, FontWeight.Medium), maxLines = 1)
-        if (withLine) Text(ui.streak ?: ui.goalLine, style = text(11, StoicColors.Muted), maxLines = 1)
+        Text(ui.today, style = text(24, WidgetColors.Ink, FontWeight.Medium), maxLines = 1)
+        if (withLine) Text(ui.streak ?: ui.goalLine, style = text(11, WidgetColors.Muted), maxLines = 1)
         Spacer(GlanceModifier.defaultWeight())
         RecordButton(ui.shortButton, onRecord, GlanceModifier.fillMaxWidth().padding(vertical = 8.dp))
     }
@@ -281,7 +280,7 @@ private fun Symbol(width: androidx.compose.ui.unit.Dp, height: androidx.compose.
         ImageProvider(R.drawable.widget_symbol),
         contentDescription = null,
         modifier = GlanceModifier.size(width, height),
-        colorFilter = tint(StoicColors.Primary),
+        colorFilter = tint(WidgetColors.Green),
     )
 }
 
@@ -289,10 +288,10 @@ private fun Symbol(width: androidx.compose.ui.unit.Dp, height: androidx.compose.
 private fun StreakPill(text: String) {
     Box(
         GlanceModifier
-            .background(rounded(R.drawable.widget_round_pill), colorFilter = tint(StoicColors.Tint))
+            .background(rounded(R.drawable.widget_round_pill), colorFilter = tint(WidgetColors.Pill))
             .padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
-        Text(text, style = text(11, StoicColors.Primary, FontWeight.Medium), maxLines = 1)
+        Text(text, style = text(11, WidgetColors.Green, FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -301,8 +300,8 @@ private fun GoalBar(fraction: Float) {
     LinearProgressIndicator(
         progress = fraction,
         modifier = GlanceModifier.fillMaxWidth().height(5.dp),
-        color = ColorProvider(StoicColors.ProgressFill),
-        backgroundColor = ColorProvider(StoicColors.ProgressTrack),
+        color = ColorProvider(WidgetColors.ProgressFill),
+        backgroundColor = ColorProvider(WidgetColors.ProgressTrack),
     )
 }
 
@@ -311,7 +310,7 @@ private fun GoalBar(fraction: Float) {
 private fun RecordButton(label: String, onRecord: Action, modifier: GlanceModifier) {
     Row(
         modifier
-            .background(rounded(R.drawable.widget_round_button), colorFilter = tint(StoicColors.PrimaryDark))
+            .background(rounded(R.drawable.widget_round_button), colorFilter = tint(WidgetColors.Button))
             .clickable(onRecord)
             .semantics { contentDescription = "$label: open Record in Stoic" },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -321,10 +320,10 @@ private fun RecordButton(label: String, onRecord: Action, modifier: GlanceModifi
             ImageProvider(R.drawable.widget_dot),
             contentDescription = null,
             modifier = GlanceModifier.size(9.dp),
-            colorFilter = tint(StoicCameraColors.RecordFill),
+            colorFilter = tint(WidgetColors.ButtonDot),
         )
         Spacer(GlanceModifier.width(7.dp))
-        Text(label, style = text(13, StoicColors.OnPrimary, FontWeight.Medium), maxLines = 1)
+        Text(label, style = text(13, WidgetColors.OnButton, FontWeight.Medium), maxLines = 1)
     }
 }
 

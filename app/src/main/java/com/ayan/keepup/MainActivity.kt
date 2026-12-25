@@ -98,12 +98,12 @@ class MainActivity : ComponentActivity() {
                 visibility.set(false)
             }
         })
-        // Draw behind the status/navigation bars. We force *dark* bar icons because
-        // our background is always light cream, even if the phone is in dark mode
-        // (the default "auto" style would pick white icons and make them invisible).
+        // Draw behind the status/navigation bars with *light* bar icons: Stoic is dark only
+        // (Momentum), also when the phone is in light mode. The dark style also turns off
+        // Android's grey contrast band behind the three system buttons (API 29+).
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         // The splash plays on a cold start only, not when Android recreates the activity, and not
         // when the widget's "Start session" opened the app (straight to the camera instead).

@@ -52,11 +52,11 @@ private fun ColumnScope.TrophiesContent(trophies: Trophies, onOpenSession: (Long
     Text(
         "Badges for the hours and streaks you reach, and your personal bests. Tap one to open the session behind it.",
         style = StoicType.Body,
-        color = StoicColors.Muted,
+        color = StoicColors.Soft,
     )
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Badges", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f))
-        Text("${trophies.earnedCount} of ${trophies.badges.size}", style = StoicType.CaptionMedium, color = StoicColors.MutedForm)
+        Text("${trophies.earnedCount} of ${trophies.badges.size}", style = StoicType.CaptionMedium, color = StoicColors.Soft)
     }
     SectionCard(spacing = 16.dp) {
         trophies.badges.chunked(BADGES_PER_ROW).forEach { row ->
@@ -91,12 +91,12 @@ private fun BadgeCell(badge: Badge, onOpenSession: (Long) -> Unit, modifier: Mod
         Text(
             badge.name,
             style = StoicType.LabelStrong,
-            color = if (badge.earned) StoicColors.Ink else StoicColors.MutedForm,
+            color = if (badge.earned) StoicColors.Ink else StoicColors.Soft,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(badge.note, style = StoicType.Caption, color = StoicColors.MutedForm, textAlign = TextAlign.Center, maxLines = 2)
+        Text(badge.note, style = StoicType.Caption, color = StoicColors.Soft, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
@@ -114,9 +114,9 @@ private fun RecordLine(record: RecordRow, onOpenSession: (Long) -> Unit) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(record.name, style = StoicType.RowTitleSmall, color = StoicColors.Ink)
-            Text(record.detail, style = StoicType.Caption, color = StoicColors.MutedForm)
+            Text(record.detail, style = StoicType.Caption, color = StoicColors.Soft)
         }
-        Text(record.value ?: "–", style = StoicType.StatValue, color = if (record.value != null) StoicColors.PrimaryDark else StoicColors.TextFaint)
+        Text(record.value ?: "–", style = StoicType.StatValue, color = if (record.value != null) StoicColors.Accent else StoicColors.TextFaint)
     }
 }
 

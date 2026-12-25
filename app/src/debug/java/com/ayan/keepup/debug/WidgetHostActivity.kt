@@ -25,7 +25,6 @@ import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.lifecycle.lifecycleScope
 import com.ayan.keepup.MainActivity
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.feature.widget.StoicWidgetReceiver
 import com.ayan.keepup.feature.widget.WidgetContent
@@ -58,7 +57,7 @@ class WidgetHostActivity : ComponentActivity() {
         }
         setContentView(
             ScrollView(this).apply {
-                setBackgroundColor(StoicCameraColors.Frame.toArgb())
+                setBackgroundColor(StoicColors.Background.toArgb())
                 addView(column)
             },
         )

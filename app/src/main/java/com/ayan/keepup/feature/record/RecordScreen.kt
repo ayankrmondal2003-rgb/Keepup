@@ -48,7 +48,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,7 +55,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.data.camera.CameraProblem
@@ -66,7 +64,7 @@ import com.ayan.keepup.domain.recording.RecordingState
 import kotlinx.coroutines.delay
 
 /**
- * The Record tab: Figma's "02 · Record" over the live camera. Start begins a session on
+ * The Record tab: drawing 03 over the live camera. Start begins a session on
  * this same screen ("In session"); Stop hands it to the recap ([onFinished]). Back before
  * recording leaves ([onLeave]); Back during a session stops it (it is kept, never lost).
  */
@@ -78,9 +76,9 @@ fun RecordScreen(
 ) {
     val permission = rememberCameraPermissionState()
     val activity = LocalContext.current.findActivity()
-    KeepScreenOnWithLightBars(activity)
+    KeepScreenOn(activity)
 
-    Box(Modifier.fillMaxSize().background(StoicCameraColors.Frame)) {
+    Box(Modifier.fillMaxSize().background(StoicColors.Background)) {
         if (permission.isGranted) {
             CameraSession(viewModel, activity, onFinished, onLeave)
         } else {
@@ -172,7 +170,7 @@ private fun CameraSession(
             delay(250)
         }
     }
-    val onBreak = active?.let { breakScreen(it, now) }
+    val onBreak = active?.let { breakScreen(it, now, pickedMinutes = lastBreakMinutes) }
 
     // While recording, and during a break's countdown (it may be long and nobody is
     // watching). Not when paused otherwise (e.g. after coming back to the app: Resume must
@@ -209,6 +207,8 @@ private fun CameraSession(
         },
         cameraLabel = "${if (settings.useFrontCamera) "Front" else "Rear"} camera · 720p",
         canSwitchCamera = lenses?.canSwitch == true,
+        timer = settings.timer,
+        soundChoice = settings.ambientSound,
         heading = when {
             active != null -> recordHeading(active, now)
             finished != null -> RecordHeading("Saving", false, clock(finished.creditedSeconds * 1000, roundUp = false), "Saving your session…")
@@ -220,7 +220,9 @@ private fun CameraSession(
         breakMenuMinutes = lastBreakMinutes.takeIf { breakMenuOpen },
     )
     val actions = RecordActions(
+        onClose = onLeave,
         onSwitchCamera = viewModel::switchCamera,
+        onTimerMode = viewModel::selectTimer,
         onStart = viewModel::start,
         onPause = { breakMenuOpen = true },
         onPickBreak = { minutes ->
@@ -232,6 +234,7 @@ private fun CameraSession(
         onStop = viewModel::stop,
         onToggleSound = viewModel::toggleSound,
         onOpenPreferences = { sheetOpen = true },
+        onWake = { touches++ },
     )
 
     val swipeDistance = with(LocalDensity.current) { SWIPE_UP_DP.dp.toPx() }
@@ -254,7 +257,7 @@ private fun CameraSession(
                     }
                 }
             }
-            // "Swipe up for preferences": a drag up anywhere on the camera opens the sheet.
+            // A drag up anywhere on the camera still opens the options.
             .pointerInput(swipeDistance) {
                 var dragged = 0f
                 detectVerticalDragGestures(
@@ -269,7 +272,7 @@ private fun CameraSession(
         }
 
         startProblem?.let { problem ->
-            Box(Modifier.fillMaxSize().background(StoicCameraColors.Frame)) {
+            Box(Modifier.fillMaxSize().background(StoicColors.Background)) {
                 Notice(
                     text = startProblemText(problem),
                     primary = if (problem is StartProblem.SessionEnded) null else "Try again",
@@ -287,7 +290,7 @@ private fun CameraSession(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(StoicColors.ScrimSheet)
+                    .background(StoicColors.ScrimCamera)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sheetOpen = false },
             )
         }
@@ -377,16 +380,16 @@ private fun CameraSession(
 
 /** A message on the dark camera frame with up to two buttons (permission, problems). */
 @Composable
-private fun Notice(text: String, primary: String?, onPrimary: () -> Unit, onBack: () -> Unit) {
+internal fun Notice(text: String, primary: String?, onPrimary: () -> Unit, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, style = StoicType.Body, color = StoicCameraColors.Text, textAlign = TextAlign.Center)
+        Text(text, style = StoicType.BodyLarge, color = StoicColors.Ink, textAlign = TextAlign.Center)
         Box(Modifier.padding(top = 8.dp))
-        if (primary != null) StoicButton(primary, onPrimary, Modifier.fillMaxWidth(), color = StoicButtonColor.Green)
-        StoicButton("Back", onBack, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft)
+        if (primary != null) StoicButton(primary, onPrimary, Modifier.fillMaxWidth(), color = StoicButtonColor.Sage)
+        StoicButton("Back", onBack, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark)
     }
 }
 
@@ -404,26 +407,17 @@ private fun startProblemText(problem: StartProblem): String = when (problem) {
 // ---- window helpers ----
 
 /**
- * While this screen is open: screen kept awake (if it turned off, Android would close
- * the camera) and light status/navigation bar icons on the dark camera. Both are put
- * back when the screen closes. (Portrait is locked for the whole app in the manifest.)
+ * While this screen is open the screen stays awake (if it turned off, Android would close the
+ * camera); put back when the screen closes. The system bar icons are light everywhere since
+ * Momentum, so nothing to switch here. (Portrait is locked for the whole app in the manifest.)
  */
 @Composable
-private fun KeepScreenOnWithLightBars(activity: Activity?) {
+private fun KeepScreenOn(activity: Activity?) {
     DisposableEffect(activity) {
         if (activity == null) return@DisposableEffect onDispose { }
         val window = activity.window
-        val bars = WindowCompat.getInsetsController(window, window.decorView)
-        val lightStatus = bars.isAppearanceLightStatusBars
-        val lightNavigation = bars.isAppearanceLightNavigationBars
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        bars.isAppearanceLightStatusBars = false
-        bars.isAppearanceLightNavigationBars = false
-        onDispose {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            bars.isAppearanceLightStatusBars = lightStatus
-            bars.isAppearanceLightNavigationBars = lightNavigation
-        }
+        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 }
 

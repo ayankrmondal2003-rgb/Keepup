@@ -7,8 +7,7 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.ayan.keepup.R
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
-import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.ShareColors
 import com.ayan.keepup.domain.model.DayGrid
 import com.ayan.keepup.domain.model.RecapCard
 import com.ayan.keepup.domain.model.RecapTone
@@ -294,7 +293,7 @@ class RecapPainter(context: Context) {
     /** A rounded square of a day or hour: a colour step (0–4), or an outline for one still to come. */
     private fun square(c: Canvas, left: Float, top: Float, width: Float, height: Float, level: Int, radius: Float) {
         if (level == DayGrid.FUTURE) {
-            stroke.color = StoicColors.ChartGuide.toArgb()
+            stroke.color = ShareColors.ChartGuide.toArgb()
             stroke.strokeWidth = 1f
             c.drawRoundRect(left + 0.5f, top + 0.5f, left + width - 0.5f, top + height - 0.5f, radius, radius, stroke)
             return
@@ -357,24 +356,24 @@ class RecapPainter(context: Context) {
         textPaint.letterSpacing = tracking / size
     }
 
-    /** The card's colours, all Stoic tokens: light text on the dark tones, ink on the light ones. */
+    /** The card's colours (frozen in ShareColors): light text on the dark tones, ink on the light ones. */
     private class Palette(tone: RecapTone) {
         private val dark = tone == RecapTone.Dark || tone == RecapTone.Deep
         val background = when (tone) {
-            RecapTone.Dark -> StoicColors.PrimaryDark
-            RecapTone.Deep -> StoicCameraColors.TemplateBase
-            RecapTone.Light -> StoicColors.Background
-            RecapTone.Tint -> StoicColors.Tint
+            RecapTone.Dark -> ShareColors.DeepGreen
+            RecapTone.Deep -> ShareColors.TemplateBase
+            RecapTone.Light -> ShareColors.Paper
+            RecapTone.Tint -> ShareColors.Tint
         }.toArgb()
-        val main = (if (dark) StoicCameraColors.Text else StoicColors.Ink).toArgb()
-        val soft = (if (dark) StoicCameraColors.TemplateCaps else StoicColors.Muted).toArgb()
-        val faint = (if (dark) StoicCameraColors.StickerTrack else StoicColors.TextFaint).toArgb()
-        val accent = (if (dark) StoicCameraColors.DialRing else StoicColors.Primary).toArgb()
-        val track = (if (dark) StoicCameraColors.StickerTrack else StoicColors.ChartGuide).toArgb()
-        val bar = (if (dark) StoicCameraColors.StickerBarSoft else StoicColors.ChartBar).toArgb()
-        val barTrack = (if (dark) StoicCameraColors.StickerTrack else StoicColors.ProgressTrack).toArgb()
-        val barFill = (if (dark) StoicCameraColors.StickerBarSoft else StoicColors.ProgressFill).toArgb()
-        val logo = (if (dark) StoicCameraColors.Text else StoicColors.Primary).toArgb()
+        val main = (if (dark) ShareColors.White else ShareColors.Ink).toArgb()
+        val soft = (if (dark) ShareColors.TemplateCaps else ShareColors.Muted).toArgb()
+        val faint = (if (dark) ShareColors.WhiteTrack else ShareColors.TextFaint).toArgb()
+        val accent = (if (dark) ShareColors.DialRing else ShareColors.Green).toArgb()
+        val track = (if (dark) ShareColors.WhiteTrack else ShareColors.ChartGuide).toArgb()
+        val bar = (if (dark) ShareColors.WhiteBarSoft else ShareColors.ChartBar).toArgb()
+        val barTrack = (if (dark) ShareColors.WhiteTrack else ShareColors.ProgressTrack).toArgb()
+        val barFill = (if (dark) ShareColors.WhiteBarSoft else ShareColors.ProgressFill).toArgb()
+        val logo = (if (dark) ShareColors.White else ShareColors.Green).toArgb()
     }
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter }
@@ -404,6 +403,6 @@ class RecapPainter(context: Context) {
         private val MONTH_LETTERS = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
 
         /** The colour steps of the day and hour squares: Productivity's Activity colours. */
-        private val LEVELS = StoicColors.ActivityLevels.map { it.toArgb() }
+        private val LEVELS = ShareColors.ActivityLevels.map { it.toArgb() }
     }
 }

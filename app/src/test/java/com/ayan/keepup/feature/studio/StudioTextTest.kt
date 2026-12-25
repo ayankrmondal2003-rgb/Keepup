@@ -130,4 +130,51 @@ class FocusQualityTextTest {
         assertEquals("On camera the whole time · 3 pauses · the phone ended it early", qualityDetail(97, 3, endedEarly = true))
         assertEquals("On camera 84% of the time · 1 pause", qualityDetail(84, 1, endedEarly = false))
     }
+
+    private fun clip(id: Long) = StudioClip(id, "Clip $id", "Dec 21 · Study", "1h 00m", null, ClipState.Ready("30s clip"))
+
+    @Test
+    fun `the newest clip becomes the big card and is not repeated in the grid`() {
+        val sections = listOf(
+            StudioSection("This week", "3 sessions", listOf(clip(5), clip(4), clip(3))),
+            StudioSection("Earlier", "1 session", listOf(clip(1))),
+        )
+        val page = studioPage(sections)
+        assertEquals(5L, page.latest?.sessionId)
+        assertEquals(listOf(listOf(4L, 3L), listOf(1L)), page.sections.map { s -> s.clips.map { it.sessionId } })
+        // The caption keeps counting every session of the week, the big card included.
+        assertEquals("3 sessions", page.sections[0].caption)
+    }
+
+    @Test
+    fun `a week with only the newest clip leaves no empty heading`() {
+        val page = studioPage(
+            listOf(
+                StudioSection("This week", "1 session", listOf(clip(5))),
+                StudioSection("Earlier", "2 sessions", listOf(clip(2), clip(1))),
+            ),
+        )
+        assertEquals(5L, page.latest?.sessionId)
+        assertEquals(listOf("Earlier"), page.sections.map { it.title })
+        assertEquals(StudioPage(null, emptyList()), studioPage(emptyList()))
+    }
+
+    @Test
+    fun `the carousel goes round and has no sides with a single choice`() {
+        assertEquals(3, carouselNeighbour(0, 4, -1))
+        assertEquals(1, carouselNeighbour(0, 4, +1))
+        assertEquals(0, carouselNeighbour(3, 4, +1))
+        assertEquals(1, carouselNeighbour(0, 2, -1))
+        assertEquals(null, carouselNeighbour(0, 1, +1))
+    }
+
+    @Test
+    fun `pauses label and score ring share`() {
+        assertEquals("Pause", pausesLabel(1))
+        assertEquals("Pauses", pausesLabel(0))
+        assertEquals("Pauses", pausesLabel(3))
+        assertEquals(0.92f, scoreFraction("92"), 0.0001f)
+        assertEquals(1f, scoreFraction("100"), 0.0001f)
+        assertEquals(0f, scoreFraction("–"), 0.0001f)
+    }
 }

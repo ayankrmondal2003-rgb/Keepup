@@ -37,6 +37,24 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Momentum M5: Studio, Creating, the Time-lapse studio, share, celebration and sticker editor, with made-up pictures. -->
+        <activity
+            android:name=".debug.StudioStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
+        <!-- Momentum M4: Record in every state over a plain placeholder (no live camera), for stills. -->
+        <activity
+            android:name=".debug.RecordStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
+        <!-- Momentum M2: Progress with sample sessions, for stills of the states the drawings don't show. -->
+        <activity
+            android:name=".debug.ProgressStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
         <!-- Part C step 16: sample notifications and banners, the background check on demand (logcat KeepupAlertsProbe). -->
         <!-- Its own task (empty affinity): starting it doesn't bring Stoic forward, so "check" runs as in the background. -->
         <activity
@@ -57,5 +75,13 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Momentum M1: every shared picture drawn from fixed samples, to prove a design change leaves them
+             byte-identical (logcat KeepupExportStills); no UI. -->
+        <activity
+            android:name=".debug.ExportStillsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

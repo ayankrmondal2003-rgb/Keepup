@@ -6,12 +6,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import com.ayan.keepup.feature.alerts.NotificationsSheet
-import com.ayan.keepup.feature.alerts.SheetDialog
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,21 +58,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.CloseButton
 import com.ayan.keepup.core.designsystem.component.stoic.ContentCard
 import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
-import com.ayan.keepup.core.designsystem.component.stoic.PillBadge
-import com.ayan.keepup.core.designsystem.component.stoic.PillBadgeColor
+import com.ayan.keepup.core.designsystem.component.stoic.HeadingLink
+import com.ayan.keepup.core.designsystem.component.stoic.HeadingNote
+import com.ayan.keepup.core.designsystem.component.stoic.Podium
+import com.ayan.keepup.core.designsystem.component.stoic.PodiumPlace
 import com.ayan.keepup.core.designsystem.component.stoic.ScreenHeader
-import com.ayan.keepup.core.designsystem.component.stoic.SectionHeader
+import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
+import com.ayan.keepup.core.designsystem.component.stoic.StoicAvatar
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
+import com.ayan.keepup.core.designsystem.component.stoic.StoicCard
 import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
 import com.ayan.keepup.core.designsystem.component.stoic.StoicStepper
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTextInputDialog
+import com.ayan.keepup.core.designsystem.component.stoic.avatarColors
+import com.ayan.keepup.core.designsystem.component.stoic.drawHatch
+import com.ayan.keepup.core.designsystem.component.stoic.sheetSurface
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.domain.model.Account
@@ -83,12 +90,14 @@ import com.ayan.keepup.domain.model.GroupNote
 import com.ayan.keepup.domain.model.InboxNote
 import com.ayan.keepup.domain.model.Live
 import com.ayan.keepup.domain.model.NoteType
-import com.ayan.keepup.domain.usecase.GroupGoalProgress
 import com.ayan.keepup.domain.usecase.GoalShare
+import com.ayan.keepup.domain.usecase.GroupGoalProgress
 import com.ayan.keepup.domain.usecase.GroupGoals
 import com.ayan.keepup.domain.usecase.GroupPresence
 import com.ayan.keepup.domain.usecase.LeaderRow
 import com.ayan.keepup.domain.usecase.Nudges
+import com.ayan.keepup.feature.alerts.NotificationsSheet
+import com.ayan.keepup.feature.alerts.SheetDialog
 
 private enum class RanksDialog { NONE, GROUPS, CREATE, JOIN, LEAVE, GOAL }
 
@@ -240,14 +249,20 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
 
 @Composable
 internal fun RanksContent(state: RanksUiState, actions: RanksActions, modifier: Modifier = Modifier) {
-    StoicTabPage(modifier, spacing = 17.dp) {
+    // The drawing's gaps differ from part to part, so each part sets its own top space.
+    StoicTabPage(modifier, spacing = 0.dp) {
         ScreenHeader("Leaderboard", subtitle = "Compare focus time with your group.")
         if (state.account == null) {
-            SignInCard(state.invitePending, actions.onSignIn)
-            Footer(hint = false)
+            SignInCard(state.invitePending, actions.onSignIn, Modifier.padding(top = 18.dp))
+            Footer(RANKED_NOTE)
             return@StoicTabPage
         }
-        SegmentedChips(listOf("My groups", "Global"), state.tab.ordinal, { actions.onTab(RanksTab.entries[it]) })
+        SegmentedChips(
+            listOf("My groups", "Global"),
+            state.tab.ordinal,
+            { actions.onTab(RanksTab.entries[it]) },
+            modifier = Modifier.padding(top = 18.dp),
+        )
         val note = if (state.activity.busy) "One moment…" else state.activity.message
         if (note != null) MessageCard(note, onDismiss = actions.onDismissMessage.takeUnless { state.activity.busy })
         when (state.tab) {
@@ -257,299 +272,383 @@ internal fun RanksContent(state: RanksUiState, actions: RanksActions, modifier: 
     }
 }
 
+/** The drawing's order: news → group → board → nudge → group goal. */
 @Composable
 private fun GroupsPart(state: RanksUiState, actions: RanksActions) {
     if (state.inbox.isNotEmpty()) InboxCard(state.inbox, actions.onCloseInbox)
     when (val live = state.groups) {
-        null, Live.Loading -> Text("Loading your groups…", style = StoicType.Label, color = StoicColors.Muted)
-        is Live.Failed -> Text(groupsLoadProblemText(live.problem), style = StoicType.BodySmall, color = StoicColors.Muted)
+        null, Live.Loading -> EmptyLine("Loading your groups…")
+        is Live.Failed -> EmptyLine(groupsLoadProblemText(live.problem))
         is Live.Ready -> {
             val group = state.selected
             if (live.value.isEmpty() || group == null) {
                 NoGroupsCard(enabled = !state.activity.busy, actions)
-                Footer(hint = false)
+                Footer(RANKED_NOTE)
             } else {
                 val groupLive = state.live
-                val focusing = groupLive?.focusing.orEmpty()
-                GroupCard(group, state.week, focusing, actions)
-                if (focusing.isNotEmpty()) FocusingCard(focusing, actions.onOpenMember)
-                Board(group, state.board, actions.onOpenMember)
+                val enabled = !state.activity.busy
+                GroupCard(group, state.week, groupLive?.focusing.orEmpty(), actions)
+                Board(state.board, actions.onOpenMember)
                 if (groupLive != null && groupLive.board is Live.Ready) {
-                    GoalCard(group, groupLive.goal, groupLive.daysLeft, state.account?.uid, enabled = !state.activity.busy, actions.onEditGoal)
-                    groupLive.nudge?.let { NudgeCard(it, enabled = !state.activity.busy, actions.onNudge) }
+                    groupLive.nudge?.let { NudgeCard(it, enabled, actions.onNudge) }
+                    GoalPart(group, groupLive.goal, groupLive.daysLeft, state.account?.uid, enabled, actions.onEditGoal)
                 }
-                Footer(hint = group.memberCount > 1)
+                if (group.memberCount > 1) Footer(CHEER_HINT)
             }
         }
-    }
-}
-
-/** Figma "Night Owls group" (32:218): name ▾ + week, "3 focusing now" + names; then the invite code + Invite. */
-@Composable
-private fun GroupCard(group: Group, week: String, focusing: List<FocusingFace>, actions: RanksActions) {
-    HeroCard(shape = StoicShapes.GroupCard, spacing = 12.dp) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier
-                    .weight(1f, fill = false)
-                    .clip(StoicShapes.LeaderRow)
-                    .clickable(role = Role.Button, onClickLabel = "Your groups", onClick = actions.onOpenGroups)
-                    .heightIn(min = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(StoicIcons.Group, contentDescription = null, tint = StoicColors.Primary)
-                Text("${group.name} ▾", style = StoicType.RowTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(week, style = StoicType.LabelMedium, color = StoicColors.Muted)
-        }
-        // Figma's "Active group members" (32:225).
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(if (focusing.isEmpty()) StoicColors.LiveDotIdle else StoicColors.LiveDot))
-                if (focusing.isEmpty()) {
-                    Text(NOBODY_FOCUSING, style = StoicType.Label, color = StoicColors.Muted)
-                } else {
-                    Text(focusingCountText(focusing.size), style = StoicType.LabelStrong, color = StoicColors.Primary)
-                }
-            }
-            if (focusing.isNotEmpty()) {
-                Spacer(Modifier.width(10.dp))
-                Text(focusingNames(focusing), style = StoicType.Label, color = StoicColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Invite code ${spacedCode(group.code)}", style = StoicType.Label, color = StoicColors.Muted)
-            PillBadge("Invite", color = PillBadgeColor.OnTint, onClick = { actions.onInvite(group) })
-        }
-    }
-}
-
-/** Who's focusing now (step 15b, the Study circle's "in the library now" in the Stoic look). */
-@Composable
-private fun FocusingCard(faces: List<FocusingFace>, onOpenMember: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Focusing now")
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            faces.forEach { face ->
-                Column(
-                    Modifier
-                        .width(68.dp)
-                        .clip(StoicShapes.LeaderRow)
-                        .then(if (face.isMe) Modifier else Modifier.clickable(role = Role.Button) { onOpenMember(face.uid) })
-                        .padding(vertical = 4.dp)
-                        .clearAndSetSemantics { contentDescription = "${if (face.isMe) "You" else face.name}, ${faceTimeText(face.todaySeconds)}" },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Initial(face.name, 48.dp, ring = StoicColors.LiveDot)
-                    Text(
-                        if (face.isMe) "You" else face.name,
-                        style = StoicType.BodySmallMedium,
-                        color = StoicColors.Ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(faceTimeText(face.todaySeconds), style = StoicType.Caption, color = StoicColors.Muted, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-/** A member's letter in a light green circle, with an optional ring. */
-@Composable
-internal fun Initial(name: String, size: Dp, ring: Color? = null) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(StoicColors.Tint)
-            .then(if (ring != null) Modifier.border(2.dp, ring, CircleShape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(initialOf(name), style = if (size >= 48.dp) StoicType.MetricValue else StoicType.RowTitle, color = StoicColors.Primary)
-    }
-}
-
-/** Figma "Weekly group rankings" (32:230); other members' rows open the member dialog. */
-@Composable
-private fun Board(group: Group, board: Live<List<LeaderRow>>?, onOpenMember: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionHeader("This week", action = memberCountText(group.memberCount))
-        when (board) {
-            null, Live.Loading -> Text("Loading…", style = StoicType.Label, color = StoicColors.Muted, modifier = Modifier.padding(9.dp))
-            is Live.Failed -> Text(
-                groupsLoadProblemText(board.problem),
-                style = StoicType.BodySmall,
-                color = StoicColors.Muted,
-                modifier = Modifier.padding(9.dp),
-            )
-            is Live.Ready -> board.value.forEachIndexed { index, row ->
-                // Figma: a divider between rows, none next to the highlighted "You" row.
-                val previous = board.value.getOrNull(index - 1)
-                if (previous != null && !previous.isMe && !row.isMe) StoicDivider()
-                LeaderRowItem(row, onClick = if (row.isMe) null else ({ onOpenMember(row.uid) }))
-            }
-        }
-    }
-}
-
-@Composable
-private fun LeaderRowItem(row: LeaderRow, onClick: (() -> Unit)?) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(StoicShapes.LeaderRow)
-            .then(if (row.isMe) Modifier.background(StoicColors.Tint) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Cheer or nudge", onClick = onClick) else Modifier)
-            .padding(horizontal = 9.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(rankLabel(row.rank), style = StoicType.LabelMedium, color = StoicColors.Muted, modifier = Modifier.width(20.dp))
-            Text(
-                row.name,
-                style = if (row.isMe) StoicType.RowTitleSmall else StoicType.RowName,
-                color = StoicColors.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (row.isMe) Text("You", style = StoicType.CaptionStrong, color = StoicColors.Primary)
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(leaderTime(row.seconds), style = StoicType.RowTitleSmall, color = StoicColors.Primary)
     }
 }
 
 /**
- * The group's weekly goal (step 15b; the Study circle's "96h of 120h together" in the Stoic look):
- * the total against the goal, a bar of everyone's shares with a legend, what's left. No goal yet:
- * a card that sets one.
+ * The group (drawing 02): its tile, "Night Owls ▾" (opens the group list) over "6 members · Dec
+ * 14–20", Invite (shares the code); then who's focusing now, with up to four faces.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GoalCard(group: Group, goal: GroupGoalProgress?, daysLeft: Int, myUid: String?, enabled: Boolean, onEdit: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(StoicShapes.Card)
-            .background(StoicColors.Surface)
-            .border(1.dp, StoicColors.Border, StoicShapes.Card)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (goal == null) "Group goal" else "GOAL THIS WEEK", style = if (goal == null) StoicType.RowTitle else StoicType.Overline,
-                color = if (goal == null) StoicColors.Ink else StoicColors.Muted, modifier = Modifier.weight(1f))
-            if (goal != null) {
-                goalSetByText(goal.setByUid, goal.setByName, myUid)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted, maxLines = 1) }
-                Text(
-                    "Change",
-                    style = StoicType.LabelStrong,
-                    color = StoicColors.Link,
-                    modifier = Modifier
-                        .clip(StoicShapes.LeaderRow)
-                        .clickable(enabled = enabled, role = Role.Button, onClick = onEdit)
-                        .heightIn(min = 32.dp)
-                        .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
-                )
+private fun GroupCard(group: Group, week: String, focusing: List<FocusingFace>, actions: RanksActions) {
+    StoicCard(Modifier.padding(top = 14.dp), tinted = true, rim = true, spacing = 0.dp) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(StoicColors.TintTile),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(StoicIcons.GroupTile, contentDescription = null, tint = StoicColors.Accent)
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Your groups", onClick = actions.onOpenGroups)
+                    .heightIn(min = 48.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        group.name,
+                        style = StoicType.SectionTitleSmall,
+                        color = StoicColors.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(StoicIcons.Down, contentDescription = null, tint = StoicColors.Soft)
+                }
+                Text(groupLine(group.memberCount, week), style = StoicType.Label, color = StoicColors.Soft, maxLines = 1)
+            }
+            StoicButton(
+                "Invite",
+                { actions.onInvite(group) },
+                height = 44.dp,
+                color = StoicButtonColor.Dark,
+                contentColor = StoicColors.Accent,
+                textStyle = StoicType.LinkSmall,
+                hug = true,
+                sidePadding = 17.dp,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        StoicDivider()
+        Row(
+            Modifier
+                .padding(top = 15.dp)
+                // TalkBack hears the names too: "2 focusing now: Maya, Leo".
+                .then(
+                    if (focusing.isEmpty()) Modifier else Modifier.clearAndSetSemantics {
+                        contentDescription = "${focusingCountText(focusing.size)}: ${focusingNames(focusing)}"
+                    },
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (focusing.isEmpty()) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(StoicColors.LiveDotIdle))
+                Text(NOBODY_FOCUSING, style = StoicType.BodySmall, color = StoicColors.Muted)
+            } else {
+                LiveDot()
+                Text(focusingCountText(focusing.size), style = StoicType.ChipSelected, color = StoicColors.Accent)
             }
         }
-        if (goal == null) {
-            Text(NO_GOAL_TEXT, style = StoicType.BodySmall, color = StoicColors.Muted)
-            StoicButton("Set a goal", onEdit, color = StoicButtonColor.Soft, height = 44.dp, enabled = enabled)
-            return@Column
+        // Two faces a row, as in the drawing; the line above counts everyone.
+        focusing.take(MAX_FACES).chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().padding(top = 11.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { face -> Face(face, actions.onOpenMember, Modifier.weight(1f)) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(leaderTime(goal.totalSeconds), style = StoicType.HeroNumber, color = StoicColors.Ink)
-            Text(goalOfText(group.weeklyGoalHours), style = StoicType.Body, color = StoicColors.Muted, modifier = Modifier.padding(bottom = 7.dp))
+    }
+}
+
+private const val MAX_FACES = 4
+
+/** The sage dot with its soft ring: someone is focusing now. */
+@Composable
+private fun LiveDot() {
+    Box(
+        Modifier
+            .size(8.dp)
+            .drawBehind {
+                drawCircle(StoicColors.LiveDotRing, radius = size.minDimension / 2 + 4.dp.toPx())
+                drawCircle(StoicColors.LiveDot)
+            },
+    )
+}
+
+/** A face under "2 focusing now": picture with a sage ring, name, "3h 40m today"; others open the member card. */
+@Composable
+private fun Face(face: FocusingFace, onOpenMember: (String) -> Unit, modifier: Modifier) {
+    val name = if (face.isMe) "You" else face.name
+    Row(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .then(if (face.isMe) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Cheer or nudge") { onOpenMember(face.uid) })
+            .heightIn(min = 48.dp)
+            .clearAndSetSemantics { contentDescription = "$name, ${faceTimeText(face.todaySeconds)}" },
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Initial(face.name, 38.dp, uid = face.uid, isMe = face.isMe, ring = StoicColors.Accent, modifier = Modifier.padding(start = 5.dp))
+        Column {
+            Text(name, style = StoicType.ListValue, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(faceTimeText(face.todaySeconds), style = StoicType.Label, color = StoicColors.Muted, maxLines = 1)
         }
-        GoalBar(goal)
-        if (goal.shares.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                goal.shares.forEachIndexed { index, share ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(shareColor(share, index)))
-                        Text(goalShareText(share.name, share.isMe, share.seconds), style = StoicType.Label, color = StoicColors.Muted)
+    }
+}
+
+/**
+ * A member's picture (README 3.3): their first letter on two colours picked by their ID, yours pale
+ * to sage; [ring] for someone focusing.
+ */
+@Composable
+internal fun Initial(
+    name: String,
+    size: Dp,
+    uid: String = name,
+    isMe: Boolean = false,
+    ring: Color? = null,
+    modifier: Modifier = Modifier,
+) {
+    StoicAvatar(initialOf(name), modifier, size = size, colors = avatarColors(uid, isMe), ring = ring)
+}
+
+/**
+ * This week (drawings 02, 02b): the podium for the top three once three members have focus time
+ * this week, then the other places as rows; before that only rows. Others open the member card.
+ */
+@Composable
+private fun Board(board: Live<List<LeaderRow>>?, onOpenMember: (String) -> Unit) {
+    SectionHeading("This week", Modifier.padding(top = 26.dp)) { HeadingNote(RESETS_NOTE) }
+    when (board) {
+        null, Live.Loading -> EmptyLine("Loading…")
+        is Live.Failed -> EmptyLine(groupsLoadProblemText(board.problem))
+        is Live.Ready -> {
+            val rows = board.value
+            val podium = showsPodium(rows)
+            if (podium) {
+                Podium(
+                    rows.take(3).map { row ->
+                        PodiumPlace(row.uid, boardName(row), initialOf(row.name), leaderTime(row.seconds), row.rank, row.seconds, row.isMe, podiumDescription(row))
+                    },
+                    Modifier.padding(top = 4.dp),
+                    onOpen = { onOpenMember(it.uid) },
+                )
+            }
+            val listed = if (podium) rows.drop(3) else rows
+            if (listed.isNotEmpty()) {
+                StoicCard(Modifier.padding(top = if (podium) 14.dp else 8.dp), contentPadding = 0.dp, spacing = 0.dp) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        listed.forEachIndexed { index, row ->
+                            if (index > 0) StoicDivider()
+                            BoardRow(row, onClick = if (row.isMe) null else ({ onOpenMember(row.uid) }))
+                        }
                     }
                 }
             }
         }
-        Text(
-            goalLeftText(goal.leftSeconds, daysLeft),
-            style = if (goal.reached) StoicType.LabelStrong else StoicType.LabelMedium,
-            color = if (goal.reached) StoicColors.Primary else StoicColors.Ink,
-        )
     }
 }
 
-/** Each member's share of the goal, biggest first; past the goal it fills the whole bar. */
+/** A place on the board: "4", picture, name, time, and a chevron on the others' rows (62 tall). */
 @Composable
-private fun GoalBar(goal: GroupGoalProgress) {
-    val whole = maxOf(goal.goalSeconds, goal.totalSeconds).coerceAtLeast(1).toFloat()
-    val shape = RoundedCornerShape(5.dp)
+private fun BoardRow(row: LeaderRow, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(10.dp)
-            .clip(shape)
-            .background(StoicColors.Tint),
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
+            .height(62.dp)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Cheer or nudge", onClick = onClick) else Modifier)
+            .clearAndSetSemantics {
+                contentDescription = boardRowDescription(row)
+                if (onClick != null) {
+                    role = Role.Button
+                    onClick(label = "Cheer or nudge") { onClick(); true }
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        goal.shares.forEachIndexed { index, share ->
-            val fraction = share.seconds / whole
-            if (fraction > 0f) Box(Modifier.weight(fraction).fillMaxHeight().background(shareColor(share, index)))
+        Text(rankLabel(row.rank), style = StoicType.BodySmallMedium, color = StoicColors.Muted, modifier = Modifier.width(22.dp))
+        Initial(row.name, 38.dp, uid = row.uid, isMe = row.isMe)
+        Text(
+            boardName(row),
+            style = if (row.isMe) StoicType.RowTitleStrong else StoicType.RowTitle,
+            color = StoicColors.Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(leaderTime(row.seconds), style = StoicType.ListValue, color = if (row.isMe) StoicColors.Accent else StoicColors.Soft)
+        if (onClick != null) {
+            Icon(StoicIcons.RowNext, contentDescription = null, tint = StoicColors.Muted)
+        } else {
+            // Your row has no action: the same room, so the times line up.
+            Spacer(Modifier.width(18.dp))
         }
-        val rest = 1f - goal.totalSeconds / whole
-        if (rest > 0f) Spacer(Modifier.weight(rest))
     }
 }
 
-private fun shareColor(share: GoalShare, index: Int): Color = when {
-    share.isMe -> StoicColors.Primary
-    share.uid == null -> StoicColors.ChartGuide
-    else -> StoicColors.GoalShares[index % StoicColors.GoalShares.size]
-}
-
-/** "Meera hasn't focused yet today · Nudge" (step 15b; the Study circle's nudge card in the Stoic look). */
+/** "Sam hasn't focused yet today" + a sage Nudge (drawing 02b). */
 @Composable
 private fun NudgeCard(member: GroupMember, enabled: Boolean, onNudge: (GroupMember) -> Unit) {
-    ContentCard(spacing = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
-        Initial(member.name, 36.dp)
-        Text(
-            nudgeLine(member.name),
-            style = StoicType.Body,
-            color = StoicColors.Ink,
-            modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
-        )
-        StoicButton(
-            "Nudge",
-            { onNudge(member) },
-            Modifier.width(84.dp).align(Alignment.CenterVertically),
-            height = 40.dp,
-            enabled = enabled,
-        )
+    StoicCard(Modifier.padding(top = 12.dp), contentPadding = 14.dp, spacing = 0.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Initial(member.name, 42.dp, uid = member.uid)
+            Text(nudgeLine(member.name), style = StoicType.ListValue, color = StoicColors.Ink, modifier = Modifier.weight(1f))
+            StoicButton("Nudge", { onNudge(member) }, height = 44.dp, enabled = enabled, hug = true, sidePadding = 20.dp)
+        }
     }
 }
 
-/** Cheers and nudges the user got (step 15b), until closed. */
+/**
+ * The group goal (drawing 02b): the total against the goal, a bar of everyone's shares and the
+ * hatched rest, a legend, what's left and who set it. No goal yet: a card that sets one.
+ */
+@Composable
+private fun GoalPart(group: Group, goal: GroupGoalProgress?, daysLeft: Int, myUid: String?, enabled: Boolean, onEdit: () -> Unit) {
+    SectionHeading("Group goal", Modifier.padding(top = 26.dp)) {
+        if (goal != null) HeadingLink("Change", onClick = onEdit, enabled = enabled)
+    }
+    if (goal == null) {
+        StoicCard(Modifier.padding(top = 8.dp), tinted = true, spacing = 14.dp) {
+            Text(NO_GOAL_TEXT, style = StoicType.Body, color = StoicColors.Soft)
+            StoicButton("Set a goal", onEdit, color = StoicButtonColor.Dark, height = 44.dp, enabled = enabled)
+        }
+        return
+    }
+    StoicCard(Modifier.padding(top = 8.dp), tinted = true, spacing = 0.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(leaderTime(goal.totalSeconds), style = StoicType.HeroNumber, color = StoicColors.Ink, modifier = Modifier.alignByBaseline())
+            Text(goalOfText(group.weeklyGoalHours), style = StoicType.Body, color = StoicColors.Soft, modifier = Modifier.alignByBaseline())
+        }
+        GoalBar(goal, Modifier.padding(top = 16.dp))
+        if (goal.shares.isNotEmpty()) GoalLegend(goal.shares, Modifier.padding(top = 14.dp))
+        Spacer(Modifier.height(15.dp))
+        StoicDivider()
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                goalLeftText(goal.leftSeconds, daysLeft),
+                style = StoicType.BodySmallMedium,
+                color = if (goal.reached) StoicColors.Accent else StoicColors.Ink,
+                modifier = Modifier.weight(1f),
+            )
+            goalSetByText(goal.setByUid, goal.setByName, myUid)?.let {
+                Text(it, style = StoicType.BodySmall, color = StoicColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/**
+ * Each member's share of the goal, biggest first, 3 dp apart, then the hatched rest; past the goal
+ * the shares fill the whole bar. The ends are round (16), the inner corners 5.
+ */
+@Composable
+private fun GoalBar(goal: GroupGoalProgress, modifier: Modifier = Modifier) {
+    val whole = maxOf(goal.goalSeconds, goal.totalSeconds).coerceAtLeast(1).toFloat()
+    val parts = goal.shares.filter { it.seconds > 0 }
+    val rest = 1f - goal.totalSeconds / whole
+    val colors = shareColors(goal.shares)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .clearAndSetSemantics { contentDescription = goalPercentText(goal.totalSeconds, goal.goalSeconds) },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        parts.forEachIndexed { index, share ->
+            val first = index == 0
+            val last = index == parts.lastIndex && rest <= 0f
+            Box(
+                Modifier
+                    .weight(share.seconds / whole)
+                    .fillMaxHeight()
+                    .background(colors.getValue(share), barShape(first, last)),
+            )
+        }
+        if (rest > 0f) {
+            val shape = barShape(first = parts.isEmpty(), last = true)
+            Box(
+                Modifier
+                    .weight(rest)
+                    .fillMaxHeight()
+                    .clip(shape)
+                    .background(StoicSurfaces.HatchBase)
+                    .drawBehind { drawHatch() },
+            )
+        }
+    }
+}
+
+private fun barShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val start = if (first) 16.dp else 5.dp
+    val end = if (last) 16.dp else 5.dp
+    return RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end)
+}
+
+/** "● Maya 31h 20m" for each share (13/17 Soft, dots 9), wrapping. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GoalLegend(shares: List<GoalShare>, modifier: Modifier = Modifier) {
+    val colors = shareColors(shares)
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        shares.forEach { share ->
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(colors.getValue(share)))
+                Text(goalShareText(share.name, share.isMe, share.seconds), style = StoicType.Label, color = StoicColors.Soft)
+            }
+        }
+    }
+}
+
+/** README 3.3's goal shares: you first colour, the others the next ones in turn, "N others" grey. */
+private fun shareColors(shares: List<GoalShare>): Map<GoalShare, Color> {
+    var other = 0
+    return shares.associateWith { share ->
+        when {
+            share.isMe -> StoicColors.GoalShares[0]
+            share.uid == null -> StoicColors.GoalShareOthers
+            else -> StoicColors.GoalShares[1 + other++ % (StoicColors.GoalShares.size - 1)]
+        }
+    }
+}
+
+/** Cheers and nudges the user got (step 15b), until closed: not drawn, a card like the nudge card. */
 @Composable
 private fun InboxCard(notes: List<InboxNote>, onClose: () -> Unit) {
-    ContentCard(
-        spacing = Arrangement.spacedBy(10.dp),
-        border = StoicColors.BorderSelected,
-        contentPadding = PaddingValues(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-    ) {
-        Initial(notes.first().note.fromName, 36.dp, ring = StoicColors.LiveDot)
-        Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            inboxLines(notes).forEach { Text(it, style = StoicType.BodySmallMedium, color = StoicColors.Ink) }
-            Text(inboxDetail(notes), style = StoicType.Label, color = StoicColors.Muted)
+    StoicCard(Modifier.padding(top = 14.dp), rim = true, contentPadding = 14.dp, spacing = 0.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val first = notes.first().note
+            Initial(first.fromName, 42.dp, uid = first.from, ring = StoicColors.Accent, modifier = Modifier.padding(start = 5.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                inboxLines(notes).forEach { Text(it, style = StoicType.ListValue, color = StoicColors.Ink) }
+                Text(inboxDetail(notes), style = StoicType.Label, color = StoicColors.Muted)
+            }
+            CloseButton(onClick = onClose, small = true)
         }
-        CloseButton(onClick = onClose, small = true)
     }
+}
+
+/** A quiet line in place of a part that isn't there yet ("Loading…", a problem). */
+@Composable
+private fun EmptyLine(text: String) {
+    Text(text, style = StoicType.Body, color = StoicColors.Soft, modifier = Modifier.padding(top = 14.dp))
 }
 
 /** A friend's line (step 15b): their week and today, and Cheer / Send a nudge (one of each a day). */
@@ -565,26 +664,26 @@ internal fun MemberDialog(member: GroupMember, state: RanksUiState, onCheer: () 
     val canNudge = state.account?.uid?.let { Nudges.canNudge(member, it, live.today, now) } == true
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.fillMaxWidth().clip(StoicShapes.HeroCard).background(StoicColors.Background).padding(20.dp),
+            Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Initial(member.name, 56.dp, ring = if (focusing) StoicColors.LiveDot else null)
+            Initial(member.name, 56.dp, uid = member.uid, ring = if (focusing) StoicColors.Accent else null)
             Spacer(Modifier.height(10.dp))
             Text(member.name, style = StoicType.SectionTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(memberStatsText(weekSeconds, todaySeconds, member.isPrivate), style = StoicType.Body, color = StoicColors.Muted, textAlign = TextAlign.Center)
             if (focusing) {
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(StoicColors.LiveDot))
-                    Text("Focusing now", style = StoicType.LabelStrong, color = StoicColors.Primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LiveDot()
+                    Text("Focusing now", style = StoicType.ChipSelected, color = StoicColors.Accent)
                 }
             }
             Spacer(Modifier.height(20.dp))
             StoicButton(if (cheered) "Cheered today" else "Cheer ${member.name} on", onCheer, enabled = !cheered && !state.activity.busy)
             if (canNudge || nudged) {
                 Spacer(Modifier.height(10.dp))
-                StoicButton(if (nudged) "Nudged today" else "Send a nudge", onNudge, color = StoicButtonColor.Soft, enabled = !nudged && !state.activity.busy)
+                StoicButton(if (nudged) "Nudged today" else "Send a nudge", onNudge, color = StoicButtonColor.Dark, enabled = !nudged && !state.activity.busy)
             }
             Text(
                 "Close",
@@ -609,7 +708,7 @@ internal fun GoalDialog(group: Group, onSave: (Int) -> Unit, onDismiss: () -> Un
     var hours by rememberSaveable { mutableIntStateOf(start) }
     val step = GroupGoals.STEP_HOURS
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(StoicShapes.HeroCard).background(StoicColors.Background).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
             Text("Group goal", style = StoicType.SectionTitle, color = StoicColors.Ink)
             Spacer(Modifier.height(8.dp))
             Text("Hours for the whole group this week. Every member sees it and can change it.", style = StoicType.Body, color = StoicColors.Muted)
@@ -634,7 +733,7 @@ internal fun GoalDialog(group: Group, onSave: (Int) -> Unit, onDismiss: () -> Un
             }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Soft)
+                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
                 StoicButton("Save goal", { onSave(hours) }, Modifier.weight(1f), enabled = hours != group.weeklyGoalHours)
             }
             if (group.weeklyGoalHours > 0) {
@@ -655,30 +754,30 @@ internal fun GoalDialog(group: Group, onSave: (Int) -> Unit, onDismiss: () -> Un
     }
 }
 
+/** Not drawn: the group card's look with Create (sage) and Join (dark). */
 @Composable
 private fun NoGroupsCard(enabled: Boolean, actions: RanksActions) {
-    HeroCard(shape = StoicShapes.GroupCard, spacing = 12.dp) {
+    StoicCard(Modifier.padding(top = 14.dp), tinted = true, rim = true, spacing = 14.dp) {
         CardTitle("Study groups")
-        Text(NO_GROUPS_TEXT, style = StoicType.BodySmall, color = StoicColors.Muted)
+        Text(NO_GROUPS_TEXT, style = StoicType.Body, color = StoicColors.Soft)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StoicButton("Create a group", actions.onCreate, Modifier.weight(1f), enabled = enabled)
-            // Outline, not Soft: a Soft button is the card's own green and would vanish on it.
-            StoicButton("Join with a code", actions.onJoin, Modifier.weight(1f), color = StoicButtonColor.Outline, enabled = enabled)
+            StoicButton("Join with a code", actions.onJoin, Modifier.weight(1f), color = StoicButtonColor.Dark, enabled = enabled)
         }
     }
 }
 
 @Composable
 private fun GlobalCard() {
-    HeroCard(shape = StoicShapes.GroupCard, spacing = 12.dp) {
+    StoicCard(Modifier.padding(top = 14.dp), tinted = true, rim = true, spacing = 14.dp) {
         CardTitle(GLOBAL_COMING_TITLE)
-        Text(GLOBAL_COMING_TEXT, style = StoicType.BodySmall, color = StoicColors.Muted)
+        Text(GLOBAL_COMING_TEXT, style = StoicType.Body, color = StoicColors.Soft)
     }
 }
 
 @Composable
-private fun SignInCard(invitePending: Boolean, onSignIn: () -> Unit) {
-    HeroCard(shape = StoicShapes.GroupCard, spacing = 12.dp) {
+private fun SignInCard(invitePending: Boolean, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
+    StoicCard(modifier, tinted = true, rim = true, spacing = 14.dp) {
         CardTitle(if (invitePending) "Sign in to join your friend's group" else "Sign in to compare with friends")
         Text(
             if (invitePending) {
@@ -686,49 +785,62 @@ private fun SignInCard(invitePending: Boolean, onSignIn: () -> Unit) {
             } else {
                 "Groups and the weekly leaderboard need an account. Recording, time-lapses and your own stats work without one."
             },
-            style = StoicType.BodySmall,
-            color = StoicColors.Muted,
+            style = StoicType.Body,
+            color = StoicColors.Soft,
         )
         StoicButton("Sign in", onClick = onSignIn)
     }
 }
 
+/** The group card's tile and a title beside it (the cards that aren't a group yet). */
 @Composable
 private fun CardTitle(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(StoicIcons.Group, contentDescription = null, tint = StoicColors.Primary)
-        Text(text, style = StoicType.RowTitle, color = StoicColors.Ink)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(StoicColors.TintTile), contentAlignment = Alignment.Center) {
+            Icon(StoicIcons.GroupTile, contentDescription = null, tint = StoicColors.Accent)
+        }
+        Text(text, style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f))
     }
 }
 
+/** "One moment…" or what happened, in a card with a close button. */
 @Composable
 private fun MessageCard(text: String, onDismiss: (() -> Unit)?) {
-    ContentCard(contentPadding = PaddingValues(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
+    ContentCard(
+        Modifier.padding(top = 14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+    ) {
         Text(
             text,
             style = StoicType.BodySmallMedium,
             color = StoicColors.Ink,
-            modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
         if (onDismiss != null) CloseButton(onClick = onDismiss, small = true)
     }
 }
 
+private const val RANKED_NOTE = "Ranked by focus time. Resets every Monday."
+
+/** The line at the end of the page: 13/17 Muted, centred. */
 @Composable
-private fun Footer(hint: Boolean) {
+private fun Footer(text: String) {
     Text(
-        if (hint) "Ranked by focus time. Resets every Monday. $CHEER_HINT" else "Ranked by focus time. Resets every Monday.",
+        text,
         style = StoicType.Label,
         color = StoicColors.Muted,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )
 }
 
 /**
- * The user's groups (not in Figma; same look as the Stoic dialogs): each with its member count,
- * the picked one ticked; then making or joining another, and leaving the picked one.
+ * The user's groups (not drawn; the Stoic dialog look): each with its member count and invite code
+ * (README: the code is shown here, Invite sends it), the picked one ticked; then making or joining
+ * another, and leaving the picked one.
  */
 @Composable
-private fun GroupsDialog(
+internal fun GroupsDialog(
     groups: List<Group>,
     selected: Group?,
     onPick: (Group) -> Unit,
@@ -738,7 +850,7 @@ private fun GroupsDialog(
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(StoicShapes.HeroCard).background(StoicColors.Background).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
             Text("Your groups", style = StoicType.SectionTitle, color = StoicColors.Ink)
             Spacer(Modifier.height(8.dp))
             // Up to 10 groups: scrolls when the screen is short.
@@ -755,18 +867,24 @@ private fun GroupsDialog(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(group.name, style = StoicType.RowTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(memberCountText(group.memberCount), style = StoicType.Label, color = StoicColors.Muted)
+                            Text(
+                                "${memberCountText(group.memberCount)} · Invite code ${spacedCode(group.code)}",
+                                style = StoicType.Label,
+                                color = StoicColors.Soft,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         if (group.id == selected?.id) {
-                            Icon(StoicIcons.Check, contentDescription = "Shown now", tint = StoicColors.Primary, modifier = Modifier.size(18.dp))
+                            Icon(StoicIcons.Check, contentDescription = "Shown now", tint = StoicColors.Accent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Create a group", onCreate, Modifier.weight(1f), color = StoicButtonColor.Soft)
-                StoicButton("Join with a code", onJoin, Modifier.weight(1f), color = StoicButtonColor.Soft)
+                StoicButton("Create a group", onCreate, Modifier.weight(1f), color = StoicButtonColor.Dark)
+                StoicButton("Join with a code", onJoin, Modifier.weight(1f), color = StoicButtonColor.Dark)
             }
             if (selected != null) {
                 Text(

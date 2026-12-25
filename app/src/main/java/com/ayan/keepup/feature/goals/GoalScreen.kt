@@ -85,7 +85,7 @@ private fun ColumnScope.GoalContent(
         Text(
             "${goalCategoryLabel(form.category)} · ${periodPhrase(form.period)}".uppercase(Locale.ENGLISH),
             style = StoicType.OverlineSmall,
-            color = StoicColors.Primary,
+            color = StoicColors.Accent,
         )
         StoicStepper(
             value = "${form.hours}h",

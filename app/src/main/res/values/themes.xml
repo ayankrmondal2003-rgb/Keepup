@@ -2,27 +2,27 @@
 <resources>
     <!--
         Only the window theme lives in XML (what shows before Compose draws).
-        Everything else is styled in Compose. Background matches the app's #F8F8F2.
+        Everything else is styled in Compose. Dark only (Momentum): background #0A0C0A.
     -->
-    <style name="Theme.Keepup" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Keepup" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/app_background</item>
     </style>
 
     <!--
-        Android's time picker dialog (Settings → Quiet hours, C16) in the Stoic colours instead of
-        Material's default teal: the header, the selected hour and the buttons in Primary, the clock face
-        in the sage tint.
+        Android's time picker dialog (Settings → Quiet hours, C16) in the dark Stoic colours instead of
+        Material's default teal: the selected hour and the buttons in sage, a raised header, the clock face
+        in the card colour, on the sheet colour.
     -->
-    <style name="Theme.Stoic.TimePicker" parent="android:Theme.Material.Light.Dialog.Alert">
+    <style name="Theme.Stoic.TimePicker" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">@color/picker_primary</item>
         <item name="android:colorControlActivated">@color/picker_primary</item>
-        <item name="android:colorBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/picker_background</item>
         <item name="android:textColorPrimary">@color/picker_ink</item>
         <item name="android:timePickerStyle">@style/Stoic.TimePicker</item>
     </style>
 
-    <style name="Stoic.TimePicker" parent="android:Widget.Material.Light.TimePicker">
-        <item name="android:headerBackground">@color/picker_primary</item>
+    <style name="Stoic.TimePicker" parent="android:Widget.Material.TimePicker">
+        <item name="android:headerBackground">@color/picker_header</item>
         <item name="android:numbersSelectorColor">@color/picker_primary</item>
         <item name="android:numbersBackgroundColor">@color/picker_tint</item>
     </style>

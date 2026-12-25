@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -32,6 +33,10 @@ fun SessionPhoto(
     placeholderLabel: String? = null,
     /** False: nothing is drawn until the thumbnail is loaded (the caller's background shows). */
     showPlaceholder: Boolean = true,
+    /** Which part stays in view when the photo is cropped (the Latest card shows a little below the middle). */
+    alignment: Alignment = Alignment.Center,
+    /** Drawn through this filter (Creating dims the part not made yet). */
+    colorFilter: ColorFilter? = null,
 ) {
     // Keyed on [path]: when the same slot shows another session (a list item moved), the old
     // picture must not stay. The cached copy shows at once, then the file is checked (a deleted
@@ -44,7 +49,7 @@ fun SessionPhoto(
     if (loaded == null) {
         if (showPlaceholder) PhotoPlaceholder(modifier, placeholderLabel)
     } else {
-        Image(loaded, contentDescription, modifier, contentScale = ContentScale.Crop)
+        Image(loaded, contentDescription, modifier, alignment = alignment, contentScale = ContentScale.Crop, colorFilter = colorFilter)
     }
 }
 

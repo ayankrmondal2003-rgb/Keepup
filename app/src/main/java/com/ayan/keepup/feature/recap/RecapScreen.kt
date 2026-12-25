@@ -56,6 +56,8 @@ import com.ayan.keepup.core.designsystem.component.stoic.StepDots
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicPushedPage
+import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
+import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicType
@@ -77,10 +79,10 @@ import com.ayan.keepup.feature.studio.shareMessage
 
 /** The share sheet's rows for a 9:16 card (a PNG): a story first, as the cards are made for one. */
 private val CARD_DESTINATIONS = listOf(
-    Destination("Instagram Story", "Share this card to your story", StoicIcons.Camera, StoicColors.ShareInstagramTile, StoicColors.ShareInstagramInk, ShareTarget.InstagramStory),
-    Destination("WhatsApp Status", "Share to your status", StoicIcons.Message, StoicColors.ShareWhatsAppTile, StoicColors.ShareWhatsAppInk, ShareTarget.WhatsAppStatus),
-    Destination("More apps", "Open device sharing options", StoicIcons.More, StoicColors.ShareNeutralTile, StoicColors.PrimaryDark, ShareTarget.MoreApps),
-    Destination("Save PNG", "Save a copy to your device", StoicIcons.Download, StoicColors.ShareNeutralTile, StoicColors.PrimaryDark, null),
+    Destination("Instagram Story", "Share this card to your story", KitIcon.Camera, ShareTarget.InstagramStory),
+    Destination("WhatsApp Status", "Share to your status", KitIcon.Chat, ShareTarget.WhatsAppStatus),
+    Destination("More apps", "Open device sharing options", KitIcon.More, ShareTarget.MoreApps),
+    Destination("Save PNG", "Save a copy to your device", KitIcon.Download, null),
 )
 
 /** Which share sheet is open: the card on screen, or the totals sticker in the editor. */
@@ -129,11 +131,11 @@ fun RecapScreen(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel())
         if (sheetOpen) sheetOpen = false else viewModel.closeEditor()
     }
 
-    Box(Modifier.fillMaxSize().background(StoicColors.Background)) {
+    Box(Modifier.fillMaxSize().stoicPage()) {
         when (val s = state) {
             RecapUi.Loading -> Unit
             is RecapUi.Empty -> StoicPushedPage(s.title, onBack) {
-                Text("There's no focus left to recap here.", style = StoicType.BodySmall, color = StoicColors.Muted)
+                Text("There's no focus left to recap here.", style = StoicType.BodySmall, color = StoicColors.Soft)
             }
             is RecapUi.Ready -> RecapContent(
                 ready = s,
@@ -240,7 +242,7 @@ private fun RecapContent(
     val context = LocalContext.current
     val painter = remember { RecapPainter(context) }
     StoicPushedPage(ready.title, onBack) {
-        Text(ready.subtitle, style = StoicType.BodySmall, color = StoicColors.Muted)
+        Text(ready.subtitle, style = StoicType.BodySmall, color = StoicColors.Soft)
         // The cards side by side, the next ones peeking in at the edges.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = minOf(maxWidth * 0.74f, 270.dp)
@@ -263,7 +265,7 @@ private fun RecapContent(
         Text(
             "PNG · 9:16 story · card ${pager.currentPage + 1} of ${ready.cards.size}",
             style = StoicType.Label,
-            color = StoicColors.MutedForm,
+            color = StoicColors.Soft,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -278,13 +280,13 @@ private fun RecapContent(
         SegmentedChips(listOf("Light ink", "Dark ink"), selectedIndex = ink.ordinal, onSelect = { onPickInk(StickerInk.entries[it]) })
         stickerMessage?.let { Message(it) }
         StoicButton("Add to a photo or video", onOpenEditor, Modifier.fillMaxWidth(), icon = StoicIcons.Photo, enabled = !busy)
-        StoicButton("Save sticker (PNG)", onSaveSticker, Modifier.fillMaxWidth(), color = StoicButtonColor.Soft, height = 44.dp, enabled = !busy)
+        StoicButton("Save sticker (PNG)", onSaveSticker, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, height = 44.dp, enabled = !busy)
     }
 }
 
 @Composable
 private fun Message(text: String) {
-    Text(text, style = StoicType.Label, color = StoicColors.MutedForm, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    Text(text, style = StoicType.Label, color = StoicColors.Soft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 }
 
 /** A card as it will be shared: drawn by [RecapPainter], the painter of the exported PNG. */

@@ -37,6 +37,21 @@ fun studioSections(
         .map { (title, list) -> StudioSection(title, sessionCount(list.size), list.map { studioClip(it, progress[it.id], zone) }) }
 }
 
+/** The Studio tab's page: the newest clip as the Latest card, and the sections without it. */
+data class StudioPage(val latest: StudioClip?, val sections: List<StudioSection>)
+
+/**
+ * Takes the newest clip out for the Latest card (drawing 04: it is not repeated in the grid). A
+ * section left without cards goes; the captions keep counting all of a section's sessions.
+ */
+fun studioPage(sections: List<StudioSection>): StudioPage {
+    val latest = sections.firstOrNull()?.clips?.firstOrNull() ?: return StudioPage(null, sections.filter { it.clips.isNotEmpty() })
+    val rest = sections
+        .mapIndexed { i, section -> if (i == 0) section.copy(clips = section.clips.drop(1)) else section }
+        .filter { it.clips.isNotEmpty() }
+    return StudioPage(latest, rest)
+}
+
 /** "1 session", "3 sessions". */
 fun sessionCount(n: Int): String = if (n == 1) "1 session" else "$n sessions"
 
@@ -120,6 +135,12 @@ fun templateContent(
 
 /** The pill next to the title: "18s clip" (the time-lapse's real length). */
 fun clipLabel(seconds: Int): String = "${seconds}s clip"
+
+/** Under the pauses in the studio's numbers: "Pause" for one (drawing 04c), else "Pauses". */
+fun pausesLabel(pauses: Int): String = if (pauses == 1) "Pause" else "Pauses"
+
+/** How much of the score ring is sage: "92" → 0.92 (0 when it isn't a number). */
+fun scoreFraction(score: String): Float = ((score.toIntOrNull() ?: 0) / 100f).coerceIn(0f, 1f)
 
 // ---- Focus quality (Phase 4 T8; not in Figma) -----------------------------------------------------
 

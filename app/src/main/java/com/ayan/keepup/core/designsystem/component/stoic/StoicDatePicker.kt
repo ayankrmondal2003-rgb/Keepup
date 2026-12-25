@@ -63,7 +63,7 @@ fun StoicDatePickerDialog(
     var month by rememberSaveable { mutableLongStateOf(YearMonth.from(initial.coerceIn(allowed)).monthIndex()) }
     val shown = YearMonth.of((month / 12).toInt(), (month % 12).toInt() + 1)
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(StoicShapes.HeroCard).background(StoicColors.Background).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
             Text(title, style = StoicType.SectionTitle, color = StoicColors.Ink)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -74,7 +74,7 @@ fun StoicDatePickerDialog(
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth()) {
                 listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                    Text(day, style = StoicType.Caption, color = StoicColors.MutedForm, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text(day, style = StoicType.Caption, color = StoicColors.Soft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -89,7 +89,7 @@ fun StoicDatePickerDialog(
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Soft)
+                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
                 StoicButton(confirmText, { onConfirm(LocalDate.ofEpochDay(picked)) }, Modifier.weight(1f))
             }
         }
@@ -105,8 +105,8 @@ private fun DayCell(day: LocalDate?, picked: Boolean, today: Boolean, enabled: B
             Modifier
                 .size(36.dp)
                 .clip(StoicShapes.Pill)
-                .then(if (picked) Modifier.background(StoicColors.PrimaryDark) else Modifier)
-                .then(if (today && !picked) Modifier.border(1.dp, StoicColors.Primary, StoicShapes.Pill) else Modifier)
+                .then(if (picked) Modifier.background(StoicColors.Accent) else Modifier)
+                .then(if (today && !picked) Modifier.border(1.dp, StoicColors.Accent, StoicShapes.Pill) else Modifier)
                 .clickable(enabled = enabled, role = Role.Button) { onPick(day) }
                 .semantics {
                     contentDescription = DAY.format(day)
@@ -127,7 +127,7 @@ private fun DayCell(day: LocalDate?, picked: Boolean, today: Boolean, enabled: B
     }
 }
 
-/** ‹ or ›: a 40 dp light green circle (48 dp touch area), as the pushed pages' back button. */
+/** ‹ or ›: a 36 dp round button (white 8%, 48 dp touch area), as the pushed pages' back button. */
 @Composable
 private fun MonthButton(label: String, enabled: Boolean, mirrored: Boolean, onClick: () -> Unit) {
     Box(
@@ -138,11 +138,11 @@ private fun MonthButton(label: String, enabled: Boolean, mirrored: Boolean, onCl
             .alpha(if (enabled) 1f else 0.35f),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(36.dp).clip(StoicShapes.Pill).background(StoicColors.Tint), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(StoicShapes.Pill).background(StoicColors.RoundButton), contentAlignment = Alignment.Center) {
             Icon(
                 StoicIcons.Back,
                 contentDescription = label,
-                tint = StoicColors.Primary,
+                tint = StoicColors.Ink,
                 modifier = Modifier.size(16.dp).graphicsLayer { if (mirrored) scaleX = -1f },
             )
         }

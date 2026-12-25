@@ -9,8 +9,7 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.ayan.keepup.R
-import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
-import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.ShareColors
 import com.ayan.keepup.domain.model.MilestoneCard
 import com.ayan.keepup.domain.model.StickerContent
 import com.ayan.keepup.domain.model.StickerInk
@@ -409,12 +408,12 @@ class StickerPainter(context: Context) {
     /** Light = white with a soft shadow; Dark = ink, no shadow. */
     private class Colors(ink: StickerInk) {
         private val light = ink == StickerInk.Light
-        val main = if (light) StoicCameraColors.Text.toArgb() else StoicColors.Ink.toArgb()
-        val soft = if (light) StoicCameraColors.StickerSoft.toArgb() else StoicColors.Muted.toArgb()
-        val track = if (light) StoicCameraColors.StickerTrack.toArgb() else StoicColors.StickerTrack.toArgb()
-        val barSoft = if (light) StoicCameraColors.StickerBarSoft.toArgb() else StoicColors.StickerBarSoft.toArgb()
+        val main = if (light) ShareColors.White.toArgb() else ShareColors.Ink.toArgb()
+        val soft = if (light) ShareColors.WhiteSoft.toArgb() else ShareColors.Muted.toArgb()
+        val track = if (light) ShareColors.WhiteTrack.toArgb() else ShareColors.InkTrack.toArgb()
+        val barSoft = if (light) ShareColors.WhiteBarSoft.toArgb() else ShareColors.InkBarSoft.toArgb()
         fun shadow(paint: Paint) {
-            if (light) paint.setShadowLayer(6f, 0f, 1.5f, StoicCameraColors.StickerShadow.toArgb()) else paint.clearShadowLayer()
+            if (light) paint.setShadowLayer(6f, 0f, 1.5f, ShareColors.WhiteShadow.toArgb()) else paint.clearShadowLayer()
         }
     }
 

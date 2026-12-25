@@ -34,8 +34,53 @@ import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /**
- * Light green card without a border: "FOCUS TIME" (radius 16, padding 14) and the
- * Profile summary (pass [StoicShapes.ProfileCard] and 16 dp padding).
+ * A Momentum card (README 3.4): [StoicColors.Surface] with a faint ring, radius 24, padding 18.
+ * [tinted] adds the sage light from the top, the light top edge and the specks (hero cards);
+ * [rim] gives the outline a sage tint.
+ */
+@Composable
+fun StoicCard(
+    modifier: Modifier = Modifier,
+    tinted: Boolean = false,
+    rim: Boolean = false,
+    shape: Shape = StoicShapes.Card,
+    contentPadding: Dp = 18.dp,
+    spacing: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .stoicCard(shape, tinted = tinted, rim = rim)
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/** The pale card (Ready to focus, the journey): the thing to look at, at most one or two a page. */
+@Composable
+fun PaleCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = StoicShapes.StartCard,
+    angleDegrees: Float = 103f,
+    contentPadding: Dp = 18.dp,
+    spacing: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .paleCard(shape, angleDegrees)
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/**
+ * A tinted hero card ("Focus time", the Profile summary): [StoicCard] with the sage light, in the
+ * padding the screens set today (14; the Profile card 16). Screens move to [StoicCard] in M2–M6.
  */
 @Composable
 fun HeroCard(
@@ -48,8 +93,7 @@ fun HeroCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(StoicColors.Tint)
+            .stoicCard(shape, tinted = true)
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
@@ -57,8 +101,8 @@ fun HeroCard(
 }
 
 /**
- * White card with a 1 dp border and radius 12: "Today · 2h 00m", "6-day streak",
- * "Night Owls". Content is laid out in a row (padding 11–12).
+ * A card whose content is laid out in a row: "Today · 2h 00m", "6-day streak", "Night Owls"
+ * (padding 12 as today). [border] replaces the faint ring (a selected card).
  */
 @Composable
 fun ContentCard(
@@ -72,9 +116,7 @@ fun ContentCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(StoicShapes.Card)
-            .background(StoicColors.Surface)
-            .border(1.dp, border, StoicShapes.Card)
+            .stoicCard(StoicShapes.Card, ring = border)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(contentPadding),
         horizontalArrangement = spacing,
@@ -109,9 +151,9 @@ fun MetricsRow(metrics: List<Pair<String, String>>, modifier: Modifier = Modifie
  */
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = StoicType.ScreenTitle, color = StoicColors.Ink)
-        if (subtitle != null) Text(subtitle, style = StoicType.Body, color = StoicColors.Muted)
+        if (subtitle != null) Text(subtitle, style = StoicType.Body, color = StoicColors.Soft)
     }
 }
 
@@ -133,7 +175,7 @@ fun SectionHeader(
             Text(
                 action,
                 style = StoicType.BodySmallMedium,
-                color = StoicColors.Muted,
+                color = StoicColors.Accent,
                 modifier = if (onAction != null) Modifier.clickable(role = Role.Button, onClick = onAction) else Modifier,
             )
         }
@@ -141,8 +183,8 @@ fun SectionHeader(
 }
 
 /**
- * White card with a 1 dp border and radius 12 whose content stacks (Settings, About; not in Figma,
- * same look as [ContentCard]): padding 14, [spacing] between the parts.
+ * A card whose content stacks (Settings, About), same look as [ContentCard]: padding 14 as today,
+ * [spacing] between the parts.
  */
 @Composable
 fun SectionCard(
@@ -153,9 +195,7 @@ fun SectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(StoicShapes.Card)
-            .background(StoicColors.Surface)
-            .border(1.dp, StoicColors.Border, StoicShapes.Card)
+            .stoicCard(StoicShapes.Card)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
@@ -164,7 +204,7 @@ fun SectionCard(
 
 /** 1 dp line across the width (between list rows). */
 @Composable
-fun StoicDivider(modifier: Modifier = Modifier, color: Color = StoicColors.Border) {
+fun StoicDivider(modifier: Modifier = Modifier, color: Color = StoicColors.DividerSoft) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
@@ -196,14 +236,14 @@ fun SessionRow(
                 .background(StoicColors.Tint),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = StoicColors.Primary)
+            Icon(icon, contentDescription = null, tint = StoicColors.Accent)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1)
             Text(subtitle, style = StoicType.Label, color = StoicColors.Muted, maxLines = 1)
         }
         Text(value, style = StoicType.BodySmallStrong, color = StoicColors.Ink)
-        Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Primary)
+        Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Muted)
     }
 }
 
@@ -219,12 +259,12 @@ fun LinkCard(
     iconSize: Dp? = null,
 ) {
     ContentCard(modifier, spacing = Arrangement.spacedBy(10.dp), onClick = onClick) {
-        Icon(icon, contentDescription = null, tint = StoicColors.Primary, modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier)
+        Icon(icon, contentDescription = null, tint = StoicColors.Accent, modifier = if (iconSize != null) Modifier.size(iconSize) else Modifier)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1)
             Text(subtitle, style = StoicType.Label, color = StoicColors.Muted, maxLines = 1)
         }
-        Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Primary)
+        Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Muted)
     }
 }
 
@@ -234,7 +274,7 @@ private fun StoicCardsPreview() = StoicPreview {
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         HeroCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("FOCUS TIME", style = StoicType.Overline, color = StoicColors.Primary)
+                Text("FOCUS TIME", style = StoicType.Overline, color = StoicColors.Accent)
                 Text("May 18–24", style = StoicType.LabelMedium, color = StoicColors.Muted)
             }
             Text("24h 40m", style = StoicType.HeroNumber, color = StoicColors.Ink)

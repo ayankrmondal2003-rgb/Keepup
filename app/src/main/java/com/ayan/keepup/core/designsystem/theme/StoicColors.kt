@@ -4,139 +4,322 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
- * Every colour of the Stoic redesign, read from the Figma frames (see CLAUDE.md,
- * "Stoic design tokens"). Screens must use these names, never raw hex values.
+ * Every colour of the "Momentum" look in Sage (ui design/momentum/README.md, section 3): dark only.
+ * Screens use these names, never raw hex values. What people save or share keeps its own frozen
+ * colours (ShareColors, WidgetColors, NotificationColors), so these can change freely.
  */
 object StoicColors {
-    // ---- Surfaces -------------------------------------------------------------
-    /** Screens, bottom sheets, the bottom bar, floating menus. */
-    val Background = Color(0xFFF8F8F2)
-    /** Cards, unselected chips, "Edit profile" badge. */
-    val Surface = Color(0xFFFEFEFA)
-    /** The white sheet under "Welcome back" (Log in / Sign up). */
-    val FormSheet = Color(0xFFFCFCF7)
-    /** Text field fill. */
-    val InputFill = Color(0xFFF6F8F3)
-    /** Logo and title on the dark masthead of Log in / Sign up (on [PrimaryDark]). */
-    val OnMasthead = Color(0xFFF8F8F2)
+    // ---- Base (3.1) ------------------------------------------------------------------------------
+    /** Every page, under the glow ([StoicSurfaces.PageGlow]). */
+    val Background = Color(0xFF0A0C0A)
+    /** Cards. */
+    val Surface = Color(0xFF141714)
+    /** Bottom sheets, the sign-in sheet, the raised lower half of Progress. */
+    val Sheet = Color(0xFF101410)
+    /** Dark buttons ("Skip", "Invite", "Clean up now"), with a 1 dp [RaisedRing]. */
+    val Raised = Color(0xFF202720)
+    val RaisedRing = Color(0x12FFFFFF) // white 7%
+    /** Text fields: 1 dp [BorderForm], [Accent] when focused. */
+    val InputFill = Color(0xFF0D110D)
+    /** Titles, values. */
+    val Ink = Color(0xFFF3F9F3)
+    /** Subtitles, second values, unselected tabs. */
+    val Soft = Color(0xFFC2C8C1)
+    /** Captions, labels, dates. */
+    val Muted = Color(0xFF9CA39C)
+    /** Secondary text over the camera, bottom bar labels, the streak pill. */
+    val OnCamera = Color(0xFFD2E2D1)
+    /** Sage: buttons, selected things, links, live dots. */
+    val Accent = Color(0xFFAAD6AE)
+    /** End of the headline gradient, focus outline. */
+    val AccentPale = Color(0xFFE6F1E5)
+    /** Text and icons on sage and on the pale card. */
+    val OnPrimary = Color(0xFF162319)
+    /** Second text on the pale card. */
+    val OnPale = Color(0xFF39473A)
+    /** The logo only (symbol and wordmark), always this colour (the owner's wish). */
+    val Logo = Color(0xFFF8F8F2)
+    /** Disabled or empty values ("–"), white 38%: never for text that must be read. */
+    val TextFaint = Color(0x61F3F9F3)
 
-    // ---- Text -----------------------------------------------------------------
-    /** Titles, values, row titles. */
-    val Ink = Color(0xFF252D26)
-    /** Labels and captions on most screens. */
-    val Muted = Color(0xFF59655A)
-    /** Labels and placeholders on the forms and in the Time-lapse studio. */
-    val MutedForm = Color(0xFF526057)
+    // ---- Lines and see-through colours (3.2) -----------------------------------------------------
+    /** Card outline, white 5.5%. */
+    val Border = Color(0x0EFFFFFF)
+    val BorderStudio = Color(0x0EFFFFFF)
+    /** Outline of a tinted card with a rim. */
+    val Rim = Color(0x3DB4D4B5)
+    /** Text field border, white 12%. */
+    val BorderForm = Color(0x1FFFFFFF)
+    /** Selected tile border (1.5 dp) and selected template (2 dp + a 5 dp [TemplateRing]). */
+    val BorderSelected = Accent
+    val TemplateSelected = Accent
+    val TemplateRing = Color(0x24AAD6AE)
+    /** Dividers in cards, white 8%. */
+    val DividerSoft = Color(0x14FFFFFF)
+    /** Small pill ("1h 50m to go"), white 7.5%, with [Soft] text. */
+    val PillFill = Color(0x13FFFFFF)
+    /** Round button on a sheet or card (close, back), white 8%. */
+    val RoundButton = Color(0x14FFFFFF)
+    /** Sage 13%: icon tiles, a selected chip or sound tile, small sage-tinted fills (icon in [Accent]). */
+    val Tint = Color(0x21AAD6AE)
+    val TintTile = Color(0x21AAD6AE)
+    /** Behind a photo or clip that is still loading. */
+    val TintStage = Color(0xFF141714)
+    /** Switch off: track white 15%, thumb [OnCamera]; on: [Accent] track, [OnPrimary] thumb. */
+    val ToggleOff = Color(0x26FFFFFF)
+    /** Empty part of a segment or progress bar, white 12%. */
+    val ProgressTrack = Color(0x1FFFFFFF)
+    /** Filled part of a progress bar (the goal tube's middle colour until M2 draws the tube). */
+    val ProgressFill = Color(0xFFA4C8A5)
+    /** Page dots, not current, white 24%. */
+    val OnboardingDot = Color(0x3DFFFFFF)
+    /** Days still to come: a 1 dp dashed line (month: [FutureDayMonth], the streak's week: [FutureDayStreak]). */
+    val FutureDay = Color(0x4DC8DCC7)
+    val FutureDayMonth = Color(0x33C8DCC7)
+    val FutureDayStreak = Color(0x6BC8DCC7)
+    /** Sheet grabber, 42 × 5. */
+    val Grabber = Color(0x57E6EEE6)
+    val ShareGrabber = Grabber
+    val ShareDivider = DividerSoft
+    /** Dim behind a sheet, dialog or menu over a page, and over the camera ([ScrimCamera]). */
+    val ScrimSheet = Color(0xA8050705)
+    val ScrimShare = Color(0xA8050705)
+    val ScrimCamera = Color(0x8F050705)
+    /** The break menu sits over the camera. */
+    val ScrimMenu = ScrimCamera
 
-    // ---- Greens ---------------------------------------------------------------
-    /** Main buttons, Log in masthead, selected studio tab, selected break tile. */
-    val PrimaryDark = Color(0xFF31463A)
-    /** Selected chip/nav text, toggles "on", the logo, icons, "Done". */
-    val Primary = Color(0xFF3E5846)
-    /** Form links ("Show", "Forgot password?") and the selected tab underline. */
-    val Link = Color(0xFF42614C)
-    /** Text and icons on PrimaryDark / Primary buttons. */
-    val OnPrimary = Color(0xFFFEFEFA)
-    /** Faded text: days a date picker doesn't offer (not in Figma, T4). */
-    val TextFaint = Color(0xFFADB8AC)
-    /** Dark-ink chart stickers (T5): the empty part of a bar, ink at 14%. */
-    val StickerTrack = Color(0x24252D26)
-    /** Dark-ink Week chart: the other days' bars, ink at 45% (the session's day is full ink). */
-    val StickerBarSoft = Color(0x73252D26)
-    /** Light green: selected chips and nav item, hero cards, close buttons, badges. */
-    val Tint = Color(0xFFE8EEE4)
-    /** Template thumbnails in the studio. */
-    val TintTile = Color(0xFFE7EDE3)
-    /** Preview stage behind the time-lapse in the studio. */
-    val TintStage = Color(0xFFE5EBE0)
-
-    // ---- Lines ----------------------------------------------------------------
-    /** Card and chip borders, list dividers. */
-    val Border = Color(0xFFDCE2D7)
-    /** Text field border and the unselected tab underline. */
-    val BorderForm = Color(0xFFD7DFD5)
-    /** Borders in the Time-lapse studio. */
-    val BorderStudio = Color(0xFFD2DDD0)
-    /** Border of a selected chip (Week). */
-    val BorderSelected = Color(0xFFC8D6C8)
-    /** Divider between preference rows. */
-    val DividerSoft = Color(0xFFE1E7DE)
-    /** Outline of the selected template thumbnail. */
-    val TemplateSelected = Color(0xFF4D6D52)
-
-    // ---- Controls -------------------------------------------------------------
-    val ToggleOff = Color(0xFFD1DAD0)
-    val Grabber = Color(0xFF9CA99B)
-    /** Dims the screen behind a bottom sheet (25%). */
-    val ScrimSheet = Color(0x400B110D)
-    /** Dims the camera behind the break menu (24%). */
-    val ScrimMenu = Color(0x3D101711)
-
-    // ---- Charts (Productivity) --------------------------------------------------
-    val ChartBar = Color(0xFF8AA48C)
-    /** The best day's bar. */
-    val ChartBarBest = Primary
-    val ChartGuide = Color(0xFFCCD7CA)
-    /** Activity days from no focus to the most focus. */
+    // ---- Charts and people (3.3) -----------------------------------------------------------------
+    /** Activity days and the heatmap, from no focus to the most focus. */
     val ActivityLevels = listOf(
-        Color(0xFFEDF0E9),
-        Color(0xFFD9E5D7),
-        Color(0xFFCADBC9),
-        Color(0xFFBFD2BD),
-        Color(0xFF8BA68D),
+        Color(0x0DFFFFFF),
+        Color(0xFF293E2E),
+        Color(0xFF4C6E52),
+        Color(0xFF7EA482),
+        Color(0xFFB6DDB7),
     )
-    /** Today's activity cell: fill and 1 dp border. */
-    val ActivityToday = Color(0xFFE3EBDF)
-    val ActivityTodayBorder = Color(0xFF76917A)
+    /** The date on each activity level: light levels get dark text. */
+    val ActivityText = listOf(Muted, OnCamera, Ink, OnPrimary, OnPrimary)
+    /** Today in the month calendar: a ring 2 dp outside the cell. */
+    val ActivityTodayRing = Ink
+    /** Categories in order; everything after them gets [CategoryRest]. */
+    val Categories = listOf(Color(0xFFB1DBB3), Color(0xFF7EA482), Color(0xFF4C6E52), Color(0xFFCFDDCF))
+    val CategoryRest = Color(0xFF6A776B)
+    /** Your own picture (145°): pale to sage. */
+    val AvatarYou = listOf(Color(0xFFE6F1E5), Color(0xFFAAD6AE))
+    /** Other people's pictures (145°), one pair picked by their user ID so it never changes. */
+    val AvatarOthers = listOf(
+        listOf(Color(0xFFCADBC9), Color(0xFF80A081)),
+        listOf(Color(0xFFACBCB1), Color(0xFF597264)),
+        listOf(Color(0xFFCBD5C4), Color(0xFF818F73)),
+        listOf(Color(0xFFB2C4B9), Color(0xFF6B746F)),
+        listOf(Color(0xFFCAD5CD), Color(0xFF738C7B)),
+    )
+    /** Shares of the group goal: you first, then the others in turn; "N others" in [GoalShareOthers]. */
+    val GoalShares = listOf(Color(0xFFB6DDB7), Color(0xFF7EA482), Color(0xFF4C6E52), Color(0xFFCFDDCF))
+    val GoalShareOthers = Color(0xFF6A776B)
+    /** Someone focusing now: a sage dot with a 4 dp [LiveDotRing]; nobody: [LiveDotIdle]. */
+    val LiveDot = Accent
+    val LiveDotRing = Color(0x2EAAD6AE)
+    val LiveDotIdle = Muted
+    /** A badge: sage 10% inside a sage ring; not earned yet: no fill, a white 15% ring and [Muted] text. */
+    val BadgeFill = Color(0x1AAAD6AE)
+    val BadgeRingOff = Color(0x26FFFFFF)
 
-    // ---- Time-lapse studio (03a Creating, 03c Share sheet) ------------------------------
-    val ProgressTrack = Color(0xFFD9E4D8)
-    val ProgressFill = Color(0xFF719178)
+    // ---- First-launch drawings (small pictures of the app; redrawn in M7) ---------------------------
+    val IllustrationBorder = Color(0x1FFFFFFF)
+    val IllustrationFill = Color(0xFF293E2E)
+    val IllustrationCard = Raised
+    val IllustrationBadge = Color(0x21AAD6AE)
+    val IllustrationCrop = Color(0xFF7EA482)
+    val IllustrationBar = Color(0xFF4C6E52)
+    val StorySky = Color(0xFF293E2E)
+    val StoryHorizon = Color(0xFF4C6E52)
+    val StoryGround = Color(0xFF7EA482)
+    val StoryInk = Ink
+    val StoryPlay = Raised
 
-    // ---- Study groups (Part C step 15b) ----------------------------------------------------
-    /** Figma's "Active status" dot before "3 focusing now" (32:227). */
-    val LiveDot = Color(0xFF76917A)
-    /** The same dot when nobody is focusing (the toggle's off track). */
-    val LiveDotIdle = Color(0xFFD1DAD0)
-    /**
-     * The group goal's bar (not in Figma, the chart greens): the user's share in [Primary], other
-     * members in these in turn, "3 others" in [ChartGuide], on a [Tint] track.
-     */
-    val GoalShares = listOf(Color(0xFF719178), Color(0xFF8AA48C), Color(0xFFBFD2BD))
-    /** Dims the studio behind the share sheet (30%). */
-    val ScrimShare = Color(0x4D19241D)
+    // ---- Studio, Creating, Time-lapse studio, share (drawings 04–04e) ----------------------------
+    /** Over a clip's photo: nearly clear at the top, dark at the bottom where its white text sits. */
+    val ClipShade = listOf(0.34f to Color(0x1A0A0C0A), 1.00f to Color(0xE00A0C0A))
+    /** The Latest card's shade: a little dark at the top (for the pills), dark at the bottom (for the title). */
+    val LatestShade = listOf(
+        0.00f to Color(0x6B0A0C0A),
+        0.30f to Color(0x000A0C0A),
+        0.48f to Color(0x1F0A0C0A),
+        1.00f to Color(0xED0A0C0A),
+    )
+    /** The faint light ring inside a clip; the Latest card's and the big pictures' a little stronger. */
+    val ClipRing = Color(0x29E4F0E4)
+    val PictureRing = Color(0x33E4F0E4)
+    /** A dark pill on a photo ("30s clip"), with [Ink] text. */
+    val ClipPill = Color(0xA80A0C0A)
+    /** The play button on a clip: dark glass, a light ring, a sage play mark. */
+    val PlayFill = Color(0x940C150D)
+    val PlayRing = Color(0x99E4F0E4)
+    /** A clip being made (or one that can't play): its photo dimmed; the progress line's track. */
+    val MakingVeil = Color(0x9E0A0C0A)
+    val MakingTrack = Color(0x2EFFFFFF)
+    /** An unselected chip on a page (template looks, categories): [Surface] with a white 9% ring. */
+    val ChipRing = Color(0x17FFFFFF)
+    /** The empty part of a score ring (focus quality), white 10%. */
+    val ScoreTrack = Color(0x1AFFFFFF)
+    /** The share sheet's icon tiles after the first (which is sage): sage 12%, icon in [Accent]. */
+    val ShareTile = Color(0x1FAAD6AE)
+}
 
-    // ---- Onboarding 01–04 (illustrations and step dots) --------------------------------------
-    /** Step dots that aren't the current one (the current one is [Primary]). */
-    val OnboardingDot = Color(0xFFBFCFC0)
-    /** Outline of the illustration cards and of the Skip button. */
-    val IllustrationBorder = Color(0xFFD0DCD0)
-    /** Camera viewfinder (01) and the tilted card behind the story (02). */
-    val IllustrationFill = Color(0xFFCEDDCC)
-    /** The recording card (01). */
-    val IllustrationCard = Color(0xFFF3F6EF)
-    /** Camera badge in the viewfinder (01). */
-    val IllustrationBadge = Color(0xFFF2F6ED)
-    /** Corner marks in the viewfinder (01). */
-    val IllustrationCrop = Color(0xFF6F8D73)
-    /** The story's picture (02): sky, horizon band, lower band, text on it, play circle. */
-    val StorySky = Color(0xFFCBDCCB)
-    val StoryHorizon = Color(0xFFAEC4AE)
-    val StoryGround = Color(0xFF91AD95)
-    val StoryInk = Color(0xFF26372A)
-    val StoryPlay = Color(0xFFF1F5ED)
-    /** Bars of the example week (04); the best day is [Primary]. */
-    val IllustrationBar = Color(0xFF8BA88E)
-    val ShareGrabber = Color(0xFF9DAF9D)
-    val ShareDivider = Color(0xFFD4DFD1)
-    /** Instagram rows: tile and icon. */
-    val ShareInstagramTile = Color(0xFFF0E6EA)
-    val ShareInstagramInk = Color(0xFF7A4759)
-    /** WhatsApp row: tile and icon. */
-    val ShareWhatsAppTile = Color(0xFFE5EFE5)
-    val ShareWhatsAppInk = Color(0xFF3E6647)
-    /** More apps / Save MP4: tile (icons in PrimaryDark). */
-    val ShareNeutralTile = Color(0xFFE9ECE6)
+/**
+ * Light and surfaces (README 3.4): gradients and glows, as colour stops. The shared parts draw
+ * them (StoicPage, the cards, the buttons, the sheet).
+ */
+object StoicSurfaces {
+    /** The page glow: an ellipse of light centred on the top left corner (radii 150% × 70%). */
+    val PageGlow = listOf(
+        0.00f to Color(0xFF405642),
+        0.24f to Color(0xFF334334),
+        0.46f to Color(0xDB212C22),
+        0.64f to Color(0x80121E13),
+        0.86f to Color(0x000A0C0A),
+    )
+    /** The grain tile over the glow, drawn at this alpha. */
+    const val GRAIN_ALPHA = 0.5f
+
+    /** Tinted card: over [StoicColors.Surface], from the top. */
+    val TintedCard = listOf(
+        0.00f to Color(0x6B435A45),
+        0.38f to Color(0x3D232E24),
+        0.78f to Color(0x00141714),
+    )
+    /** The light line on a tinted card's top edge (fades out 16% from each side) and its specks. */
+    val CardEdge = Color(0xCCECF7EC)
+    val Speck = Color(0xFFE3F1E2)
+
+    /** Pale card (Ready to focus): 103°. */
+    val PaleCard = listOf(
+        0.00f to Color(0xFFEEF6EE),
+        0.40f to Color(0xFFE4EFE3),
+        0.66f to Color(0xFFB3CCB3),
+        1.00f to Color(0xFF7D9D7F),
+    )
+
+    /** Sage button: 100°, a white 45% line on the top edge, a soft sage glow (blur 26, 8 down). */
+    val SageButton = listOf(
+        0.00f to Color(0xFF9EC7A2),
+        0.58f to Color(0xFFB1DBB3),
+        1.00f to Color(0xFFAAD6AE),
+    )
+    val SageButtonEdge = Color(0x73FFFFFF)
+    val SageButtonGlow = Color(0x29AAD6AE)
+
+    /** Bottom sheet and dialog: from the top, 0 → 150 dp → 300 dp ([SHEET_RAMP_DP]); a light line on top. */
+    val SheetTop = Color(0xFF202B21)
+    val SheetMiddle = Color(0xFF131B14)
+    val SheetBottom = Color(0xFF101410)
+    val SheetEdge = Color(0x4DE8F3E7)
+    const val SHEET_RAMP_DP = 300f
+
+    /** Unselected tab: fill, a white 6% ring, an inner shade black 34% (blur 12, 5 down). */
+    val TabFill = Color(0x70060C07)
+    val TabRing = Color(0x0FFFFFFF)
+    val TabShade = Color(0x57000000)
+
+    /** Glass on a page: fill, a 1 dp ring, an inner shade black 28% (blur 14, 6 down). */
+    val Glass = Color(0x6B0C150D)
+    val GlassRing = Color(0x38C6DDC6)
+    val GlassShade = Color(0x47000000)
+
+    /** The selected bottom bar item: a pill from white 17% to 7.5% with a white 20% top line, sage icon and label. */
+    val NavSelectedTop = Color(0x2BFFFFFF)
+    val NavSelectedBottom = Color(0x13FFFFFF)
+    val NavSelectedEdge = Color(0x33FFFFFF)
+
+    /** The floating bottom bar (README 6): fill from the top, a white 13% ring, a white 24% top line, a deep shadow. */
+    val NavBarTop = Color(0xED2F3A2F)
+    val NavBarBottom = Color(0xF7141914)
+    val NavBarRing = Color(0x21FFFFFF)
+    val NavBarEdge = Color(0x3DFFFFFF)
+    val NavBarShadow = Color(0x99000000)
+    /** Under the bar the page fades into the background (132 dp: 0 → 80% at 44% → 100% at 78%). */
+    val NavFade = listOf(
+        0.00f to Color(0x000A0C0A),
+        0.44f to Color(0xCC0A0C0A),
+        0.78f to Color(0xFF0A0C0A),
+    )
+
+    /** The round sage button (Record, Start, Stop): radial from 42% of its height, a white ring, a dark halo, a glow. */
+    val RoundSage = listOf(
+        0.00f to Color(0xFFDBEFDB),
+        0.48f to Color(0xFFB3DBB5),
+        1.00f to Color(0xFF97C29C),
+    )
+    val RoundSageRing = Color(0x80FFFFFF)
+    val RoundSageHalo = Color(0x8C0A0C0A)
+    val RoundSageGlow = Color(0x57AAD6AE)
+
+    /** Focus tubes (README 3.3), from the top: the best day, ≥ 66% of the goal, ≥ 45%, less. */
+    val TubeBest = listOf(0.00f to Color(0xFFB0D8AF), 0.34f to Color(0xFF8DB38F), 0.72f to Color(0xFF557759), 1.00f to Color(0xFF314E38))
+    val TubeHigh = listOf(0.00f to Color(0xFF8EB590), 0.42f to Color(0xFF55785A), 1.00f to Color(0xFF2E4834))
+    val TubeMid = listOf(0.00f to Color(0xFF719775), 0.46f to Color(0xFF416148), 1.00f to Color(0xFF263C2C))
+    val TubeLow = listOf(0.00f to Color(0xFF47684E), 0.50f to Color(0xFF2E4935), 1.00f to Color(0xFF1E3123))
+    /** The empty glass, its 1 dp outline from the top, the shade inside the fills, the best day's glows. */
+    val TubeGlass = Color(0xFF181C18)
+    val TubeOutlineTop = Color(0x9EAAD6AE)
+    val TubeOutlineBottom = Color(0x2BFFFFFF)
+    val TubeShade = Color(0xE6142117)
+    val TubeBestInnerGlow = Color(0xFFA0CBA3)
+    val TubeBestGlow = Color(0x59AAD6AE)
+    /** The month's thin bars: what is behind them, and the best day's glow. */
+    val MonthBarTrack = Color(0x13FFFFFF)
+    val MonthBarBestGlow = Color(0x8CAAD6AE)
+    /** The little key under a chart ("A full tube is your daily goal"). */
+    val TubeKey = listOf(Color(0xFFB0D8AF), Color(0xFF557759))
+
+    /** The goal tube (Today, goals, storage): fill from the top, its inner glow and ring, the soft glow outside. */
+    val GoalTube = listOf(0.00f to Color(0xFFA4C8A5), 0.50f to Color(0xFFC2DEC3), 1.00f to Color(0xFF9FC3A0))
+    val GoalTubeInnerGlow = Color(0xFF729876)
+    val GoalTubeRing = Color(0xFF7EA482)
+    val GoalTubeGlow = Color(0x38AAD6AE)
+    /** What is still to go: 1 dp lines every 5 dp at 104° over white 3.5%, a white 5% ring. */
+    val HatchLine = Color(0x57E6EEE6)
+    val HatchBase = Color(0x09FFFFFF)
+    val HatchRing = Color(0x0DFFFFFF)
+
+    /** The start card ("Ready to focus?"): a white 50% ring, and its dark button's shadow. */
+    val StartCardRing = Color(0x80FFFFFF)
+    val StartButtonShadow = Color(0x47162319)
+    /** The headline's coloured word: sage to pale, left to right. */
+    val Headline = listOf(Color(0xFFAAD6AE), Color(0xFFE6F1E5))
+    /** The raised lower half of Progress: [StoicColors.Sheet] with a white 9% line on top. */
+    val RaisedHalfEdge = Color(0x17FFFFFF)
+
+    /** Podium blocks of the others (Ranks): a darker sage from the top, a faint ring, a dark inner shade. */
+    val PodiumOthers = listOf(0.00f to Color(0xFF719073), 0.42f to Color(0xFF456149), 1.00f to Color(0xFF223426))
+    val PodiumRing = Color(0x33BBDCBC)
+    val PodiumShade = Color(0xB3131F16)
+    /** Your podium block is the best-day tube ([TubeBest], [TubeBestInnerGlow]) with this glow around it. */
+    val PodiumYouGlow = Color(0x42AAD6AE)
+    /** The ring round a picture sits 3 dp out, with the page colour in the gap. */
+    val AvatarRingGap = StoicColors.Background
+
+    /** The template carousel's player (04c): a deep shadow under it (blur 50, 20 down); the stills beside it see-through. */
+    val PlayerShadow = Color(0x8C000000)
+    const val CAROUSEL_SIDE_ALPHA = 0.42f
+    /** Creating (04b): the picture above the line dimmed and greyer; the line's sage glow; the picture's shadow. */
+    const val CREATING_BRIGHTNESS = 0.42f
+    const val CREATING_SATURATION = 0.7f
+    val CreatingLineGlow = Color(0x80AAD6AE)
+    val PictureShadow = Color(0x80000000)
+    /** The celebration (04f): a radial light at the top over a dark green, its top line, a deep shadow. */
+    val CelebrationBase = Color(0xFF131B14)
+    val CelebrationLight = listOf(
+        0.00f to Color(0x6B86AB89),
+        0.60f to Color(0x33374B39),
+        1.00f to Color(0x00131B14),
+    )
+    val CelebrationEdge = Color(0xF2ECF7EC)
+    val CelebrationShadow = Color(0x99000000)
+    /** The star's disc: the round sage with a 9 dp sage 13% ring and a wide sage glow. */
+    val StarHalo = Color(0x21AAD6AE)
+    val StarGlow = Color(0x6BAAD6AE)
 }
 
 /**
@@ -151,63 +334,43 @@ object GoogleBrandColors {
     val MarkBackground = Color(0xFFFFFFFF)
 }
 
-/** Colours drawn over the live camera (Record, In session, breaks) and in the video templates. */
+/** Colours drawn over the live camera (Record, In session, breaks, resting), since M4. */
 object StoicCameraColors {
-    /** Behind the camera preview before it starts. */
-    val Frame = Color(0xFF262A24)
-    val Text = Color(0xFFFEFEFA)
-    /** Soft shadow under white sticker text and lines, so they read on any photo (50% black, not in Figma). */
-    val StickerShadow = Color(0x80000000)
-    /** Light stickers' secondary text (labels, dates): white at 82%. */
-    val StickerSoft = Color(0xD1FEFEFA)
-    /** Light chart stickers (T5): the empty part of a bar, white at 32%. */
-    val StickerTrack = Color(0x52FEFEFA)
-    /** Light Week chart: the other days' bars, white at 55% (the session's day is full white). */
-    val StickerBarSoft = Color(0x8CFEFEFA)
-    /** "Rear camera · 720p", "Time-lapse". */
-    val TextSecondary = Color(0xFFF0F3ED)
-
-    /** Start button fill and the stop square. */
-    val RecordFill = Color(0xFFAEC4AC)
-    val ShutterRing = Color(0xFFFEFEFA)
-    val PauseFill = Color(0xE827382D) // #27382D at 91%
-    val PauseRing = Color(0xFFD5E3D2)
-    /** Pause icon and label. */
-    val PauseInk = Color(0xFFF8F8F2)
-    val RecordingPill = Color(0xDB242E24) // #242E24 at 86%
-    val RecordingDot = Color(0xFFBBD0B8)
-    /** Dot of the pill while paused (not in Figma: the pale ring colour, dimmed). */
-    val PausedDot = Color(0x99D5E3D2)
-    /** The dimmed recording screen (not in Figma): the camera shade at full strength. */
-    val Dimmed = Color(0xFF101711)
-    /** Break countdown / Break complete: shade over the camera (#17231B at 63%). */
-    val BreakShade = Color(0xA117231B)
-    /** Text on the break screens. */
-    val BreakText = Color(0xFFF8F8F2)
-
-    /** Top and bottom shade over the camera so the white text stays readable. */
-    private val ScrimBase = Color(0xFF101711)
-    val ControlsScrim: Brush = Brush.verticalGradient(
-        0.00f to ScrimBase.copy(alpha = 0.67f),
-        0.26f to ScrimBase.copy(alpha = 0.05f),
-        0.62f to ScrimBase.copy(alpha = 0.02f),
-        1.00f to ScrimBase.copy(alpha = 0.87f),
+    // ---- Record, in session, breaks, resting (Momentum, README 3.4) ----------------------------
+    /** Glass over the camera: a see-through fill, a faint ring and a white 12% line on its top edge. */
+    val Glass = Color(0x9E141C14)
+    val GlassRing = Color(0x3DE4F0E4)
+    val GlassEdge = Color(0x1FFFFFFF)
+    /** Shade over the camera before recording: dark at the top and the bottom, clear in the middle. */
+    val ReadyShade: Brush = Brush.verticalGradient(
+        0.00f to Color(0xB80A0C0A),
+        0.20f to Color(0x330A0C0A),
+        0.40f to Color(0x000A0C0A),
+        0.64f to Color(0x6B0A0C0A),
+        0.88f to Color(0xF20A0C0A),
+        1.00f to Color(0xF20A0C0A),
     )
-
-    // ---- Video templates (data/timelapse/TemplatePainter) ---------------------------------------------
-    val TemplateBase = Color(0xFF15221B)
-    /** Small caps text ("FOCUS TIME"). */
-    val TemplateCaps = Color(0xFFDCEADA)
-    val TemplateDivider = Color(0xADB6C8B7) // 68%
-    val DialRing = Color(0xFFC2DEC0)
-    val FlipTile = Color(0xED263B2E) // 93%
-    val FlipSeam = Color(0xA179947E) // 63%
-    /** Film's perforations (61%). */
-    val FilmPerforation = Color(0x9CFEFEFA)
-    /** Photo post "Dial": the ring's fill (#23372A at 82%) and its dots (95%). */
-    val PostDialFill = Color(0xD123372A)
-    val PostDialTick = Color(0xF2C2DEC0)
-    /** Photo post "Stamp": the translucent box and its border (77%). */
-    val StampFill = Color(0xC41C2D23)
-    val StampBorder = Color(0xC4C2DEC0)
+    /** Shade during a session: darker at the top, where the timer is. */
+    val SessionShade: Brush = Brush.verticalGradient(
+        0.00f to Color(0xE60A0C0A),
+        0.28f to Color(0x990A0C0A),
+        0.48f to Color(0x140A0C0A),
+        0.66f to Color(0x800A0C0A),
+        0.90f to Color(0xF50A0C0A),
+        1.00f to Color(0xF50A0C0A),
+    )
+    /** The viewfinder's four corners. */
+    val Corners = Color(0xDBF3F9F3)
+    /** Start's white ring and its glow; Stop's glow. */
+    val ShutterRing = Color(0xFFF3F9F3)
+    val StartGlow = Color(0x4DAAD6AE)
+    val StopGlow = Color(0x47AAD6AE)
+    /** Rounds still to come in the segment bar. */
+    val SegmentEmpty = Color(0x1FFFFFFF)
+    /** The break page: a radial shade over the camera, centred 42% down; ticks of the time already gone. */
+    val BreakShade = listOf(0.00f to Color(0xE6304031), 0.72f to Color(0xF20D150D), 1.00f to Color(0xF70A0C0A))
+    val TickOff = Color(0x33E6EEE6)
+    /** The resting screen: pure black; the time in [StoicColors.Muted], the dot and the bar a darker sage (the bar at 50%). */
+    val Resting = Color(0xFF000000)
+    val RestingAccent = Color(0xFF7EA482)
 }

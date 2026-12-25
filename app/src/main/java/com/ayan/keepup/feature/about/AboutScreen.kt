@@ -31,8 +31,8 @@ import com.ayan.keepup.domain.model.AmbientSound
 
 /**
  * About Stoic (from Settings; decision 10, no Figma frame): version, what stays on the phone with
- * links to the hosted privacy policy and the contact address (Part B step 9), and the credits of
- * the background sounds (Phase 3 A2). Links open in the browser / email app; with none installed
+ * links to the hosted privacy policy and the contact address (Part B step 9), the credits of
+ * the background sounds (Phase 3 A2) and of the fonts (Momentum M1). Links open in the browser / email app; with none installed
  * nothing happens.
  */
 @Composable
@@ -51,7 +51,7 @@ private fun AboutContent(onBack: () -> Unit, onOpenLink: (String) -> Unit) {
                 "Focus sessions, recorded on camera. Only the time the camera saw counts.",
                 style = StoicType.BodySmall, color = StoicColors.Muted,
             )
-            Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = StoicType.LabelMedium, color = StoicColors.Primary)
+            Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = StoicType.LabelMedium, color = StoicColors.Accent)
         }
 
         SectionCard(spacing = 0.dp) {
@@ -81,8 +81,27 @@ private fun AboutContent(onBack: () -> Unit, onOpenLink: (String) -> Unit) {
                 }
             }
         }
+
+        SectionCard(spacing = 0.dp) {
+            Text("Font credits", style = StoicType.RowTitle, color = StoicColors.Ink)
+            FontCredits.forEachIndexed { i, font ->
+                if (i > 0) StoicDivider()
+                LinkRow(font.name, "By ${font.author} · SIL Open Font License 1.1", "Open the font's page") {
+                    onOpenLink(font.url)
+                }
+            }
+        }
     }
 }
+
+/** A font Stoic ships, for the credits (licence texts in the repository's licenses/fonts). */
+private data class FontCredit(val name: String, val author: String, val url: String)
+
+/** Figtree for the app's own text, Inter for the logo and what people save or share. */
+private val FontCredits = listOf(
+    FontCredit("Figtree", "Erik Kennedy", "https://fonts.google.com/specimen/Figtree"),
+    FontCredit("Inter", "Rasmus Andersson", "https://fonts.google.com/specimen/Inter"),
+)
 
 /** A tappable row with a title and a detail line ("Rain" / "“Soft Rain Loop” by _lynks · CC0"). */
 @Composable
@@ -99,7 +118,7 @@ private fun LinkRow(title: String, detail: String, onClickLabel: String, onClick
             Text(title, style = StoicType.RowTitleSmall, color = StoicColors.Ink)
             Text(detail, style = StoicType.Label, color = StoicColors.Muted)
         }
-        Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Primary)
+        Icon(StoicIcons.Next, contentDescription = null, tint = StoicColors.Muted)
     }
 }
 

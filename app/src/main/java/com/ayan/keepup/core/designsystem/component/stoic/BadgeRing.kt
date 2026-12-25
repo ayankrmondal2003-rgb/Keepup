@@ -22,8 +22,8 @@ import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /**
- * A milestone's badge (T4/T6, not in Figma): a white circle with a sage ring and the badge's text
- * ("1st", "10h", "7"), or a star for a record ([badge] empty). Not earned yet: a faint ring and text.
+ * A milestone's badge (T4/T6): a sage-tinted circle with a sage ring and the badge's text ("1st",
+ * "10h", "7"), or a star for a record ([badge] empty). Not earned yet: a faint ring, muted text.
  */
 @Composable
 fun BadgeRing(
@@ -38,11 +38,11 @@ fun BadgeRing(
         modifier
             .size(size)
             .clip(StoicShapes.Pill)
-            .background(if (earned) StoicColors.Surface else StoicColors.Background)
-            .border(ring, if (earned) StoicColors.Primary else StoicColors.BorderStudio, StoicShapes.Pill),
+            .background(if (earned) StoicColors.BadgeFill else StoicColors.Surface)
+            .border(ring, if (earned) StoicColors.Accent else StoicColors.BadgeRingOff, StoicShapes.Pill),
         contentAlignment = Alignment.Center,
     ) {
-        val color = if (earned) StoicColors.Primary else StoicColors.TextFaint
+        val color = if (earned) StoicColors.Accent else StoicColors.Muted
         if (badge.isEmpty()) Icon(StoicIcons.Star, contentDescription = null, tint = color, modifier = Modifier.size(size * 0.43f))
         else Text(badge, style = textStyle, color = color, maxLines = 1, softWrap = false)
     }

@@ -6,13 +6,23 @@ import com.ayan.keepup.domain.recording.PauseReason
 import com.ayan.keepup.domain.recording.RecordingPhase
 import com.ayan.keepup.domain.recording.RecordingProblem
 import com.ayan.keepup.domain.recording.RecordingState
+import com.ayan.keepup.domain.recording.TimerStatus
 
 /**
  * The top of the Record screen during a session: the pill ("Recording"), the focus
- * timer under it and the line under that.
+ * timer under it, the line under that and, for Pomodoro, the rounds as a bar.
  * @property paused the pill shows a grey dot and the controls offer Resume.
  */
-data class RecordHeading(val pill: String, val paused: Boolean, val time: String, val line: String)
+data class RecordHeading(
+    val pill: String,
+    val paused: Boolean,
+    val time: String,
+    val line: String,
+    val rounds: RoundsBar? = null,
+)
+
+/** Pomodoro's rounds as a [SegmentBar]: [count] parts, [done] of them full, the next one [part] full (0..1). */
+data class RoundsBar(val count: Int, val done: Int, val part: Float)
 
 /**
  * What the heading shows at [nowElapsedMs].
@@ -63,7 +73,38 @@ fun recordHeading(state: RecordingState.Active, nowElapsedMs: Long): RecordHeadi
         paused -> "Recording is paused"
         else -> timerLine
     }
-    return RecordHeading(pill, paused, time, line)
+    return RecordHeading(pill, paused, time, line, roundsBar(timer, focusMs, onTimedBreak))
+}
+
+/** The rounds bar: rounds done, then the share of the current round; full once all are done. */
+private fun roundsBar(timer: TimerStatus, focusMs: Long, onTimedBreak: Boolean): RoundsBar? {
+    val plan = timer.plan as? TimerPlan.Pomodoro ?: return null
+    return when {
+        timer.allRoundsDone -> RoundsBar(plan.rounds, plan.rounds, 0f)
+        // During a break [TimerStatus.round] is the round just finished.
+        onTimedBreak -> RoundsBar(plan.rounds, timer.round.coerceAtMost(plan.rounds), 0f)
+        else -> {
+            val left = timer.roundLeftMs(focusMs) ?: plan.focusMs
+            val part = if (plan.focusMs > 0) 1f - left.toFloat() / plan.focusMs else 0f
+            RoundsBar(plan.rounds, (timer.round - 1).coerceIn(0, plan.rounds), part.coerceIn(0f, 1f))
+        }
+    }
+}
+
+/** "1:02:45" read out: "1 hour 2 minutes 45 seconds" (TalkBack on the resting screen). */
+fun spokenClock(text: String): String {
+    val parts = text.split(":").mapNotNull { it.toIntOrNull() }
+    val (h, m, s) = when (parts.size) {
+        3 -> Triple(parts[0], parts[1], parts[2])
+        2 -> Triple(0, parts[0], parts[1])
+        else -> return text
+    }
+    fun unit(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
+    return listOfNotNull(
+        unit(h, "hour").takeIf { h > 0 },
+        unit(m, "minute").takeIf { m > 0 || h > 0 },
+        unit(s, "second"),
+    ).joinToString(" ")
 }
 
 /** "0:42", "12:45", "1:02:45". */

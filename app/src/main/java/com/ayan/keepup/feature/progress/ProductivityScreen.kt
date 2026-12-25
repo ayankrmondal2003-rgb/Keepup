@@ -1,50 +1,49 @@
 package com.ayan.keepup.feature.progress
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import com.ayan.keepup.core.designsystem.component.stoic.StoicProgressBar
-import com.ayan.keepup.core.designsystem.theme.StoicShapes
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ayan.keepup.core.designsystem.component.stoic.ActivityCells
-import com.ayan.keepup.core.designsystem.component.stoic.FocusHeatmapGrid
-import com.ayan.keepup.core.designsystem.component.stoic.ContentCard
-import com.ayan.keepup.core.designsystem.component.stoic.FocusBarChart
-import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
-import com.ayan.keepup.core.designsystem.component.stoic.MetricsRow
-import com.ayan.keepup.core.designsystem.component.stoic.ScreenHeader
-import com.ayan.keepup.core.designsystem.component.stoic.SectionHeader
+import com.ayan.keepup.core.designsystem.component.stoic.HeadingNote
+import com.ayan.keepup.core.designsystem.component.stoic.LocalTabBarSpace
+import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
-import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
-import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
-import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
-import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
-import com.ayan.keepup.core.designsystem.theme.StoicType
+import com.ayan.keepup.domain.model.TimerMode
+import com.ayan.keepup.domain.model.TimerSettings
 import com.ayan.keepup.domain.usecase.ProductivityCalculator
 import com.ayan.keepup.domain.usecase.ProductivityRange
 import com.ayan.keepup.domain.usecase.StreakCalculator
-import com.ayan.keepup.feature.progress.ProductivityViewModel.Companion.toUi
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -52,158 +51,123 @@ import java.time.ZoneId
 private val RANGE_LABELS = listOf("Week", "Month", "All time")
 
 /**
- * The Progress tab: Figma "05 · Productivity", with the goals (T7) under today's daily goal. From
- * Sunday 6 pm through Monday it first offers the new weekly wrap (step 19), until it is opened.
+ * The Progress tab (Momentum `01_Progress`): the logo, streak and picture, the headline, the
+ * start card, today against the daily goal, then a raised lower half with Focus time
+ * (Week / Month / All time), the goals (T7), the categories and when the user focuses best (T8).
+ * From Sunday 6 pm through Monday it also offers the new weekly wrap (step 19), until opened.
  */
 @Composable
-fun ProductivityScreen(onOpenGoal: (Long) -> Unit, onOpenWrap: (Int) -> Unit = {}, viewModel: ProductivityViewModel = hiltViewModel()) {
+fun ProductivityScreen(
+    onOpenGoal: (Long) -> Unit,
+    onOpenWrap: (Int) -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenRecord: () -> Unit,
+    viewModel: ProductivityViewModel = hiltViewModel(),
+) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val wrap by viewModel.wrap.collectAsStateWithLifecycle()
-    ProductivityContent(ui, onSelectRange = viewModel::selectRange, onOpenGoal = onOpenGoal, wrap = wrap, onOpenWrap = onOpenWrap)
+    ProductivityContent(
+        ui,
+        onSelectRange = viewModel::selectRange,
+        onOpenGoal = onOpenGoal,
+        wrap = wrap,
+        onOpenWrap = onOpenWrap,
+        onOpenProfile = onOpenProfile,
+        onOpenRecord = onOpenRecord,
+    )
 }
 
+/** The page itself; internal so the debug stills screen can draw it with sample sessions. */
 @Composable
-private fun ProductivityContent(
+internal fun ProductivityContent(
     ui: ProductivityUi?,
     onSelectRange: (ProductivityRange) -> Unit,
     onOpenGoal: (Long) -> Unit = {},
     wrap: WrapOfferUi? = null,
     onOpenWrap: (Int) -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onOpenRecord: () -> Unit = {},
 ) {
-    StoicTabPage(spacing = 13.dp) {
-        ScreenHeader("Productivity", subtitle = "A look at the time you made for focus.")
-        wrap?.let { LinkCard(it.title, it.subtitle, onClick = { onOpenWrap(it.week) }, icon = StoicIcons.Photo) }
+    // The page scrolls under the status bar (as every tab page); the lower half reaches the bottom.
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+        val viewport = maxHeight
+        if (ui == null) return@BoxWithConstraints
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            TopThenLowerHalf(
+                minHeight = viewport,
+                top = {
+                    Column(Modifier.padding(horizontal = StoicSpacing.ScreenHorizontal).padding(top = StoicSpacing.ScreenTop)) {
+                        ProgressHeader(ui.streak, ui.initial, onOpenProfile)
+                        ProgressHeadline(ui.dateLine)
+                        Box(Modifier.padding(top = 22.dp)) { StartCard(ui.timerLine, onStart = onOpenRecord) }
+                        wrap?.let { Box(Modifier.padding(top = 14.dp)) { WrapCard(it, onOpen = { onOpenWrap(it.week) }) } }
+                        Box(Modifier.padding(top = 14.dp)) { TodayCard(ui.today) }
+                    }
+                },
+                lowerHalf = { LowerHalf(ui, onSelectRange, onOpenGoal, Modifier.padding(top = 24.dp)) },
+            )
+        }
+    }
+}
+
+/**
+ * [top], then [lowerHalf] under it, together at least [minHeight] tall: the lower half grows to
+ * reach the bottom of the screen when there is little to show, and is as long as it needs
+ * otherwise. (A weight would fix it to the room left on screen and squeeze its content.)
+ */
+@Composable
+private fun TopThenLowerHalf(minHeight: Dp, top: @Composable () -> Unit, lowerHalf: @Composable () -> Unit) {
+    Layout(contents = listOf(top, lowerHalf)) { (topParts, lowerParts), constraints ->
+        val width = constraints.maxWidth
+        val upper = topParts.first().measure(Constraints(minWidth = width, maxWidth = width))
+        val lowerMin = (minHeight.roundToPx() - upper.height).coerceAtLeast(0)
+        val lower = lowerParts.first().measure(Constraints(minWidth = width, maxWidth = width, minHeight = lowerMin))
+        layout(width, upper.height + lower.height) {
+            upper.place(0, 0)
+            lower.place(0, upper.height)
+        }
+    }
+}
+
+/** The raised lower half: the Sheet colour, top corners 32 with a faint white line along them. */
+@Composable
+private fun LowerHalf(
+    ui: ProductivityUi,
+    onSelectRange: (ProductivityRange) -> Unit,
+    onOpenGoal: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(StoicColors.Sheet, shape)
+            .innerShadow(shape, Shadow(radius = 0.dp, color = StoicSurfaces.RaisedHalfEdge, offset = DpOffset(0.dp, 1.dp)))
+            // The bar's room at the bottom (122 dp in the drawing, where the bar is 16 dp from the edge).
+            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = LocalTabBarSpace.current),
+    ) {
+        SectionHeading("Focus time") { HeadingNote(ui.rangeLabel) }
         SegmentedChips(
             options = RANGE_LABELS,
-            selectedIndex = (ui?.range ?: ProductivityRange.WEEK).ordinal,
+            selectedIndex = ui.range.ordinal,
             onSelect = { onSelectRange(ProductivityRange.entries[it]) },
+            modifier = Modifier.padding(top = 14.dp),
+            height = 44.dp,
         )
-        if (ui == null) return@StoicTabPage
-
-        FocusTimeCard(ui)
-        MetricsRow(ui.metrics)
-        TodayCard(ui)
+        // The tube the user tapped (−1: none yet, so the best one shows); a new range starts afresh.
+        var tapped by rememberSaveable(ui.range) { mutableIntStateOf(-1) }
+        val picked = if (tapped in ui.chart.tubes.indices) tapped else ui.chart.picked
+        Box(Modifier.padding(top = 14.dp)) { FocusTimeCard(ui, picked, onPick = { tapped = it }) }
+        Box(Modifier.padding(top = 10.dp)) { StatTiles(ui.metrics) }
+        ui.calendar?.let { ActivitySection(it) }
+        ui.bestDay?.let { BestDayCard(it) }
         GoalsSection(ui.goals, onOpenGoal)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Focus by category")
-            if (ui.categories.isEmpty()) {
-                Text("Nothing here yet. Record a session to see it.", style = StoicType.BodySmall, color = StoicColors.Muted)
-            }
-            ui.categories.forEach { (name, time) ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(name, style = StoicType.BodySmall, color = StoicColors.Muted, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                    Text(time, style = StoicType.BodySmallStrong, color = StoicColors.Ink)
-                }
-            }
-            StoicDivider()
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Activity", style = StoicType.RowTitleSmall, color = StoicColors.Ink)
-                ui.bestDay?.let { Text(it, style = StoicType.CaptionMedium, color = StoicColors.Muted) }
-            }
-            ui.activity?.let { ActivityCells(it, firstColumn = ui.activityFirstColumn) }
-        }
+        CategoriesSection(ui.categories)
         FocusBestSection(ui.heatmap)
     }
 }
 
-/**
- * Not in Figma (T8): "When you focus best", the picked range's focus by weekday and hour,
- * with the busiest weekday and two-hour window above it.
- */
-@Composable
-private fun FocusBestSection(heatmap: HeatmapUi?) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("When you focus best")
-        if (heatmap == null) {
-            Text("Record a few sessions to see the days and hours you focus most.", style = StoicType.BodySmall, color = StoicColors.Muted)
-        } else {
-            Text(heatmap.caption, style = StoicType.BodySmall, color = StoicColors.Muted)
-            FocusHeatmapGrid(heatmap.levels, description = "Focus by weekday and hour. ${heatmap.caption}", modifier = Modifier.padding(top = 4.dp))
-        }
-    }
-}
-
-/** Figma "Weekly focus totals": FOCUS TIME + range, the total + comparison, the bar chart. */
-@Composable
-private fun FocusTimeCard(ui: ProductivityUi) {
-    HeroCard {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("FOCUS TIME", style = StoicType.Overline, color = StoicColors.Primary)
-            Text(ui.rangeLabel, style = StoicType.LabelMedium, color = StoicColors.Muted)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(ui.total, style = StoicType.HeroNumber, color = StoicColors.Ink, softWrap = false)
-            ui.change?.let { Text(it, style = StoicType.CaptionStrong, color = StoicColors.Primary, softWrap = false) }
-        }
-        FocusBarChart(ui.bars, ui.axis)
-    }
-}
-
-/** Figma "Today’s daily goal": "✓ Today · 2h 00m" and "Daily goal reached" (or "4h 00m to go"). */
-@Composable
-private fun TodayCard(ui: ProductivityUi) {
-    ContentCard(contentPadding = PaddingValues(11.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (ui.goalReached) StoicIcons.Check else StoicIcons.Clock,
-                contentDescription = null,
-                tint = StoicColors.Primary,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(ui.today, style = StoicType.RowTitleSmall, color = StoicColors.Ink)
-        }
-        Text(ui.goalText, style = StoicType.LabelMedium, color = StoicColors.Primary)
-    }
-}
-
-/**
- * Not in Figma (T7): the user's week / month / year goals, each a white card with its progress;
- * tapping one changes it, "+ Add goal" (id 0) makes one.
- */
-@Composable
-private fun GoalsSection(goals: List<GoalRowUi>, onOpenGoal: (Long) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader("Goals", action = "+ Add goal", onAction = { onOpenGoal(0) })
-        if (goals.isEmpty()) {
-            Text(
-                "Set the hours you aim for each week, month or year, for all your focus or one category.",
-                style = StoicType.BodySmall,
-                color = StoicColors.Muted,
-            )
-        }
-        goals.forEach { goal -> GoalCard(goal, onClick = { onOpenGoal(goal.id) }) }
-    }
-}
-
-@Composable
-private fun GoalCard(goal: GoalRowUi, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(StoicShapes.Card)
-            .background(StoicColors.Surface)
-            .border(1.dp, StoicColors.Border, StoicShapes.Card)
-            .clickable(role = Role.Button, onClickLabel = "Change goal", onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(goal.title, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(goal.amount, style = StoicType.BodySmallStrong, color = StoicColors.Ink, softWrap = false)
-        }
-        StoicProgressBar(goal.fraction, fill = if (goal.reached) StoicColors.Primary else StoicColors.ProgressFill)
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (goal.reached) Icon(StoicIcons.Check, contentDescription = null, tint = StoicColors.Primary, modifier = Modifier.size(13.dp))
-            Text(goal.status, style = StoicType.Label, color = if (goal.reached) StoicColors.Primary else StoicColors.Muted)
-        }
-    }
-}
-
-// ---- Previews: Figma's example week (May 18–24, Sunday the 24th is today) -----------------------
+// ---- Previews only: made-up sessions (never shown in the app) ------------------------------------
 
 private fun previewUi(range: ProductivityRange): ProductivityUi {
     val zone = ZoneId.of("UTC")
@@ -223,20 +187,28 @@ private fun previewUi(range: ProductivityRange): ProductivityUi {
         com.ayan.keepup.domain.model.Goal(2, com.ayan.keepup.domain.model.GoalPeriod.MONTH, "Study", 60 * 60),
     )
     val summary = ProductivityCalculator(StreakCalculator()).summarize(sessions, range, today, zone)
-    return summary.toUi(today, 120).copy(
+    val prefs = ProgressPrefs(dailyGoalMinutes = 360, timer = TimerSettings(mode = TimerMode.Pomodoro))
+    return summary.toUi(today, prefs).copy(
         goals = goals.map { goalRow(com.ayan.keepup.domain.usecase.PeriodTotals.progress(it, sessions, today, zone), today) },
         heatmap = com.ayan.keepup.domain.usecase.FocusHeatmapCalculator.of(sessions, summary.firstDay, summary.lastDay, zone).toUi(),
     )
 }
 
-@Preview(widthDp = 390, heightDp = 1350)
 @Composable
-private fun ProductivityWeekPreview() = StoicTheme { ProductivityContent(previewUi(ProductivityRange.WEEK), onSelectRange = {}) }
+private fun ProgressPreview(range: ProductivityRange) = StoicTheme {
+    CompositionLocalProvider(LocalTabBarSpace provides 122.dp) {
+        Box(Modifier.fillMaxSize().stoicPage()) { ProductivityContent(previewUi(range), onSelectRange = {}) }
+    }
+}
 
-@Preview(widthDp = 390, heightDp = 1150)
+@Preview(widthDp = 390, heightDp = 2300)
 @Composable
-private fun ProductivityMonthPreview() = StoicTheme { ProductivityContent(previewUi(ProductivityRange.MONTH), onSelectRange = {}) }
+private fun ProductivityWeekPreview() = ProgressPreview(ProductivityRange.WEEK)
 
-@Preview(widthDp = 390, heightDp = 800)
+@Preview(widthDp = 390, heightDp = 2600)
 @Composable
-private fun ProductivityAllTimePreview() = StoicTheme { ProductivityContent(previewUi(ProductivityRange.ALL_TIME), onSelectRange = {}) }
+private fun ProductivityMonthPreview() = ProgressPreview(ProductivityRange.MONTH)
+
+@Preview(widthDp = 390, heightDp = 2300)
+@Composable
+private fun ProductivityAllTimePreview() = ProgressPreview(ProductivityRange.ALL_TIME)

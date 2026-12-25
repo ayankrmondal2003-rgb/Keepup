@@ -6,18 +6,57 @@ import com.ayan.keepup.domain.model.GroupProblem
 import com.ayan.keepup.domain.model.InboxNote
 import com.ayan.keepup.domain.model.NoteType
 import com.ayan.keepup.domain.usecase.InviteLinks
+import com.ayan.keepup.domain.usecase.LeaderRow
 
 /*
  * Texts of the study groups on Ranks (Part C step 15a), without Compose so they are unit-tested.
  */
 
-/** The ranking's numbers, as in Figma: "01", "02" … "10", "50". */
-fun rankLabel(rank: Int): String = rank.toString().padStart(2, '0')
+/** The ranking's numbers, as in the Momentum drawings: "4", "12". */
+fun rankLabel(rank: Int): String = rank.toString()
 
 /** Figma's week totals have padded minutes: "32h 15m", "25h 05m"; under an hour "45m"; nothing yet "0m". */
 fun leaderTime(seconds: Long): String = if (seconds < 60) "0m" else formatStudyTime(seconds)
 
 fun memberCountText(count: Int): String = if (count == 1) "1 member" else "$count members"
+
+/** Under the group's name: "6 members · Dec 21–27". */
+fun groupLine(memberCount: Int, week: String): String =
+    if (week.isBlank()) memberCountText(memberCount) else "${memberCountText(memberCount)} · $week"
+
+/** Beside "This week". */
+const val RESETS_NOTE = "Resets every Monday"
+
+/** The podium (README 7.5) needs three members with focus time this week; otherwise only rows. */
+fun showsPodium(rows: List<LeaderRow>): Boolean = rows.count { it.seconds >= 60 } >= 3
+
+/** A name on the board: the user is "You". */
+fun boardName(row: LeaderRow): String = if (row.isMe) "You" else row.name
+
+/** What TalkBack reads for a row: "Priya, 19h 40m this week. Cheer or nudge" (yours has no action). */
+fun boardRowDescription(row: LeaderRow): String {
+    val week = "${boardName(row)}, ${leaderTime(row.seconds)} this week"
+    return if (row.isMe) "$week. Place ${row.rank}" else "$week. Place ${row.rank}. Cheer or nudge"
+}
+
+/** "first", "second", "third" for the podium. */
+fun placeWord(rank: Int): String = when (rank) {
+    1 -> "first"
+    2 -> "second"
+    3 -> "third"
+    else -> "place $rank"
+}
+
+/** What TalkBack reads for a podium place: "Maya, first place, 31h 20m this week". */
+fun podiumDescription(row: LeaderRow): String =
+    "${boardName(row)}, ${placeWord(row.rank)} place, ${leaderTime(row.seconds)} this week"
+
+/** The goal bar's one sentence: "87 percent of the group goal". */
+fun goalPercentText(totalSeconds: Long, goalSeconds: Long): String {
+    if (goalSeconds <= 0) return "No group goal"
+    val percent = (totalSeconds * 100 / goalSeconds).toInt()
+    return "$percent percent of the group goal"
+}
 
 /**
  * What the share sheet sends (step 15b): the invite link, which opens Stoic on the group, and the

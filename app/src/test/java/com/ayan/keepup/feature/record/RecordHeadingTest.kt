@@ -52,13 +52,31 @@ class RecordHeadingTest {
         val h = recordHeading(active(37 * minute + 30_000, TimerStatus(pomodoro, round = 2)), 0)
         assertEquals("37:30", h.time)
         assertEquals("Round 2 of 4 · 13 min left", h.line)
+        // The drawing's bar: one round full, the second half full.
+        assertEquals(RoundsBar(count = 4, done = 1, part = 0.5f), h.rounds)
+    }
+
+    @Test
+    fun `the rounds bar fills at a break and when all rounds are done`() {
+        val brk = TimerStatus(pomodoro, round = 2, breakKind = BreakKind.SHORT, breakEndsAtMs = 1_000_000)
+        assertEquals(RoundsBar(4, 2, 0f), recordHeading(active(50 * minute, brk, RecordingPhase.PAUSED, PauseReason.BREAK), 0).rounds)
+        val done = TimerStatus(pomodoro, round = 4, allRoundsDone = true)
+        assertEquals(RoundsBar(4, 4, 0f), recordHeading(active(110 * minute, done), 0).rounds)
+        assertEquals(null, recordHeading(active(minute), 0).rounds)
+    }
+
+    @Test
+    fun `the resting screen reads the time out`() {
+        assertEquals("37 minutes 24 seconds", spokenClock("37:24"))
+        assertEquals("1 hour 0 minutes 5 seconds", spokenClock("1:00:05"))
+        assertEquals("1 second", spokenClock("0:01"))
     }
 
     @Test
     fun `a pomodoro break counts down`() {
         val status = TimerStatus(pomodoro, round = 2, breakKind = BreakKind.SHORT, breakEndsAtMs = 1_000_000)
         val h = recordHeading(active(50 * minute, status, RecordingPhase.PAUSED, PauseReason.BREAK), 1_000_000 - 3 * minute)
-        assertEquals(RecordHeading("On a break", true, "3:00", "Short break · round 3 next"), h)
+        assertEquals(RecordHeading("On a break", true, "3:00", "Short break · round 3 next", RoundsBar(4, 2, 0f)), h)
 
         val long = TimerStatus(pomodoro, round = 4, breakKind = BreakKind.LONG, breakEndsAtMs = 1_000_000)
         assertEquals("Long break · all 4 rounds done", recordHeading(active(100 * minute, long, RecordingPhase.PAUSED, PauseReason.BREAK), 0).line)

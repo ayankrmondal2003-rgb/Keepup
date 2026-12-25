@@ -46,11 +46,11 @@ private fun RecapsContent(ui: RecapsUi?, onBack: () -> Unit, onOpen: (Int, Int, 
         Text(
             "Your weeks, months and years in focus, as story cards to share or save.",
             style = StoicType.BodySmall,
-            color = StoicColors.Muted,
+            color = StoicColors.Soft,
         )
         if (ui == null) return@StoicPushedPage
         if (ui.isEmpty) {
-            Text("Focus for a minute and your first recap shows up here.", style = StoicType.BodySmall, color = StoicColors.MutedForm)
+            Text("Focus for a minute and your first recap shows up here.", style = StoicType.BodySmall, color = StoicColors.Soft)
             return@StoicPushedPage
         }
         ui.freshWeek?.let { WeekCard(it, onOpen) }
@@ -70,7 +70,7 @@ private fun WeekCard(entry: RecapEntryUi, onOpen: (Int, Int, Int) -> Unit) {
         contentPadding = 16.dp,
         spacing = 4.dp,
     ) {
-        Text("YOUR WEEK IN FOCUS", style = StoicType.Overline, color = StoicColors.Primary)
+        Text("YOUR WEEK IN FOCUS", style = StoicType.Overline, color = StoicColors.Accent)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(entry.title, style = StoicType.RowTitle, color = StoicColors.Ink, modifier = Modifier.weight(1f))
             PillBadge("See your week", color = PillBadgeColor.OnTint, onClick = { onOpen(entry.year, 0, entry.week) })
@@ -88,7 +88,7 @@ private fun YearCard(entry: RecapEntryUi, onOpen: (Int, Int, Int) -> Unit) {
         contentPadding = 16.dp,
         spacing = 4.dp,
     ) {
-        Text("YEAR IN FOCUS", style = StoicType.Overline, color = StoicColors.Primary)
+        Text("YEAR IN FOCUS", style = StoicType.Overline, color = StoicColors.Accent)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(entry.year.toString(), style = StoicType.HeroNumber, color = StoicColors.Ink, modifier = Modifier.weight(1f))
             PillBadge("See your year", color = PillBadgeColor.OnTint, onClick = { onOpen(entry.year, 0, 0) })

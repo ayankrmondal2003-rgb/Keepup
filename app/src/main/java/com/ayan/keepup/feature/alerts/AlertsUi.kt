@@ -163,7 +163,7 @@ fun AlertBanner(alert: GroupAlert, onClick: () -> Unit, modifier: Modifier = Mod
             Text(AlertTexts.title(alert), style = StoicType.BodySmallMedium, color = StoicColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(AlertTexts.body(alert), style = StoicType.Label, color = StoicColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(AlertTexts.VIEW, style = StoicType.LabelStrong, color = StoicColors.Primary)
+        Text(AlertTexts.VIEW, style = StoicType.LabelStrong, color = StoicColors.Accent)
     }
 }
 
@@ -188,8 +188,8 @@ fun NotificationsSheet(onAllow: () -> Unit, onNotNow: () -> Unit, modifier: Modi
             )
             SheetPoint("Yours to change", "Pick what you get, and when, in Profile → Settings → Notifications.")
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Allow notifications", onClick = onAllow, color = StoicButtonColor.Green)
-                StoicButton("Not now", onClick = onNotNow, color = StoicButtonColor.Soft)
+                StoicButton("Allow notifications", onClick = onAllow, color = StoicButtonColor.Sage)
+                StoicButton("Not now", onClick = onNotNow, color = StoicButtonColor.Dark)
             }
         }
     }

@@ -210,8 +210,8 @@ class StudyGroupsTest {
 
 class RanksTextTest {
     @Test
-    fun `ranking lines read like Figma`() {
-        assertEquals("01", rankLabel(1))
+    fun `ranking lines read like the drawings`() {
+        assertEquals("1", rankLabel(1))
         assertEquals("12", rankLabel(12))
         assertEquals("32h 15m", leaderTime(116_100))
         assertEquals("25h 05m", leaderTime(90_300))

@@ -8,19 +8,22 @@ import org.junit.Test
 
 class TimerDetailTest {
 
-    private fun line(t: TimerSettings) = timerDetailParts(t).joinToString("") { it.text }
-
     @Test
-    fun `the default lines match the mockup`() {
-        assertEquals("open-ended, stop when you feel done", line(TimerSettings()))
-        assertEquals("3 hours, gently", line(TimerSettings(mode = TimerMode.Countdown)))
-        assertEquals("25 min focus, 5 min rest, 4 rounds", line(TimerSettings(mode = TimerMode.Pomodoro)))
+    fun `the line under the strip matches the drawing`() {
+        assertEquals("Open-ended · stop when you feel done", timerSummary(TimerSettings()))
+        assertEquals("3 hours of focus · ends by itself", timerSummary(TimerSettings(mode = TimerMode.Countdown)))
+        assertEquals("25 min focus · 5 min rest · 4 rounds", timerSummary(TimerSettings(mode = TimerMode.Pomodoro)))
     }
 
     @Test
-    fun `the numbers are the tappable parts`() {
-        val fields = timerDetailParts(TimerSettings(mode = TimerMode.Pomodoro)).mapNotNull { it.field }
-        assertEquals(listOf(TimerField.FOCUS, TimerField.REST, TimerField.ROUNDS), fields)
+    fun `the steppers are the tappable numbers`() {
+        val pomodoro = timerSteppers(TimerSettings(mode = TimerMode.Pomodoro))
+        assertEquals(listOf(TimerField.FOCUS, TimerField.REST, TimerField.ROUNDS), pomodoro.map { it.field })
+        assertEquals("Focus: 25 min. Tap to change", pomodoro[0].description)
+        assertEquals("Rounds: 4. Tap to change", pomodoro[2].description)
+        val countdown = timerSteppers(TimerSettings(mode = TimerMode.Countdown, countdownMinutes = 90)).single()
+        assertEquals(listOf("Length", "1½", "hours"), listOf(countdown.label, countdown.value, countdown.unit))
+        assertEquals(emptyList<TimerStepper>(), timerSteppers(TimerSettings()))
     }
 
     @Test

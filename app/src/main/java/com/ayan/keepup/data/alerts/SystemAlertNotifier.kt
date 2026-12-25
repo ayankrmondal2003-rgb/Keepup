@@ -16,7 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ayan.keepup.MainActivity
 import com.ayan.keepup.R
-import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.NotificationColors
 import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.domain.model.AlertChannel
 import com.ayan.keepup.domain.model.AlertKind
@@ -124,7 +124,7 @@ class SystemAlertNotifier @Inject constructor(
         }
         val builder = NotificationCompat.Builder(context, alert.kind.channel.id)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(StoicColors.Primary.toArgb())
+            .setColor(NotificationColors.Accent.toArgb())
             .setContentTitle(AlertTexts.title(alert))
             .setContentText(AlertTexts.body(alert))
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)

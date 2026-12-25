@@ -32,28 +32,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ayan.keepup.core.designsystem.component.stoic.CalendarDay
 import com.ayan.keepup.core.designsystem.component.stoic.CameraScrim
 import com.ayan.keepup.core.designsystem.component.stoic.ContentCard
 import com.ayan.keepup.core.designsystem.component.stoic.FormLink
+import com.ayan.keepup.core.designsystem.component.stoic.GoalTube
 import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
 import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
+import com.ayan.keepup.core.designsystem.component.stoic.LivePill
 import com.ayan.keepup.core.designsystem.component.stoic.MetricsRow
+import com.ayan.keepup.core.designsystem.component.stoic.MonthCalendar
 import com.ayan.keepup.core.designsystem.component.stoic.OptionTile
-import com.ayan.keepup.core.designsystem.component.stoic.PauseRecordingButton
+import com.ayan.keepup.core.designsystem.component.stoic.OptionsLink
+import com.ayan.keepup.core.designsystem.component.stoic.PauseButton
 import com.ayan.keepup.core.designsystem.component.stoic.PillBadge
 import com.ayan.keepup.core.designsystem.component.stoic.PillBadgeColor
 import com.ayan.keepup.core.designsystem.component.stoic.PreferenceRow
-import com.ayan.keepup.core.designsystem.component.stoic.RecordingPill
 import com.ayan.keepup.core.designsystem.component.stoic.SectionHeader
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedStyle
 import com.ayan.keepup.core.designsystem.component.stoic.SessionRow
-import com.ayan.keepup.core.designsystem.component.stoic.StartRecordingButton
+import com.ayan.keepup.core.designsystem.component.stoic.StartButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
@@ -63,9 +66,9 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicNavBar
 import com.ayan.keepup.core.designsystem.component.stoic.StoicSheet
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTabs
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTextField
-import com.ayan.keepup.core.designsystem.component.stoic.StopRecordingButton
-import com.ayan.keepup.core.designsystem.component.stoic.SwipeUpHint
+import com.ayan.keepup.core.designsystem.component.stoic.StopButton
 import com.ayan.keepup.core.designsystem.component.stoic.UnderlineTabs
+import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
 import com.ayan.keepup.core.designsystem.theme.StoicColors
@@ -83,7 +86,7 @@ import com.ayan.keepup.core.designsystem.theme.StoicType
 fun StoicShowcase() {
     StoicTheme {
         var tab by remember { mutableIntStateOf(0) }
-        Column(Modifier.fillMaxSize().background(StoicColors.Background)) {
+        Column(Modifier.fillMaxSize().stoicPage()) {
             Column(
                 Modifier
                     .weight(1f)
@@ -138,7 +141,7 @@ private fun ProductivitySample() {
     SegmentedChips(listOf("Week", "Month", "All time"), range, { range = it })
     HeroCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("FOCUS TIME", style = StoicType.Overline, color = StoicColors.Primary)
+            Text("FOCUS TIME", style = StoicType.Overline, color = StoicColors.Accent)
             Text("May 18–24", style = StoicType.LabelMedium, color = StoicColors.Muted)
         }
         Row(
@@ -147,38 +150,24 @@ private fun ProductivitySample() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("24h 40m", style = StoicType.HeroNumber, color = StoicColors.Ink)
-            Text("18% more than last week", style = StoicType.CaptionStrong, color = StoicColors.Primary)
+            Text("18% more than last week", style = StoicType.CaptionStrong, color = StoicColors.Accent)
         }
     }
     MetricsRow(listOf("6" to "Active days", "12" to "Sessions", "6 days" to "Current streak"))
     ContentCard(contentPadding = PaddingValues(11.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(StoicIcons.Check, contentDescription = null, tint = StoicColors.Primary)
+            Icon(StoicIcons.Check, contentDescription = null, tint = StoicColors.Accent)
             Text("Today · 2h 00m", style = StoicType.RowTitleSmall, color = StoicColors.Ink)
         }
-        Text("Daily goal reached", style = StoicType.LabelMedium, color = StoicColors.Primary)
+        Text("Daily goal reached", style = StoicType.LabelMedium, color = StoicColors.Accent)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val levels = StoicColors.ActivityLevels
-        listOf(0, 2, 1, 3, 4, 1).forEachIndexed { i, level ->
-            DayCell("${18 + i}", levels[level], Modifier.weight(1f))
-        }
-        DayCell("24", StoicColors.ActivityToday, Modifier.weight(1f), StoicColors.ActivityTodayBorder)
-    }
-}
-
-@Composable
-private fun DayCell(day: String, fill: Color, modifier: Modifier, border: Color? = null) {
-    Box(
-        modifier
-            .clip(StoicShapes.DayCell)
-            .background(fill)
-            .then(if (border != null) Modifier.border(1.dp, border, StoicShapes.DayCell) else Modifier)
-            .padding(6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(day, style = StoicType.CaptionMedium, color = StoicColors.Ink)
-    }
+    // The month calendar's cells, one sample week (debug showcase only).
+    MonthCalendar(
+        days = listOf(0, 2, 1, 3, 4, 1, 2).mapIndexed { i, level -> CalendarDay("${18 + i}", level, isToday = i == 6) },
+        firstColumn = 0,
+        description = "Sample week",
+    )
+    GoalTube(0.62f)
 }
 
 @Composable
@@ -220,12 +209,12 @@ private fun ButtonsSample() {
     var breakIndex by remember { mutableIntStateOf(0) }
     StoicButton("Log in", onClick = {}, height = 54.dp)
     StoicButton("Share video", onClick = {}, icon = StoicIcons.Share)
-    StoicButton("Done", onClick = {}, color = StoicButtonColor.Green)
-    StoicButton("Not now", onClick = {}, color = StoicButtonColor.Soft)
+    StoicButton("Done", onClick = {}, color = StoicButtonColor.Sage)
+    StoicButton("Not now", onClick = {}, color = StoicButtonColor.Dark)
     SegmentedChips(listOf("Video", "Photo post"), studio, { studio = it }, style = SegmentedStyle.Solid)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("5 min", "10 min", "15 min").forEachIndexed { i, label ->
-            OptionTile(label, selected = i == breakIndex, onClick = { breakIndex = i }, modifier = Modifier.weight(1f))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(5, 10, 15).forEachIndexed { i, minutes ->
+            OptionTile(minutes, selected = i == breakIndex, onClick = { breakIndex = i }, modifier = Modifier.weight(1f))
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,17 +232,17 @@ private fun FormSample() {
         Modifier
             .fillMaxWidth()
             .clip(StoicShapes.FormSheet)
-            .background(StoicColors.PrimaryDark),
+            .background(StoicColors.Background),
     ) {
         Column(Modifier.padding(StoicSpacing.FormHorizontal), verticalArrangement = Arrangement.spacedBy(40.dp)) {
-            StoicLogo(size = StoicLogoSize.Header, color = StoicColors.OnPrimary, textColor = StoicColors.OnPrimary)
-            Text("Welcome back", style = StoicType.Hero, color = StoicColors.OnPrimary)
+            StoicLogo(size = StoicLogoSize.Header)
+            Text("Welcome back", style = StoicType.Hero, color = StoicColors.Ink)
         }
         Column(
             Modifier
                 .fillMaxWidth()
                 .clip(StoicShapes.FormSheet)
-                .background(StoicColors.FormSheet)
+                .background(StoicColors.Sheet)
                 .padding(horizontal = 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -285,7 +274,7 @@ private fun SheetSample() {
             StoicDivider(color = StoicColors.DividerSoft)
             PreferenceRow("Dim screen", "Save battery on long sessions", dim, { dim = it })
             Box(Modifier.height(16.dp))
-            StoicButton("Done", onClick = {}, color = StoicButtonColor.Green)
+            StoicButton("Done", onClick = {}, color = StoicButtonColor.Sage)
         }
     }
 }
@@ -297,25 +286,21 @@ private fun CameraSample() {
             .fillMaxWidth()
             .height(330.dp)
             .clip(RoundedCornerShape(17.dp))
-            .background(StoicCameraColors.Frame),
+            .background(StoicColors.Surface),
     ) {
-        CameraScrim()
+        CameraScrim(StoicCameraColors.SessionShade)
         Column(
             Modifier.fillMaxWidth().padding(top = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("New session", style = StoicType.CameraTitle, color = StoicCameraColors.Text)
-                Text("Rear camera · 720p", style = StoicType.BodySmall, color = StoicCameraColors.TextSecondary)
+            LivePill("Recording", live = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
+                PauseButton(paused = false, onClick = {})
+                StartButton(onClick = {})
+                StopButton(onClick = {})
             }
-            RecordingPill()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StartRecordingButton(onClick = {})
-                PauseRecordingButton(onClick = {})
-                StopRecordingButton(onClick = {})
-            }
-            SwipeUpHint(onClick = {})
+            OptionsLink(onClick = {})
         }
     }
 }
@@ -343,14 +328,14 @@ private fun TypeSample() {
 @Composable
 private fun ColourSample() {
     val swatches = listOf(
-        StoicColors.Background, StoicColors.Surface, StoicColors.FormSheet, StoicColors.InputFill,
-        StoicColors.Ink, StoicColors.Muted, StoicColors.MutedForm, StoicColors.PrimaryDark,
-        StoicColors.Primary, StoicColors.Link, StoicColors.Tint, StoicColors.TintTile,
+        StoicColors.Background, StoicColors.Surface, StoicColors.Sheet, StoicColors.InputFill,
+        StoicColors.Ink, StoicColors.Muted, StoicColors.Soft, StoicColors.Accent,
+        StoicColors.Accent, StoicColors.Accent, StoicColors.Tint, StoicColors.TintTile,
         StoicColors.Border, StoicColors.BorderForm, StoicColors.BorderSelected, StoicColors.ToggleOff,
-        StoicColors.Grabber, StoicColors.ChartBar, StoicColors.ChartGuide, StoicColors.TemplateSelected,
+        StoicColors.Grabber, StoicColors.TemplateSelected,
     ) + StoicColors.ActivityLevels + listOf(
-        StoicCameraColors.Frame, StoicCameraColors.RecordFill, StoicCameraColors.PauseFill,
-        StoicCameraColors.RecordingDot, StoicCameraColors.TemplateBase, StoicCameraColors.TemplateCaps,
+        StoicCameraColors.Glass, StoicCameraColors.ShutterRing, StoicCameraColors.RestingAccent,
+        StoicCameraColors.TickOff, StoicColors.ClipPill, StoicColors.PictureRing,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         swatches.forEach { colour ->

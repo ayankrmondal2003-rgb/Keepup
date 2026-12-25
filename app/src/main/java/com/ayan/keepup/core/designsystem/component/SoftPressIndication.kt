@@ -17,9 +17,9 @@ import kotlinx.coroutines.launch
  * the element is gently shaded with [color]. Because it's drawn after `clip(shape)`
  * in our modifiers, the shade follows the pill/circle shape.
  *
- * StoicTheme installs the light-UI version as the app-wide default (LocalIndication),
- * so every `clickable` uses it automatically. Dark recording controls pass
- * [OnDark] explicitly.
+ * StoicTheme installs the dark-UI version (a light shade) as the app-wide default
+ * (LocalIndication), so every `clickable` uses it automatically. Things drawn on sage or
+ * on the pale card pass [OnLight] explicitly.
  */
 data class SoftPressIndication(val color: Color = Color.Black, val pressedAlpha: Float = 0.07f) :
     IndicationNodeFactory {

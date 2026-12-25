@@ -15,7 +15,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ayan.keepup.MainActivity
 import com.ayan.keepup.R
-import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.NotificationColors
 import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.domain.model.WrapNotice
 import com.ayan.keepup.domain.repository.AlertNotifier
@@ -141,7 +141,7 @@ class SystemWrapNotifier @Inject constructor(
         val open = PendingIntent.getActivity(context, REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(StoicColors.Primary.toArgb())
+            .setColor(NotificationColors.Accent.toArgb())
             .setContentTitle(notice.title)
             .setContentText(notice.body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

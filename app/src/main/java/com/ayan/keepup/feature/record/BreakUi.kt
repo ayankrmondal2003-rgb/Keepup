@@ -1,187 +1,173 @@
 package com.ayan.keepup.feature.record
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.ayan.keepup.core.designsystem.component.stoic.CloseButton
 import com.ayan.keepup.core.designsystem.component.stoic.OptionTile
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
-import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.component.stoic.StoicSheet
+import com.ayan.keepup.core.designsystem.component.stoic.TickRing
+import com.ayan.keepup.core.designsystem.component.stoic.cameraGlass
 import com.ayan.keepup.core.designsystem.theme.StoicCameraColors
 import com.ayan.keepup.core.designsystem.theme.StoicColors
-import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /**
- * "02b · Choose a break": a floating menu over a scrim, with a small pointer at the
- * bottom aimed at the Pause button ([pointerCenterX] from the menu's left edge).
- * Placed by the caller so the pointer's tip sits just above Pause.
+ * "On a break" (drawing 03f) over the camera: the title and line, the tick ring with the time
+ * left, a tip, and "Resume now" (glass). "Break complete" is the same page with every tick sage,
+ * "Resume whenever you're ready." and a sage "Resume recording".
  */
 @Composable
-fun BreakMenu(
-    selectedMinutes: Int,
-    onPick: (minutes: Int) -> Unit,
-    onClose: () -> Unit,
-    pointerCenterX: Dp,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier) {
-        // The pointer: a 15 dp square with 2 dp corners turned 45°, half under the menu.
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = pointerCenterX - 7.5.dp, y = 7.5.dp)
-                .size(15.dp)
-                .rotate(45f)
-                .clip(StoicShapes.PointerTip)
-                .background(StoicColors.Background),
+fun BreakPage(screen: BreakScreen, onResume: () -> Unit) {
+    val countdown = screen as? BreakScreen.Countdown
+    Box(Modifier.fillMaxSize().drawBehind { drawBreakShade() })
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(top = 68.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(if (countdown != null) "On a break" else "Break complete", style = StoicType.BreakTitle, color = StoicColors.Ink)
+        Text(
+            countdown?.line ?: "Resume whenever you're ready.",
+            style = StoicType.BodyLarge,
+            color = StoicColors.Soft,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp, start = 40.dp, end = 40.dp),
         )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(StoicShapes.Menu)
-                .background(StoicColors.Background)
-                .padding(start = 18.dp, end = 18.dp, top = 13.dp, bottom = 22.dp),
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Text("Take a break", style = StoicType.MenuTitle, color = StoicColors.Ink)
-                    Text("Choose how long to pause recording.", style = StoicType.Body, color = StoicColors.MutedForm)
-                }
-                CloseButton(onClick = onClose, small = true)
-            }
-            Row(Modifier.padding(top = 35.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BREAK_CHOICES_MINUTES.forEach { minutes ->
-                    OptionTile(
-                        "$minutes min",
-                        selected = minutes == selectedMinutes,
-                        onClick = { onPick(minutes) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+        Spacer(Modifier.height(46.dp))
+        TickRing(ticksLeft = countdown?.ticksLeft ?: BREAK_TICKS) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+            ) {
+                Text(countdown?.time ?: "00:00", style = StoicType.BreakTimer, color = StoicColors.Ink, maxLines = 1)
+                val length = countdown?.lengthLine ?: (screen as BreakScreen.Complete).lengthLine
+                Text(length, style = StoicType.TimerLine, color = StoicColors.Soft, modifier = Modifier.padding(top = 2.dp))
             }
         }
+        Spacer(Modifier.height(40.dp))
+        Text(
+            "Stretch, drink some water, look far away.",
+            style = StoicType.Body,
+            color = StoicColors.Soft,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 40.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            if (countdown != null) {
+                GlassButton(countdown.resumeLabel, onClick = onResume)
+            } else {
+                StoicButton("Resume recording", onClick = onResume, height = 56.dp, color = StoicButtonColor.Sage)
+            }
+        }
+    }
+}
+
+/** The break page's shade: an ellipse 90% wide and 60% tall round a point 42% down (the CSS radial). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBreakShade() {
+    val centre = Offset(size.width / 2f, size.height * 0.42f)
+    val rx = size.width * 0.9f
+    val ry = size.height * 0.6f
+    val k = ry / rx
+    // Draw a circle's gradient squashed into the ellipse; the rectangle covers the screen after the squash.
+    scale(scaleX = 1f, scaleY = k, pivot = centre) {
+        drawRect(
+            Brush.radialGradient(*StoicCameraColors.BreakShade.toTypedArray(), center = centre, radius = rx),
+            topLeft = Offset(0f, centre.y - centre.y / k),
+            size = androidx.compose.ui.geometry.Size(size.width, size.height / k),
+        )
+    }
+}
+
+/** A 56 dp glass button over the camera, white text ("Resume now", "Keep going"). */
+@Composable
+private fun GlassButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .cameraGlass(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = StoicType.Button, color = StoicColors.Ink)
     }
 }
 
 /**
- * "02c · Break countdown" and "02e · Break complete": a shade over the camera with a
- * 60 dp icon circle, the title, and the countdown or "Resume whenever you're ready."
- * The icon sits where Figma puts it on both screens: 252 dp from the top of an 846 dp
- * frame, scaled to this screen's height. [dimmed]: the screen is resting; only the
- * countdown stays (no buttons).
+ * "Take a break" (drawing 03e): a bottom sheet over the session with three lengths, the last
+ * one taken picked. Open while [selectedMinutes] is set; a tap on the scrim closes it.
  */
 @Composable
-fun BreakOverlay(screen: BreakScreen, onResume: () -> Unit, dimmed: Boolean) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (dimmed) StoicCameraColors.Dimmed else StoicCameraColors.BreakShade)) {
-        Column(
-            Modifier.fillMaxSize().padding(top = maxHeight * ICON_TOP_FRACTION),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            when (screen) {
-                is BreakScreen.Countdown -> {
-                    IconCircle(StoicIcons.Clock)
-                    Text("On a break", style = StoicType.BreakTitle, color = StoicCameraColors.BreakText, modifier = Modifier.padding(top = 20.dp))
-                    // Fixed widths, as in Figma, so the digits don't shift as they change.
-                    Row(Modifier.padding(top = 29.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Digits(screen.minutes)
-                        Text(":", style = StoicType.BreakTimerColon, color = StoicCameraColors.BreakText, textAlign = TextAlign.Center, modifier = Modifier.width(20.dp))
-                        Digits(screen.seconds)
-                    }
-                    Text(
-                        screen.line,
-                        style = StoicType.BodyMedium,
-                        color = StoicCameraColors.BreakText,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 21.dp, start = 32.dp, end = 32.dp),
-                    )
-                }
-                BreakScreen.Complete -> {
-                    IconCircle(StoicIcons.CheckLarge)
-                    Text("Break complete", style = StoicType.BreakTitle, color = StoicCameraColors.BreakText, modifier = Modifier.padding(top = 20.dp))
-                    Text(
-                        "Resume whenever you’re ready.",
-                        style = StoicType.BodyLarge,
-                        color = StoicCameraColors.BreakText,
-                        modifier = Modifier.padding(top = 27.dp),
-                    )
-                }
-            }
-        }
-
-        if (!dimmed) {
-            // Figma: "Resume recording", 52 tall, 26 dp from the sides, 70 dp above the
-            // frame's bottom edge (≈46 dp above the navigation bar). The countdown's
-            // "Resume now" (ending a break early) is our addition, in the same place.
-            val label = when (screen) {
-                is BreakScreen.Countdown -> screen.resumeLabel
-                BreakScreen.Complete -> "Resume recording"
-            }
-            StoicButton(
-                label,
-                onClick = onResume,
-                color = StoicButtonColor.Soft,
-                height = 52.dp,
-                textStyle = StoicType.OptionTile,
-                shape = StoicShapes.ButtonLarge,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 26.dp, end = 26.dp, bottom = 46.dp),
+fun BreakSheet(selectedMinutes: Int?, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    // Keeps the last value while the sheet slides away.
+    var shown by remember { mutableIntStateOf(BREAK_CHOICES_MINUTES.first()) }
+    if (selectedMinutes != null) shown = selectedMinutes
+    val open = selectedMinutes != null
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(StoicColors.ScrimCamera)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+                    .semantics { contentDescription = "Close" },
             )
         }
+        AnimatedVisibility(
+            open,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            StoicSheet("Take a break", onClose = onClose, subtitle = "Choose how long to pause recording.") {
+                Row(Modifier.padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BREAK_CHOICES_MINUTES.forEach { minutes ->
+                        OptionTile(minutes, selected = minutes == shown, onClick = { onPick(minutes) }, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }
-
-@Composable
-private fun IconCircle(icon: ImageVector) {
-    Box(Modifier.size(60.dp).clip(StoicShapes.Pill).background(StoicColors.Tint), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = StoicColors.PrimaryDark, modifier = Modifier.size(28.dp))
-    }
-}
-
-@Composable
-private fun Digits(text: String) {
-    Text(text, style = StoicType.BreakTimer, color = StoicCameraColors.BreakText, textAlign = TextAlign.Center, modifier = Modifier.width(88.dp))
-}
-
-/** Scrim behind the break menu; a tap on it closes the menu. */
-@Composable
-fun BreakMenuScrim(onDismiss: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(StoicColors.ScrimMenu)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-    )
-}
-
-/** Figma: the break icon's top is 252 dp down an 846 dp frame. */
-private const val ICON_TOP_FRACTION = 252f / 846f
