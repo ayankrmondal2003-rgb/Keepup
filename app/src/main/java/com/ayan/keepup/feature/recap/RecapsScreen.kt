@@ -10,16 +10,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import com.ayan.keepup.core.designsystem.icon.KitIcon
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
-import com.ayan.keepup.core.designsystem.component.stoic.PillBadge
-import com.ayan.keepup.core.designsystem.component.stoic.PillBadgeColor
-import com.ayan.keepup.core.designsystem.component.stoic.SectionHeader
+import com.ayan.keepup.core.designsystem.component.stoic.GoCircle
+import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
+import com.ayan.keepup.core.designsystem.component.stoic.StoicCard
+import com.ayan.keepup.core.designsystem.component.stoic.stoicCard
 import com.ayan.keepup.core.designsystem.component.stoic.SessionRow
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
 import com.ayan.keepup.core.designsystem.component.stoic.StoicPushedPage
@@ -41,12 +47,13 @@ fun RecapsScreen(onBack: () -> Unit, onOpen: (year: Int, month: Int, week: Int) 
 }
 
 @Composable
-private fun RecapsContent(ui: RecapsUi?, onBack: () -> Unit, onOpen: (Int, Int, Int) -> Unit) {
-    StoicPushedPage("Recaps", onBack, spacing = 21.dp) {
+internal fun RecapsContent(ui: RecapsUi?, onBack: () -> Unit, onOpen: (Int, Int, Int) -> Unit) {
+    StoicPushedPage("Recaps", onBack) {
         Text(
             "Your weeks, months and years in focus, as story cards to share or save.",
-            style = StoicType.BodySmall,
+            style = StoicType.Body,
             color = StoicColors.Soft,
+            modifier = Modifier.padding(bottom = 4.dp),
         )
         if (ui == null) return@StoicPushedPage
         if (ui.isEmpty) {
@@ -61,49 +68,65 @@ private fun RecapsContent(ui: RecapsUi?, onBack: () -> Unit, onOpen: (Int, Int, 
     }
 }
 
-/** "YOUR WEEK IN FOCUS" / "Week of Dec 21" / "12h 30m of focus · 9 sessions · so far" (step 19). */
+/** "Your week in focus" / "Week of Dec 21" / "12h 30m of focus · 9 sessions · so far" on the tinted card (step 19). */
 @Composable
 private fun WeekCard(entry: RecapEntryUi, onOpen: (Int, Int, Int) -> Unit) {
-    HeroCard(
-        Modifier.clip(StoicShapes.ProfileCard).clickable(role = Role.Button, onClickLabel = "Open") { onOpen(entry.year, 0, entry.week) },
-        shape = StoicShapes.ProfileCard,
-        contentPadding = 16.dp,
-        spacing = 4.dp,
+    StoicCard(
+        Modifier.clip(StoicShapes.Card).clickable(role = Role.Button, onClickLabel = "See your week") { onOpen(entry.year, 0, entry.week) },
+        tinted = true,
+        rim = true,
+        spacing = 2.dp,
     ) {
-        Text("YOUR WEEK IN FOCUS", style = StoicType.Overline, color = StoicColors.Accent)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.title, style = StoicType.RowTitle, color = StoicColors.Ink, modifier = Modifier.weight(1f))
-            PillBadge("See your week", color = PillBadgeColor.OnTint, onClick = { onOpen(entry.year, 0, entry.week) })
+        Text("Your week in focus", style = StoicType.StatusStrong, color = StoicColors.Accent)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(entry.title, style = StoicType.SectionTitle, color = StoicColors.Ink)
+                Text("${entry.total} of focus · ${entry.detail}", style = StoicType.BodySmall, color = StoicColors.Soft, modifier = Modifier.padding(top = 2.dp))
+            }
+            GoCircle()
         }
-        Text("${entry.total} of focus · ${entry.detail}", style = StoicType.BodySmall, color = StoicColors.Muted)
     }
 }
 
-/** "YEAR IN FOCUS" / "2026" / "2m of focus · 5 sessions · so far", on the green hero card. */
+/** "2026" in sage with its soft light, "Year in Focus", "2m of focus · 5 sessions · so far", as Profile's recap box. */
 @Composable
 private fun YearCard(entry: RecapEntryUi, onOpen: (Int, Int, Int) -> Unit) {
-    HeroCard(
-        Modifier.clip(StoicShapes.ProfileCard).clickable(role = Role.Button, onClickLabel = "Open") { onOpen(entry.year, 0, 0) },
-        shape = StoicShapes.ProfileCard,
-        contentPadding = 16.dp,
-        spacing = 4.dp,
+    StoicCard(
+        Modifier
+            .clip(StoicShapes.Card)
+            .drawBehind {
+                val radius = 70.dp.toPx()
+                val centre = Offset(size.width + 20.dp.toPx() - radius, radius - 20.dp.toPx())
+                drawCircle(Brush.radialGradient(*StoicSurfaces.RecapGlow.toTypedArray(), center = centre, radius = radius), radius = radius, center = centre)
+            }
+            .clickable(role = Role.Button, onClickLabel = "See your year") { onOpen(entry.year, 0, 0) },
+        tinted = true,
+        rim = true,
+        spacing = 2.dp,
     ) {
-        Text("YEAR IN FOCUS", style = StoicType.Overline, color = StoicColors.Accent)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.year.toString(), style = StoicType.HeroNumber, color = StoicColors.Ink, modifier = Modifier.weight(1f))
-            PillBadge("See your year", color = PillBadgeColor.OnTint, onClick = { onOpen(entry.year, 0, 0) })
+        Text(entry.year.toString(), style = StoicType.HeroNumber, color = StoicColors.Accent)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Year in Focus", style = StoicType.SectionTitleSmall, color = StoicColors.Ink)
+                Text("${entry.total} of focus · ${entry.detail}", style = StoicType.BodySmall, color = StoicColors.Soft, modifier = Modifier.padding(top = 2.dp))
+            }
+            GoCircle()
         }
-        Text("${entry.total} of focus · ${entry.detail}", style = StoicType.BodySmall, color = StoicColors.Muted)
     }
 }
 
+/** A heading, then the recaps as rows in one card (lines between them). */
 @Composable
 private fun RecapList(title: String, entries: List<RecapEntryUi>, onOpen: (Int, Int, Int) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        SectionHeader(title)
+    SectionHeading(title, Modifier.padding(top = 12.dp))
+    Column(Modifier.fillMaxWidth().stoicCard(StoicShapes.Card).padding(horizontal = 16.dp)) {
         entries.forEachIndexed { i, entry ->
             if (i > 0) StoicDivider()
-            SessionRow(entry.title, entry.detail, entry.total, onClick = { onOpen(entry.year, entry.month, entry.week) }, icon = StoicIcons.Photo)
+            SessionRow(
+                entry.title, entry.detail, entry.total,
+                onClick = { onOpen(entry.year, entry.month, entry.week) },
+                icon = StoicIcons.kit(KitIcon.Photo, 20f, 1.6f),
+            )
         }
     }
 }

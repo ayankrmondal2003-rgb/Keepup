@@ -98,6 +98,7 @@ private fun fillStops(tube: TubeData): List<Pair<Float, Color>> = when {
  * The week's 7 days or all time's 6 months as glass tubes standing apart ([tubeWidth] 36 or 44),
  * their labels under them. Tapping anywhere above a tube picks it ([onPick]); the picked one shows
  * its time in a sage bubble. [description] is the one sentence TalkBack reads for the whole chart.
+ * The tubes fill from the bottom when the chart first appears (README 9), 40 ms apart.
  */
 @Composable
 fun FocusTubes(
@@ -108,7 +109,8 @@ fun FocusTubes(
     modifier: Modifier = Modifier,
     tubeWidth: Dp = 36.dp,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth().semantics { contentDescription = description }) {
+    val growth = rememberTubeGrowth(tubes.size)
+    BoxWithConstraints(modifier.fillMaxWidth().then(growth.startWhenSeen).semantics { contentDescription = description }) {
         val count = tubes.size.coerceAtLeast(1)
         val gap = if (count > 1) ((maxWidth - tubeWidth * count) / (count - 1)).coerceAtLeast(0.dp) else 0.dp
         val step = tubeWidth + gap
@@ -125,7 +127,7 @@ fun FocusTubes(
                         Modifier.tubeSemantics(tube, i == picked) { onPick(i) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        GlassTube(tube, Modifier.size(tubeWidth, TubeHeight))
+                        GlassTube(tube, Modifier.size(tubeWidth, TubeHeight)) { growth.of(i) }
                         Text(
                             tube.label.orEmpty(),
                             style = if (tube.current) StoicType.LabelStrong else StoicType.LabelMedium,
@@ -159,7 +161,9 @@ fun FocusMonthBars(
     labels: List<Pair<Int, String>>,
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier.fillMaxWidth().semantics { contentDescription = description }) {
+    // 31 bars share the stagger of about seven tubes, so the month fills as quickly as a week.
+    val growth = rememberTubeGrowth(bars.size, staggerMs = StoicMotion.BARS_STAGGER_TOTAL_MS / (bars.size - 1).coerceAtLeast(1))
+    BoxWithConstraints(modifier.fillMaxWidth().then(growth.startWhenSeen).semantics { contentDescription = description }) {
         val count = bars.size.coerceAtLeast(1)
         val gap = 3.dp
         val column = (maxWidth - gap * (count - 1)) / count
@@ -174,7 +178,7 @@ fun FocusMonthBars(
                 horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
                 bars.forEachIndexed { i, bar ->
-                    MonthBar(bar, Modifier.weight(1f).fillMaxHeight().tubeSemantics(bar, i == picked) { onPick(i) })
+                    MonthBar(bar, Modifier.weight(1f).fillMaxHeight().tubeSemantics(bar, i == picked) { onPick(i) }) { growth.of(i) }
                 }
             }
             Box(Modifier.fillMaxWidth().padding(top = 9.dp).height(17.dp)) {
@@ -259,7 +263,7 @@ private fun PickedBubble(text: String?, centre: Dp) {
  * 2 dp inside it, standing on the bottom. Dashed when it is still to come.
  */
 @Composable
-private fun GlassTube(tube: TubeData, modifier: Modifier) {
+private fun GlassTube(tube: TubeData, modifier: Modifier, growth: () -> Float = { 1f }) {
     val shape = CircleShape
     Box(
         modifier.then(
@@ -281,6 +285,7 @@ private fun GlassTube(tube: TubeData, modifier: Modifier) {
                 .padding(2.dp)
                 .fillMaxWidth()
                 .height(fill)
+                .riseInto(shape, growth)
                 .then(if (tube.best) Modifier.dropShadow(shape, Shadow(radius = 22.dp, color = StoicSurfaces.TubeBestGlow)) else Modifier)
                 .background(Brush.verticalGradient(*fillStops(tube).toTypedArray()), shape)
                 .innerShadow(
@@ -299,7 +304,7 @@ private val MinFill = 6.dp
 
 /** One thin bar of the month: a faint track (dashed when still to come) and its fill from the bottom. */
 @Composable
-private fun MonthBar(bar: TubeData, modifier: Modifier) {
+private fun MonthBar(bar: TubeData, modifier: Modifier, growth: () -> Float = { 1f }) {
     val shape = RoundedCornerShape(4.dp)
     Box(
         modifier.then(
@@ -312,6 +317,7 @@ private fun MonthBar(bar: TubeData, modifier: Modifier) {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(max(3.dp, TubeHeight * bar.fraction.coerceIn(0f, 1f)))
+                .riseInto(shape, growth)
                 .then(if (bar.best) Modifier.dropShadow(shape, Shadow(radius = 16.dp, color = StoicSurfaces.MonthBarBestGlow)) else Modifier)
                 .background(Brush.verticalGradient(*fillStops(bar).toTypedArray()), shape),
         )

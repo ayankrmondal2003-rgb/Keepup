@@ -9,15 +9,19 @@
     </style>
 
     <!--
-        Android's time picker dialog (Settings → Quiet hours, C16) in the dark Stoic colours instead of
-        Material's default teal: the selected hour and the buttons in sage, a raised header, the clock face
-        in the card colour, on the sheet colour.
+        Android's time picker dialog (Settings → Quiet hours, C16; restyled in M6) as a Stoic dialog: the
+        sheet colour with radius 32 and 20 dp from the sides (drawable/picker_dialog_background), the page
+        dimmed like behind the other dialogs, the selected hour and the buttons in sage, the header in the
+        raised colour, the clock face in the card colour, soft numbers.
     -->
     <style name="Theme.Stoic.TimePicker" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/picker_dialog_background</item>
+        <item name="android:backgroundDimAmount">0.66</item>
         <item name="android:colorAccent">@color/picker_primary</item>
         <item name="android:colorControlActivated">@color/picker_primary</item>
         <item name="android:colorBackground">@color/picker_background</item>
         <item name="android:textColorPrimary">@color/picker_ink</item>
+        <item name="android:textColorSecondary">@color/picker_soft</item>
         <item name="android:timePickerStyle">@style/Stoic.TimePicker</item>
     </style>
 
@@ -25,5 +29,7 @@
         <item name="android:headerBackground">@color/picker_header</item>
         <item name="android:numbersSelectorColor">@color/picker_primary</item>
         <item name="android:numbersBackgroundColor">@color/picker_tint</item>
+        <item name="android:numbersTextColor">@color/picker_soft</item>
     </style>
+
 </resources>

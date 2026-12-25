@@ -1,6 +1,6 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
-import androidx.compose.foundation.background
+import com.ayan.keepup.core.designsystem.theme.KeepUiScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,13 +22,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
+
+/**
+ * Every Stoic dialog's frame (README 3.4): its own window over the page, dimmed like a sheet's scrim
+ * (about 66% near-black), and the sheet's dark green with radius 32, 20 dp from the screen's sides.
+ * The content gets 20 dp of room inside, 24 at the top.
+ */
+@Composable
+fun StoicDialogFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Android's own dim is 60% black; the drawings' scrim over a page is 66%.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { window?.setDimAmount(DIALOG_DIM) }
+        KeepUiScale { StoicDialogSurface(Modifier.padding(horizontal = 20.dp), content) }
+    }
+}
+
+/** The dialog's surface alone (for previews and stills): the sheet colours, radius 32. */
+@Composable
+fun StoicDialogSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .sheetSurface(StoicShapes.Dialog)
+            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
+        content = content,
+    )
+}
+
+/** How dark the page gets behind a dialog. */
+private const val DIALOG_DIM = 0.66f
 
 /**
  * A yes/no question (Momentum): the sheet's dark green with radius 32, the question (28/34), an
@@ -43,13 +77,14 @@ fun StoicConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    StoicDialogFrame(onDismiss) {
         StoicConfirmContent(title, message, confirmText, dismissText, onConfirm, onDismiss)
     }
 }
 
+/** The question's content, inside a dialog's frame (also used by the debug stills). */
 @Composable
-private fun StoicConfirmContent(
+fun ColumnScope.StoicConfirmContent(
     title: String,
     message: String,
     confirmText: String,
@@ -57,20 +92,13 @@ private fun StoicConfirmContent(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .sheetSurface(StoicShapes.Dialog)
-            .padding(20.dp),
-    ) {
-        Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
-        Spacer(Modifier.height(8.dp))
-        Text(message, style = StoicType.Body, color = StoicColors.Soft)
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoicButton(dismissText, onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
-            StoicButton(confirmText, onConfirm, Modifier.weight(1f), color = StoicButtonColor.Sage)
-        }
+    Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
+    Spacer(Modifier.height(8.dp))
+    Text(message, style = StoicType.BodyLarge, color = StoicColors.Soft)
+    Spacer(Modifier.height(22.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StoicButton(dismissText, onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
+        StoicButton(confirmText, onConfirm, Modifier.weight(1f), color = StoicButtonColor.Sage)
     }
 }
 
@@ -100,32 +128,30 @@ fun StoicTextInputDialog(
     // Ready to type: the cursor in the field and the keyboard up as soon as the dialog opens.
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
-            Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
-            Spacer(Modifier.height(14.dp))
-            StoicTextField(
-                value = text,
-                onValueChange = { text = it.take(maxLength) },
-                label = label,
-                placeholder = placeholder,
-                keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (ok) onConfirm(text) }),
-                singleLine = singleLine,
-                focusRequester = focus,
-            )
-            if (helper != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(helper, style = StoicType.Label, color = StoicColors.Muted, modifier = Modifier.weight(1f))
-                    Text("${text.length} / $maxLength", style = StoicType.Label, color = StoicColors.Muted)
-                }
-            }
-            Spacer(Modifier.height(20.dp))
+    StoicDialogFrame(onDismiss) {
+        Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
+        Spacer(Modifier.height(14.dp))
+        StoicTextField(
+            value = text,
+            onValueChange = { text = it.take(maxLength) },
+            label = label,
+            placeholder = placeholder,
+            keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (ok) onConfirm(text) }),
+            singleLine = singleLine,
+            focusRequester = focus,
+        )
+        if (helper != null) {
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
-                StoicButton(confirmText, { onConfirm(text) }, Modifier.weight(1f), enabled = ok)
+                Text(helper, style = StoicType.Label, color = StoicColors.Muted, modifier = Modifier.weight(1f))
+                Text("${text.length} / $maxLength", style = StoicType.Label, color = StoicColors.Muted)
             }
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
+            StoicButton(confirmText, { onConfirm(text) }, Modifier.weight(1f), enabled = ok)
         }
     }
 }
@@ -133,12 +159,12 @@ fun StoicTextInputDialog(
 @Preview(widthDp = 340)
 @Composable
 private fun StoicConfirmPreview() = StoicPreview {
-    StoicConfirmContent(
+    StoicDialogSurface { StoicConfirmContent(
         title = "Discard this session?",
         message = "Its video and two hours of focus time will be deleted. This can't be undone.",
         confirmText = "Discard",
         dismissText = "Keep it",
         onConfirm = {},
         onDismiss = {},
-    )
+    ) }
 }

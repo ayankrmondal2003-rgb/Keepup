@@ -79,7 +79,7 @@ import kotlinx.coroutines.Dispatchers
 /**
  * Phase 3 A6: the home-screen widget, written with Jetpack Glance (Compose-style code that
  * Android turns into RemoteViews, the only thing a launcher can show). Widgets can't use the
- * app's bundled Inter, so the texts use the phone's own font; the colours are Stoic's tokens.
+ * app's bundled fonts, so the texts use the phone's own font; the colours are [WidgetColors].
  *
  * Layouts for four size buckets (Glance draws each once; the launcher shows the largest that
  * fits): 4×2 (the default) with a short or a long button label, 2×2, and 2×2 with room for the
@@ -214,7 +214,11 @@ private fun openAppAction(context: Context): Action = actionStartActivity(
 
 // ---- layout ------------------------------------------------------------------------------------
 
-/** The widget's look; also drawn by the debug host for stills and the picker preview. */
+/**
+ * The widget's look (Momentum M8, not drawn: stills approved by the owner): the app's tinted card,
+ * the symbol in the logo's colour, today's time with a sage goal line, the streak in a small pill
+ * and the sage "Start session" button. Also drawn by the debug host for stills and the picker preview.
+ */
 @Composable
 fun WidgetContent(ui: WidgetUi, onRecord: Action, onOpen: Action) {
     val size = LocalSize.current
@@ -223,7 +227,7 @@ fun WidgetContent(ui: WidgetUi, onRecord: Action, onOpen: Action) {
         GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(rounded(R.drawable.widget_round_card), colorFilter = tint(WidgetColors.Card))
+            .background(ImageProvider(R.drawable.widget_card))
             .clickable(onOpen),
     ) {
         if (small) SmallLayout(ui, onRecord, withLine = size.height >= StoicWidget.SMALL_TALL.height) else WideLayout(ui, onRecord, roomy = size.width >= StoicWidget.WIDE_ROOMY.width)
@@ -232,11 +236,11 @@ fun WidgetContent(ui: WidgetUi, onRecord: Action, onOpen: Action) {
 
 @Composable
 private fun WideLayout(ui: WidgetUi, onRecord: Action, roomy: Boolean) {
-    Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 11.dp)) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Symbol(13.dp, 14.dp)
             Spacer(GlanceModifier.width(6.dp))
-            Text("Today", style = text(12, WidgetColors.Muted, FontWeight.Medium))
+            Text("Today", style = text(13, WidgetColors.Soft, FontWeight.Medium))
             Spacer(GlanceModifier.defaultWeight())
             ui.streak?.let { StreakPill(it) }
         }
@@ -244,16 +248,16 @@ private fun WideLayout(ui: WidgetUi, onRecord: Action, roomy: Boolean) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(GlanceModifier.defaultWeight()) {
                 Text(ui.today, style = text(28, WidgetColors.Ink, FontWeight.Medium), maxLines = 1)
-                Spacer(GlanceModifier.height(3.dp))
+                Spacer(GlanceModifier.height(2.dp))
                 GoalBar(ui.goalFraction)
                 Spacer(GlanceModifier.height(4.dp))
-                Text(ui.goalLine, style = text(11, WidgetColors.Muted), maxLines = 1)
+                Text(ui.goalLine, style = text(12, WidgetColors.Muted), maxLines = 1)
             }
             Spacer(GlanceModifier.width(12.dp))
             RecordButton(
                 if (roomy) ui.button else ui.shortButton,
                 onRecord,
-                GlanceModifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                GlanceModifier.height(48.dp).padding(horizontal = 18.dp),
             )
         }
     }
@@ -261,16 +265,17 @@ private fun WideLayout(ui: WidgetUi, onRecord: Action, roomy: Boolean) {
 
 @Composable
 private fun SmallLayout(ui: WidgetUi, onRecord: Action, withLine: Boolean) {
-    Column(GlanceModifier.fillMaxSize().padding(11.dp)) {
+    Column(GlanceModifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Symbol(12.dp, 13.dp)
             Spacer(GlanceModifier.width(5.dp))
-            Text("Today", style = text(11, WidgetColors.Muted, FontWeight.Medium))
+            Text("Today", style = text(12, WidgetColors.Soft, FontWeight.Medium))
         }
         Text(ui.today, style = text(24, WidgetColors.Ink, FontWeight.Medium), maxLines = 1)
-        if (withLine) Text(ui.streak ?: ui.goalLine, style = text(11, WidgetColors.Muted), maxLines = 1)
+        if (withLine) Text(ui.streak ?: ui.goalLine, style = text(12, WidgetColors.Muted), maxLines = 1)
         Spacer(GlanceModifier.defaultWeight())
-        RecordButton(ui.shortButton, onRecord, GlanceModifier.fillMaxWidth().padding(vertical = 8.dp))
+        // 40 tall at the smallest size (the time needs the rest); 48 once there is room.
+        RecordButton(ui.shortButton, onRecord, GlanceModifier.fillMaxWidth().height(if (withLine) 48.dp else 40.dp))
     }
 }
 
@@ -280,18 +285,27 @@ private fun Symbol(width: androidx.compose.ui.unit.Dp, height: androidx.compose.
         ImageProvider(R.drawable.widget_symbol),
         contentDescription = null,
         modifier = GlanceModifier.size(width, height),
-        colorFilter = tint(WidgetColors.Green),
+        colorFilter = tint(WidgetColors.Logo),
     )
 }
 
+/** "5-day streak" with the flame, as Progress's streak pill. */
 @Composable
 private fun StreakPill(text: String) {
-    Box(
+    Row(
         GlanceModifier
-            .background(rounded(R.drawable.widget_round_pill), colorFilter = tint(WidgetColors.Pill))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .background(ImageProvider(R.drawable.widget_round_pill))
+            .padding(start = 8.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = text(11, WidgetColors.Green, FontWeight.Medium), maxLines = 1)
+        Image(
+            ImageProvider(R.drawable.widget_flame),
+            contentDescription = null,
+            modifier = GlanceModifier.size(12.dp),
+            colorFilter = tint(WidgetColors.Accent),
+        )
+        Spacer(GlanceModifier.width(4.dp))
+        Text(text, style = text(12, WidgetColors.Soft, FontWeight.Medium), maxLines = 1)
     }
 }
 
@@ -299,18 +313,18 @@ private fun StreakPill(text: String) {
 private fun GoalBar(fraction: Float) {
     LinearProgressIndicator(
         progress = fraction,
-        modifier = GlanceModifier.fillMaxWidth().height(5.dp),
+        modifier = GlanceModifier.fillMaxWidth().height(6.dp),
         color = ColorProvider(WidgetColors.ProgressFill),
         backgroundColor = ColorProvider(WidgetColors.ProgressTrack),
     )
 }
 
-/** Dark button with the record dot, as on the Record screen's shutter. */
+/** The sage button with the record dot. */
 @Composable
 private fun RecordButton(label: String, onRecord: Action, modifier: GlanceModifier) {
     Row(
         modifier
-            .background(rounded(R.drawable.widget_round_button), colorFilter = tint(WidgetColors.Button))
+            .background(ImageProvider(R.drawable.widget_sage_button))
             .clickable(onRecord)
             .semantics { contentDescription = "$label: open Record in Stoic" },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -319,15 +333,13 @@ private fun RecordButton(label: String, onRecord: Action, modifier: GlanceModifi
         Image(
             ImageProvider(R.drawable.widget_dot),
             contentDescription = null,
-            modifier = GlanceModifier.size(9.dp),
-            colorFilter = tint(WidgetColors.ButtonDot),
+            modifier = GlanceModifier.size(8.dp),
+            colorFilter = tint(WidgetColors.OnButton),
         )
         Spacer(GlanceModifier.width(7.dp))
-        Text(label, style = text(13, WidgetColors.OnButton, FontWeight.Medium), maxLines = 1)
+        Text(label, style = text(14, WidgetColors.OnButton, FontWeight.Medium), maxLines = 1)
     }
 }
-
-private fun rounded(drawable: Int) = ImageProvider(drawable)
 
 private fun tint(color: androidx.compose.ui.graphics.Color) = ColorFilter.tint(ColorProvider(color))
 

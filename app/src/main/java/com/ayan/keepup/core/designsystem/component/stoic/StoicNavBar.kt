@@ -1,5 +1,15 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.lerp
+import kotlin.math.ceil
+import kotlin.math.floor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +94,7 @@ fun rememberTabBarSpace(): TabBarSpace {
 val LocalTabBarSpace = compositionLocalOf { 12.dp }
 
 private val BarHeight = 66.dp
+private val RaisedCellWidth = 72.dp
 /** How far Record's round button stands above the bar. */
 private val Overhang = 20.dp
 
@@ -91,7 +102,9 @@ private val Overhang = 20.dp
  * The bottom bar (README 6): a floating glass pill, 66 tall, 16 from the sides, 5 dp inside.
  * Icons 22, labels 12; the selected tab sits in a soft white pill with a sage icon and label.
  * Record is a 58 dp round sage button raised 25 dp above its cell, with a dark ring and a glow.
- * [bottom] is the distance to the screen's bottom edge (see [rememberTabBarSpace]).
+ * [bottom] is the distance to the screen's bottom edge (see [rememberTabBarSpace]). A newly picked
+ * tab's highlight slides over from the last one in 250 ms (README 9); the app draws one bar over all
+ * the tab pages, so it stays still while they change.
  */
 @Composable
 fun StoicNavBar(
@@ -119,19 +132,46 @@ fun StoicNavBar(
                 .innerShadow(pill, Shadow(radius = 0.dp, color = StoicSurfaces.NavBarEdge, offset = DpOffset(0.dp, 1.dp)))
                 .border(1.dp, StoicSurfaces.NavBarRing, pill),
         )
-        Row(
+        // The newest bar claims the highlight; this page's bar and the one fading out both follow it.
+        val position = remember { Animatable(selectedIndex.toFloat()) }
+        val target = selectedIndex
+        val spec = slideSpec<Float>()
+        LaunchedEffect(target) { position.animateTo(target.toFloat(), spec) }
+        BoxWithConstraints(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(BarHeight)
-                .padding(5.dp)
-                .selectableGroup(),
+                .padding(5.dp),
         ) {
-            items.forEachIndexed { index, item ->
-                if (item.raised) {
-                    RaisedCell(item.label, onClick = { onSelect(index) }, Modifier.width(72.dp).fillMaxHeight())
-                } else {
-                    NavCell(item, selected = index == selectedIndex, onClick = { onSelect(index) }, Modifier.weight(1f).fillMaxHeight())
+            val plain = items.count { !it.raised }.coerceAtLeast(1)
+            val cell = (maxWidth - RaisedCellWidth * items.count { it.raised }) / plain
+            val widths = items.map { if (it.raised) RaisedCellWidth else cell }
+            val centres = widths.indices.map { i -> widths.take(i).fold(0.dp) { sum, w -> sum + w } + widths[i] / 2 }
+            if (items.getOrNull(target)?.raised == false) {
+                Box(
+                    Modifier
+                        .offset {
+                            val p = position.value.coerceIn(0f, items.lastIndex.toFloat())
+                            val low = floor(p).toInt()
+                            val high = ceil(p).toInt()
+                            val centre = lerp(centres[low], centres[high], p - low)
+                            IntOffset((centre - cell / 2).roundToPx(), 0)
+                        }
+                        .width(cell)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(SelectedItem)
+                        .innerShadow(CircleShape, Shadow(radius = 0.dp, color = StoicSurfaces.NavSelectedEdge, offset = DpOffset(0.dp, 1.dp))),
+                )
+            }
+            Row(Modifier.fillMaxSize().selectableGroup()) {
+                items.forEachIndexed { index, item ->
+                    if (item.raised) {
+                        RaisedCell(item.label, onClick = { onSelect(index) }, Modifier.width(RaisedCellWidth).fillMaxHeight())
+                    } else {
+                        NavCell(item, selected = index == target, onClick = { onSelect(index) }, Modifier.weight(1f).fillMaxHeight())
+                    }
                 }
             }
         }
@@ -144,28 +184,19 @@ fun StoicNavBar(
 /** The selected item: a pill from white 17% at the top to 7.5%, with a white 20% line on top. */
 private val SelectedItem = Brush.verticalGradient(listOf(StoicSurfaces.NavSelectedTop, StoicSurfaces.NavSelectedBottom))
 
+/** One tab: icon and label. The highlight behind the selected one is drawn by the bar, so it can slide. */
 @Composable
 private fun NavCell(item: StoicNavItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val pill = CircleShape
-    val tint = if (selected) StoicColors.Accent else StoicColors.OnCamera
+    val tint by animateColorAsState(if (selected) StoicColors.Accent else StoicColors.OnCamera, slideSpec(), label = "nav tint")
     Column(
         modifier
-            .clip(pill)
-            .then(
-                if (selected) {
-                    Modifier
-                        .background(SelectedItem)
-                        .innerShadow(pill, Shadow(radius = 0.dp, color = StoicSurfaces.NavSelectedEdge, offset = DpOffset(0.dp, 1.dp)))
-                } else {
-                    Modifier
-                },
-            )
+            .clip(CircleShape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         Icon(item.icon, contentDescription = null, tint = tint)
-        Text(item.label, style = if (selected) StoicType.NavSelected else StoicType.Nav, color = tint, maxLines = 1)
+        FitText(item.label, style = if (selected) StoicType.NavSelected else StoicType.Nav, color = tint)
     }
 }
 

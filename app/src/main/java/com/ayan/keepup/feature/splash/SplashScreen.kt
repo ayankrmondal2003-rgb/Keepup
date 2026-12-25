@@ -1,10 +1,10 @@
 package com.ayan.keepup.feature.splash
 
+import com.ayan.keepup.core.designsystem.theme.UnscaledUi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayan.keepup.core.designsystem.component.stoic.PageGlow
 import com.ayan.keepup.core.designsystem.component.stoic.StoicSymbol
 import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.theme.StoicColors
@@ -43,8 +44,8 @@ private val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 private val SplashWordmark = StoicType.wordmark(59.8f).copy(lineHeight = 65.sp, letterSpacing = (-2.6).sp)
 
 /**
- * "00 · Splash": the Stoic symbol (108 dp box) over the wordmark, centred, with Figma's
- * logo reveal. One clock runs from 0 to 1 over the 2 s Figma timeline and each element
+ * "00 · Splash" (Momentum 06: today's logo and reveal, on the glow round the middle): the Stoic
+ * symbol (108 dp box) over the wordmark, centred, with Figma's logo reveal. One clock runs from 0 to 1 over the 2 s Figma timeline and each element
  * reads its own keyframe window from it:
  * - symbol: opacity 0.42 → 1 over 0–31 %, scale 0.91 → 1 and 13 dp lower → in place over 0–39 %;
  * - wordmark: waits until 9 %, then opacity 0.17 → 1 and 9 dp lower → in place until 46 %.
@@ -58,36 +59,39 @@ fun SplashScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
         clock.animateTo(SPLASH_DURATION_MS / 2_000f, tween(SPLASH_DURATION_MS, easing = LinearEasing))
         finish()
     }
-    val density = LocalDensity.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .stoicPage()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-    ) {
-        StoicSymbol(
-            size = 108.dp,
-            modifier = Modifier.graphicsLayer {
-                val t = clock.value
-                val scale = lerp(0.91f, 1f, window(t, 0f, 0.39f))
-                alpha = lerp(0.42f, 1f, window(t, 0f, 0.31f))
-                scaleX = scale
-                scaleY = scale
-                translationY = with(density) { lerp(13f, 0f, window(t, 0f, 0.39f)).dp.toPx() }
-            },
-        )
-        Text(
-            "Stoic",
-            style = SplashWordmark,
-            color = StoicColors.Logo,
-            modifier = Modifier.graphicsLayer {
-                val p = window(clock.value, 0.09f, 0.46f)
-                alpha = lerp(0.17f, 1f, p)
-                translationY = with(density) { lerp(9f, 0f, p).dp.toPx() }
-            },
-        )
+    // The splash keeps the drawings' own size whatever the interface scale (the logo never changes).
+    UnscaledUi {
+        val density = LocalDensity.current
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .stoicPage(PageGlow.Centre)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            StoicSymbol(
+                size = 108.dp,
+                modifier = Modifier.graphicsLayer {
+                    val t = clock.value
+                    val scale = lerp(0.91f, 1f, window(t, 0f, 0.39f))
+                    alpha = lerp(0.42f, 1f, window(t, 0f, 0.31f))
+                    scaleX = scale
+                    scaleY = scale
+                    translationY = with(density) { lerp(13f, 0f, window(t, 0f, 0.39f)).dp.toPx() }
+                },
+            )
+            Text(
+                "Stoic",
+                style = SplashWordmark,
+                color = StoicColors.Logo,
+                modifier = Modifier.graphicsLayer {
+                    val p = window(clock.value, 0.09f, 0.46f)
+                    alpha = lerp(0.17f, 1f, p)
+                    translationY = with(density) { lerp(9f, 0f, p).dp.toPx() }
+                },
+            )
+        }
     }
 }
 

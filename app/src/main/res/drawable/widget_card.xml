@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's card (M8): the app's tinted card, drawn as layers so it works on every Android version (Glance's own
+     corner radius only from Android 12): the surface, its light from the top, the rim, and the light line on the top
+     edge that fades out towards the sides. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_card" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerY="0.38"
+                android:endColor="@color/widget_card_light_end"
+                android:centerColor="@color/widget_card_light_middle"
+                android:startColor="@color/widget_card_light_top"
+                android:type="linear" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+            <stroke android:width="1dp" android:color="@color/widget_card_rim" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item android:gravity="top" android:height="1dp" android:left="24dp" android:right="24dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:centerColor="@color/widget_card_edge"
+                android:endColor="@color/widget_card_edge_end"
+                android:startColor="@color/widget_card_edge_end"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

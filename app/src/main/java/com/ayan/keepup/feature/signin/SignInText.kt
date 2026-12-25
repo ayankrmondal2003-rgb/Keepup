@@ -11,6 +11,9 @@ import com.ayan.keepup.domain.model.SyncStatus
  * Ranks, Profile and Settings. Kept here, without Compose, so they are unit-tested.
  */
 
+/** The sage label over the title (Momentum M7, as first launch's): the account is a choice. */
+const val SIGN_IN_LABEL = "Optional"
+
 /** The masthead title. Not Figma's "Welcome back" / "Create an account": one screen does both. */
 const val SIGN_IN_TITLE = "Study together"
 

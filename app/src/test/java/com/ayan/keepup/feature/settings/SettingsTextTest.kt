@@ -41,4 +41,11 @@ class SettingsTextTest {
         assertNull(crashReportsNote(available = true))
         assertEquals("This build never sends crash reports.", crashReportsNote(available = false))
     }
+
+    @Test
+    fun `storage tube share`() {
+        org.junit.Assert.assertEquals(0f, storageShare(null), 0f)
+        org.junit.Assert.assertEquals(0.25f, storageShare(com.ayan.keepup.domain.model.StorageUsage(100, 100, 50, 750)), 0.0001f)
+        org.junit.Assert.assertEquals(0f, storageShare(com.ayan.keepup.domain.model.StorageUsage(0, 0, 0, 0)), 0f)
+    }
 }

@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.BadgeRing
+import com.ayan.keepup.core.designsystem.component.stoic.HeadingNote
 import com.ayan.keepup.core.designsystem.component.stoic.SectionCard
+import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
 import com.ayan.keepup.core.designsystem.component.stoic.StoicPushedPage
 import com.ayan.keepup.core.designsystem.theme.StoicColors
@@ -48,16 +50,13 @@ fun TrophiesScreen(onBack: () -> Unit, onOpenSession: (Long) -> Unit, viewModel:
 }
 
 @Composable
-private fun ColumnScope.TrophiesContent(trophies: Trophies, onOpenSession: (Long) -> Unit) {
+internal fun ColumnScope.TrophiesContent(trophies: Trophies, onOpenSession: (Long) -> Unit) {
     Text(
         "Badges for the hours and streaks you reach, and your personal bests. Tap one to open the session behind it.",
         style = StoicType.Body,
         color = StoicColors.Soft,
     )
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Badges", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f))
-        Text("${trophies.earnedCount} of ${trophies.badges.size}", style = StoicType.CaptionMedium, color = StoicColors.Soft)
-    }
+    SectionHeading("Badges", Modifier.padding(top = 12.dp)) { HeadingNote("${trophies.earnedCount} of ${trophies.badges.size}") }
     SectionCard(spacing = 16.dp) {
         trophies.badges.chunked(BADGES_PER_ROW).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,7 +65,7 @@ private fun ColumnScope.TrophiesContent(trophies: Trophies, onOpenSession: (Long
             }
         }
     }
-    Text("Records", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.padding(top = 4.dp))
+    SectionHeading("Records", Modifier.padding(top = 12.dp))
     SectionCard(spacing = 0.dp) {
         trophies.records.forEachIndexed { i, record ->
             if (i > 0) StoicDivider()
@@ -106,15 +105,15 @@ private fun RecordLine(record: RecordRow, onOpenSession: (Long) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 62.dp)
             .then(if (session != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open the session") { onOpenSession(session) } else Modifier)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(record.name, style = StoicType.RowTitleSmall, color = StoicColors.Ink)
-            Text(record.detail, style = StoicType.Caption, color = StoicColors.Soft)
+            Text(record.name, style = StoicType.RowTitle, color = StoicColors.Ink)
+            Text(record.detail, style = StoicType.Label, color = StoicColors.Muted)
         }
         Text(record.value ?: "–", style = StoicType.StatValue, color = if (record.value != null) StoicColors.Accent else StoicColors.TextFaint)
     }

@@ -793,7 +793,7 @@ private fun AddCategoryDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun DiscardLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier.heightIn(min = 48.dp).clip(StoicShapes.Pill).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        modifier.heightIn(min = StoicSpacing.MinTouchTarget).clip(StoicShapes.Pill).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text("Discard session", style = StoicType.BodySmallMedium, color = StoicColors.Muted)

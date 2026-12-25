@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +39,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -50,7 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ayan.keepup.core.designsystem.component.stoic.SectionHeader
+import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.StepDots
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
@@ -261,7 +262,7 @@ private fun RecapContent(
             StepDots(ready.cards.size, pager.currentPage)
         }
         cardMessage?.let { Message(it) }
-        StoicButton("Share this card", onShareCard, Modifier.fillMaxWidth(), icon = StoicIcons.Share, enabled = !busy)
+        StoicButton("Share this card", onShareCard, Modifier.fillMaxWidth(), height = 56.dp, icon = StoicIcons.Share, enabled = !busy)
         Text(
             "PNG · 9:16 story · card ${pager.currentPage + 1} of ${ready.cards.size}",
             style = StoicType.Label,
@@ -269,18 +270,21 @@ private fun RecapContent(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(6.dp))
-        SectionHeader("Totals sticker")
+        SectionHeading("Totals sticker", Modifier.padding(top = 14.dp))
         Text(
             "Your totals as a see-through sticker, for your own photo or video.",
             style = StoicType.BodySmall,
-            color = StoicColors.Muted,
+            color = StoicColors.Soft,
         )
         StickerStage(null, StickerLayout.Totals, ink, ready.sticker, Modifier.fillMaxWidth().height(190.dp))
         SegmentedChips(listOf("Light ink", "Dark ink"), selectedIndex = ink.ordinal, onSelect = { onPickInk(StickerInk.entries[it]) })
         stickerMessage?.let { Message(it) }
-        StoicButton("Add to a photo or video", onOpenEditor, Modifier.fillMaxWidth(), icon = StoicIcons.Photo, enabled = !busy)
-        StoicButton("Save sticker (PNG)", onSaveSticker, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, height = 44.dp, enabled = !busy)
+        // One sage button a page (Share this card): the sticker's two are dark, the first with sage text.
+        StoicButton(
+            "Add to a photo or video", onOpenEditor, Modifier.fillMaxWidth(),
+            color = StoicButtonColor.Dark, contentColor = StoicColors.Accent, height = 52.dp, icon = StoicIcons.Photo, enabled = !busy,
+        )
+        StoicButton("Save sticker (PNG)", onSaveSticker, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, height = 48.dp, enabled = !busy)
     }
 }
 
@@ -295,7 +299,8 @@ private fun RecapCardPicture(card: RecapCard, painter: RecapPainter, modifier: M
     Canvas(
         modifier
             .aspectRatio(9f / 16f)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .border(1.dp, StoicColors.PictureRing, RoundedCornerShape(20.dp))
             .semantics { contentDescription = describeCard(card) },
     ) {
         drawIntoCanvas { painter.draw(it.nativeCanvas, card, size.width) }

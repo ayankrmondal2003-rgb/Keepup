@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.journey
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
+import com.ayan.keepup.core.designsystem.theme.StoicShapes
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -24,7 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
+import com.ayan.keepup.core.designsystem.component.stoic.cssLinearGradient
 import com.ayan.keepup.core.designsystem.component.stoic.SectionCard
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicConfirmDialog
@@ -63,7 +70,7 @@ fun JourneyScreen(onBack: () -> Unit, viewModel: JourneyViewModel = hiltViewMode
 }
 
 @Composable
-private fun ColumnScope.JourneyContent(
+internal fun ColumnScope.JourneyContent(
     ui: JourneyUi,
     canSave: Boolean,
     onName: (String) -> Unit,
@@ -78,19 +85,38 @@ private fun ColumnScope.JourneyContent(
 
     Text(
         "Name what you're working towards, like an exam. Your videos, posts and stickers show which day of it each session was, and how many days are left.",
-        style = StoicType.BodySmall,
-        color = StoicColors.Muted,
+        style = StoicType.Body,
+        color = StoicColors.Soft,
+        modifier = Modifier.padding(bottom = 4.dp),
     )
 
-    // Today in the journey, as the templates will say it.
+    // Today in the journey, as the templates will say it: the pale card, as on Profile.
     val (day, left) = ui.todayStamp
-    HeroCard(contentPadding = 16.dp, spacing = 2.dp) {
-        Text("TODAY", style = StoicType.OverlineSmall, color = StoicColors.Accent)
-        Text("Day $day", style = StoicType.HeroNumber, color = StoicColors.Ink)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(StoicShapes.Card)
+            .drawBehind {
+                drawRect(cssLinearGradient(StoicSurfaces.JourneyCard, 150f, size))
+                drawRect(StoicSurfaces.JourneyCardRing, size = Size(size.width, 1.dp.toPx()))
+            }
+            .padding(18.dp),
+    ) {
+        Text("Today · day", style = StoicType.BodySmallMedium, color = StoicColors.OnPale)
+        Text(day.toString(), style = StoicType.BigNumber, color = StoicColors.OnPrimary)
         Text(
-            listOfNotNull("of ${ui.cleanName.ifEmpty { "your journey" }}", left?.let(JourneyStamp::countdownText)).joinToString(" · "),
-            style = StoicType.BodySmall,
-            color = StoicColors.Muted,
+            "of ${ui.cleanName.ifEmpty { "your journey" }}",
+            style = StoicType.SectionTitleSmall,
+            color = StoicColors.OnPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        Text(
+            left?.let(JourneyStamp::countdownText) ?: "No exam date: add one for a countdown",
+            style = StoicType.LabelMedium,
+            color = StoicColors.OnPale,
+            modifier = Modifier.padding(top = 3.dp),
         )
     }
 
@@ -99,7 +125,7 @@ private fun ColumnScope.JourneyContent(
             value = ui.name,
             onValueChange = onName,
             label = "Name",
-            placeholder = "JEE prep",
+            placeholder = "e.g. Exam prep",
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         )
     }
@@ -122,7 +148,7 @@ private fun ColumnScope.JourneyContent(
         )
     }
 
-    StoicButton(if (ui.editing) "Save changes" else "Start journey", onSave, Modifier.fillMaxWidth(), height = 52.dp, enabled = canSave)
+    StoicButton(if (ui.editing) "Save changes" else "Start journey", onSave, Modifier.fillMaxWidth().padding(top = 8.dp), height = 56.dp, enabled = canSave)
     if (ui.editing) {
         Text(
             "End this journey",
@@ -130,7 +156,7 @@ private fun ColumnScope.JourneyContent(
             color = StoicColors.Muted,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .heightIn(min = 48.dp)
+                .heightIn(min = StoicSpacing.MinTouchTarget)
                 .clickable(role = Role.Button) { confirmEnd = true }
                 .padding(horizontal = 12.dp, vertical = 14.dp),
         )
@@ -174,7 +200,7 @@ private fun DateRow(label: String, value: String, actions: List<Pair<String, () 
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = StoicType.Caption, color = StoicColors.Soft)
-            Text(value, style = StoicType.BodySmall, color = if (faded) StoicColors.Soft else StoicColors.Ink)
+            Text(value, style = StoicType.RowTitle, color = if (faded) StoicColors.Soft else StoicColors.Ink)
         }
         actions.forEach { (text, onClick) ->
             Text(
@@ -182,7 +208,7 @@ private fun DateRow(label: String, value: String, actions: List<Pair<String, () 
                 style = StoicType.LinkSmall,
                 color = StoicColors.Accent,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = StoicSpacing.MinTouchTarget)
                     .clickable(role = Role.Button, onClick = onClick)
                     .padding(horizontal = 8.dp, vertical = 15.dp),
             )

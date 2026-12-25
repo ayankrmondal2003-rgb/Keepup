@@ -13,15 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,46 +117,7 @@ fun StoicTextField(
     }
 }
 
-/**
- * Two underlined tabs: each half is 47 dp tall over a 2 dp underline (sage when selected, white
- * 12% otherwise); the label light when selected, softer otherwise.
- */
-@Composable
-fun UnderlineTabs(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier.fillMaxWidth().selectableGroup()) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            Column(
-                Modifier
-                    .weight(1f)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.fillMaxWidth().height(47.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        label,
-                        style = if (selected) StoicType.ButtonSmall else StoicType.TabUnselected,
-                        color = if (selected) StoicColors.Ink else StoicColors.Soft,
-                    )
-                }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .clip(StoicShapes.Pill)
-                        .background(if (selected) StoicColors.Accent else StoicColors.BorderForm),
-                )
-            }
-        }
-    }
-}
-
-/** A sage link: "Forgot password?". */
+/** A sage link: "Privacy policy" on the sign-in sheet. */
 @Composable
 fun FormLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Text(
@@ -173,13 +131,11 @@ fun FormLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Preview(widthDp = 390)
 @Composable
 private fun StoicFormsPreview() = StoicPreview(background = StoicColors.Sheet) {
-    var tab by remember { mutableIntStateOf(0) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("secret") }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        UnderlineTabs(listOf("Log in", "Sign up"), tab, { tab = it })
         StoicTextField(email, { email = it }, label = "Email", placeholder = "you@example.com")
         StoicTextField(password, { password = it }, label = "Password", placeholder = "Enter your password", password = true)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { FormLink("Forgot password?", onClick = {}) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { FormLink("Privacy policy", onClick = {}) }
     }
 }

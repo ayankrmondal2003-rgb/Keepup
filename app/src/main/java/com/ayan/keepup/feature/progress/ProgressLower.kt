@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.progress
 
+import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,8 +101,9 @@ internal fun StatTiles(metrics: List<Pair<String, String>>) {
                     .semantics(mergeDescendants = true) {},
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(value, style = StoicType.StatValue, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(label, style = StoicType.Label, color = StoicColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // A large system font shrinks the number and wraps the label (README 8.13).
+                FitText(value, style = StoicType.StatValue, color = StoicColors.Ink, minScale = 0.6f)
+                Text(label, style = StoicType.Label, color = StoicColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -159,7 +161,7 @@ private fun GoalCard(goal: GoalRowUi, onClick: () -> Unit) {
         spacing = 0.dp,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            Text(goal.title, style = StoicType.ListValue, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(goal.title, style = StoicType.ListValue, color = StoicColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = StoicColors.Ink, fontWeight = FontWeight.SemiBold)) { append(goal.done) }

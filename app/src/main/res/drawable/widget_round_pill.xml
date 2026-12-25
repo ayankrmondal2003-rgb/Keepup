@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widget's streak pill. Tinted with StoicColors.Tint. White mask with rounded corners: works on every Android version
-     (Glance's cornerRadius only from Android 12). -->
+<!-- The widget's streak pill (M8): white 7.5%. The colour sits here, not in a tint: Glance's tint drops transparency.
+     Rounded corners in the drawable work on every Android version (Glance's cornerRadius only from Android 12). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#FFFFFFFF" />
+    <solid android:color="@color/widget_pill" />
     <corners android:radius="100dp" />
 </shape>

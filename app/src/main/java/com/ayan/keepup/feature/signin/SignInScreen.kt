@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.signin
 
+import com.ayan.keepup.core.designsystem.component.stoic.TopThenRest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
@@ -28,6 +29,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
@@ -41,6 +44,8 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicLogo
 import com.ayan.keepup.core.designsystem.component.stoic.StoicLogoSize
+import com.ayan.keepup.core.designsystem.component.stoic.PageGlow
+import com.ayan.keepup.core.designsystem.component.stoic.sheetSurface
 import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.GoogleBrandColors
@@ -53,8 +58,8 @@ import com.ayan.keepup.domain.model.SignInProblem
 import com.ayan.keepup.feature.about.PRIVACY_POLICY_URL
 
 /**
- * Sign in (Part C step 13): Figma's "01 · Log in" frame (15:2) with Google only (owner, 23 Dec):
- * the dark masthead with the logo and a title, then the form sheet. The tabs, email and password
+ * Sign in (Part C step 13; Momentum M7, not drawn): Google only (owner, 23 Dec). First launch's
+ * header, a sage label and the title on the glow, then the raised sheet. The tabs, email and password
  * fields are left out; the sheet says what an account is for, then "Continue with Google" and
  * "Continue without an account" (owner's rule: the app works fully without one).
  *
@@ -77,76 +82,100 @@ fun SignInScreen(onDone: () -> Unit, onBack: () -> Unit = onDone, viewModel: Sig
 }
 
 @Composable
-private fun SignInContent(
+internal fun SignInContent(
     state: SignInUiState,
     onGoogle: () -> Unit,
     onWithoutAccount: () -> Unit,
     onPrivacyPolicy: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().stoicPage()) {
-        // Figma "Account masthead": 211 tall under the status bar, logo at the top, title at the bottom.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(211.dp)
-                .padding(start = StoicSpacing.FormHorizontal, end = StoicSpacing.FormHorizontal, top = 26.dp, bottom = 44.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            StoicLogo(size = StoicLogoSize.Header)
-            Text(SIGN_IN_TITLE, style = StoicType.Hero, color = StoicColors.Ink)
+    // The whole page scrolls (below the status bar) on short phones and with a large system font, so
+    // the buttons never sit under Android's own buttons (README 8.13); otherwise the sheet reaches
+    // the bottom of the screen.
+    BoxWithConstraints(Modifier.fillMaxSize().stoicPage(PageGlow.FirstLaunch).windowInsetsPadding(WindowInsets.statusBars)) {
+        val screenHeight = maxHeight
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            TopThenRest(
+                minHeight = screenHeight,
+                top = { SignInHeader() },
+                rest = { SignInSheet(state, onGoogle, onWithoutAccount, onPrivacyPolicy) },
+            )
         }
+    }
+}
 
-        // Figma "Account form sheet": top corners 24, its own light colour. Scrolls on small phones;
-        // otherwise the buttons sit at the bottom, as Figma's "Log in" button does.
-        BoxWithConstraints(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clip(StoicShapes.FormSheet)
-                .background(StoicColors.Sheet),
-        ) {
-            Column(
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = maxHeight)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = StoicSpacing.FormHorizontal)
-                    .padding(top = 28.dp, bottom = 16.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                    Text(SIGN_IN_INTRO, style = StoicType.OnboardingBody, color = StoicColors.Ink)
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        SIGN_IN_POINTS.forEach { (title, text) -> SheetPoint(title, text) }
-                    }
-                }
-                Spacer(Modifier.height(28.dp))
-                Spacer(Modifier.weight(1f))
-                Column(
-                    Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    state.problem?.let {
-                        Text(
-                            signInProblemText(it),
-                            style = StoicType.BodySmallMedium,
-                            color = StoicColors.Ink,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    StoicButton(
-                        if (state.busy) "Signing in…" else "Continue with Google",
-                        onClick = onGoogle,
-                        height = 54.dp,
-                        enabled = state.available && !state.busy,
-                        leading = { GoogleMark() },
-                    )
-                    StoicButton("Continue without an account", onClick = onWithoutAccount, height = 54.dp, color = StoicButtonColor.Dark)
-                    FormLink("Privacy policy", onClick = onPrivacyPolicy, modifier = Modifier.minimumInteractiveComponentSize())
-                }
+/** Not drawn: first launch's header and title (06b) over the raised sheet (README 3.1), at least 190 tall under the status bar. */
+@Composable
+private fun SignInHeader() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 190.dp)
+            .padding(start = StoicSpacing.FormHorizontal, end = StoicSpacing.FormHorizontal, top = StoicSpacing.ScreenTop, bottom = 30.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        StoicLogo(size = StoicLogoSize.Onboarding, modifier = Modifier.heightIn(min = 30.dp))
+        Column(Modifier.padding(top = 24.dp)) {
+            Text(SIGN_IN_LABEL, style = StoicType.RowTitleStrong, color = StoicColors.Accent)
+            Text(
+                SIGN_IN_TITLE,
+                style = StoicType.OnboardingTitle,
+                color = StoicColors.Ink,
+                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+            )
+        }
+    }
+}
+
+/**
+ * The sheet: the bottom sheets' light from the top, radius 32, reaching the bottom edge (it leaves
+ * Android's buttons free); the intro and points at the top, the buttons at its bottom.
+ */
+@Composable
+private fun SignInSheet(
+    state: SignInUiState,
+    onGoogle: () -> Unit,
+    onWithoutAccount: () -> Unit,
+    onPrivacyPolicy: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .sheetSurface(StoicShapes.Sheet)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = StoicSpacing.FormHorizontal)
+            .padding(top = 24.dp, bottom = 8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text(SIGN_IN_INTRO, style = StoicType.OnboardingBody, color = StoicColors.Soft)
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                SIGN_IN_POINTS.forEach { (title, text) -> SheetPoint(title, text) }
             }
+        }
+        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.weight(1f))
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            state.problem?.let {
+                Text(
+                    signInProblemText(it),
+                    style = StoicType.BodySmallMedium,
+                    color = StoicColors.Ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                )
+            }
+            StoicButton(
+                if (state.busy) "Signing in…" else "Continue with Google",
+                onClick = onGoogle,
+                height = 56.dp,
+                enabled = state.available && !state.busy,
+                leading = { GoogleMark() },
+            )
+            StoicButton("Continue without an account", onClick = onWithoutAccount, height = 56.dp, color = StoicButtonColor.Dark)
+            FormLink("Privacy policy", onClick = onPrivacyPolicy, modifier = Modifier.minimumInteractiveComponentSize())
         }
     }
 }

@@ -92,7 +92,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M4 done (approved with "next"). M5 built, waiting for the owner's "next".**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 built (25 Dec 2026): waiting for the owner's OK on the 90% size and the phone check. The light Momentum (`ui design/momentum/light/`, the owner's, approved 25 Dec 2026) starts after M9 is committed.**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -324,7 +324,7 @@ M4 (done 24 Dec 2026, approved with "next" on 25 Dec): Record, options, in sessi
   byte-identical (restored: camera lens and timer taps), every table identical (only `sqlite_sequence` moved), the same
   thumbnails and time-lapses, no recordings left; export check 103 of 103 byte-identical, `files/exportstills` deleted.
   Stills (scratchpad, may be cleared): `m4-cmp1.png`, `m4-cmp2.png` (drawings beside the phone), `m4-sheet-a.png` … `-d.png`.
-M5 (built 25 Dec 2026, waiting for "next"): Studio, Creating, Time-lapse studio, share, celebration, sticker editor (drawings 04–04f).
+M5 (done 25 Dec 2026, approved, committed as d20a04c): Studio, Creating, Time-lapse studio, share, celebration, sticker editor (drawings 04–04f).
 - Studio tab (`StudioGrid.kt`): `studioPage(sections)` (`StudioText.kt`) takes the newest clip out as the Latest card and
   leaves it out of the grid (empty sections dropped; the captions still count every session). Latest: 300 tall, radius 28,
   photo at 50% / 58% (`SessionPhoto(alignment)`), `LatestShade` + `PictureRing`, "Latest" sage pill, clip pill 32, the 64 dp
@@ -382,6 +382,174 @@ M5 (built 25 Dec 2026, waiting for "next"): Studio, Creating, Time-lapse studio,
   Studio tab: Latest = the newest, "Earlier · 5 sessions" with the other 4. Export check 103 of 103 byte-identical,
   `files/exportstills` deleted. Seen, not changed: the record line "1m · up from 1m" (old rounding in the record text).
   Stills (scratchpad, may be cleared): `m5/m5-drawn-sheet.png`, `m5/m5-notdrawn-a.png`, `m5/m5-notdrawn-b.png`.
+M6 (done 25 Dec 2026; the stills and the nine not-drawn choices approved with "next"): Profile, Settings, every pushed page, dialogs, the
+time picker (drawings 05, 05c; the pushed pages follow Settings' pattern, README 6). The owner had to leave mid-step ("complete
+the project as much as possible"), so the not-drawn stills waited for the OK (given with "next") in `C:\Users\ayank\stoic-db-backups\2026-12-25-M6-stills\`
+(`m6-1-profile.png` … `m6-5-dialogs.png`, labelled).
+- Profile (`ProfileScreen.kt`, `ProfileContent(ui, groups, ProfileActions)`): "Profile" 34/40 + round glass gear; tinted card with
+  `StoicAvatar` 62 (letter, or a person icon with no name: `profileInitial`), name 22/27, the note (2 lines) and a 48 dp pencil
+  ("Edit profile" / "Add your name"), then Focused / Sessions / Active days between lines; two boxes 184 tall: the streak box
+  (7 glass tubes, the days of the current streak lit, "N of 7 days") and the pale journey box ("Day 47" `BigNumber` 56/60,
+  "of {name}", the countdown; no journey: a flag + "Start a journey"); the weekly card (title + "3 / 3" pill, line,
+  `SegmentBar` of the target, the freeze line split in two by `freezeStatusLines`, or the freeze offer with a Sage "Use streak
+  freeze"); two boxes 136 tall: Trophy case (earned badges newest first then the rest, 3, or 6 when alone, `trophyLine`) and the
+  recap box (`profileRecapBox`: the fresh week, this year's Year in Focus, else the newest month "Dec / December so far"; hidden
+  without a recap, the trophy box takes the row); "Recent sessions" + View all, rows in one card (`SessionRow` with the photo,
+  no chevron); "Study groups" `LinkCard` with the group tile (not member faces: no extra reads). `ProfileUi`: `streakDays`,
+  `journey: JourneyBoxUi?`, `recapBox: RecapBoxUi?`, `weeklyDone/Target`, `freezeStatus` pair.
+- Settings: Account = tinted card: `AccountRow` (avatar 48, name, email, Dark "Sign out" 44), under it the sync line with a sage
+  dot (it can be long), the privacy text, Delete account; signed out: heading + Dark "Sign in". Choices in the shared
+  `ChoiceGrid` (46 dp pills, sage selected; daily goal / weekly streak 3 a row, full recordings 2). Storage: "Storage" + "3.4 GB
+  used", a `GoalTube` 14 tall = Stoic's files / (files + free) (`storageShare`), four rows (the "Stoic in total" row went into the
+  header), Dark "Clean up now" with Accent text. Cards: `SectionCard` = `stoicCard` (tinted for the account), headings 18/23.
+  About's link: "Version, privacy and credits".
+- Pushed pages: `StoicPushedPage` = round glass back 48 + title 28/34 (heading), 18 dp, cards 10 apart. About: tinted top card
+  (logo unchanged, description, version pill), link rows 64 tall. Goal page: tinted hero with the stepper (round glass − / +,
+  kit icons, also Ranks' goal dialog), a `GoalTube` of the time so far, pace line; sentence-case label ("All focus · this
+  week"); Sage Save 56. Journey page: the pale journey card as hero ("Today · day", 56/60, "of {name}"); name placeholder now
+  "e.g. Exam prep" (the old "JEE prep" is in the drawings). Trophy case: `SectionHeading` "Badges" + "N of 8", rings with Ink
+  text, records rows 62 tall. Recaps: the week and the year as tinted cards with a go circle (the year in sage 38/43 with the
+  recap glow, like Profile's box), lists in one card each. Recap page: Share 56, `SectionHeading` "Totals sticker", the two
+  sticker buttons Dark (one sage button a page), card previews radius 20 with `PictureRing` (the cards themselves unchanged).
+- Dialogs: `StoicDialogFrame` (20 from the sides, the page dimmed 66%: `DIALOG_DIM`) + `StoicDialogSurface` (sheet surface, radius
+  32, padding 24/20); titles 28/34. Used by the confirm, text input and date picker dialogs (month arrows = round glass buttons,
+  day cells 44 tall) and Ranks' member card, goal dialog and group list. Time picker (`Theme.Stoic.TimePicker`): window =
+  `drawable/picker_dialog_background` (sheet colour, radius 32, 20 dp inset, edge `picker_edge`), dim 0.66, clock numbers
+  `picker_soft` (Soft). A private button-bar style can't be used (aapt refuses it): Cancel / OK take the sage accent.
+- Shared: `ChoiceGrid`, `GoCircle`, `LinkCard` (80 tall, 44 dp icon tile, go circle), `SessionRow(leading)` (76 tall, 46×54 tile),
+  `SectionCard(tinted)`, `BadgeRing` (ring 2, Ink text); kit icons Minus, Gear, Pencil, Freeze, Flag, Trophy, Calendar, Clock, Bell,
+  Target, Book; tokens `ChoiceFill`, `ChoiceRing`, `StreakTubeOff`, `SegmentOff`, `StoicSurfaces.JourneyCard/JourneyCardRing/
+  StreakTube/StreakTubeGlow/RecapGlow`; type `BigNumber` 56/60, `BadgeSmall` 12/16.
+- Not drawn, made as stills (waiting for the OK): Profile with no name / no streak / no journey / no recap, the freeze offer, an
+  exam date passed, the month recap box; Settings signed out and the sync line; About; Goal (new, edit); Journey (running, new);
+  Trophy case; Recaps; a recap page; the dialogs (name, delete account, date, group goal, time picker, member card, group list).
+- Debug: `adb shell am start -S -n com.ayan.keepup/.debug.PagesStillActivity --es show <state>`: profile, profileempty,
+  profilefreeze, profileover, settings, settingsout, about, goal, goaledit, journey, journeynew, trophies, recaps, name, confirm,
+  date, groupgoal, timepicker (a made-up person, Kim; no names or numbers from the drawings).
+- Checks: build + 435 unit tests (new: `freezeStatusLines`, `profileRecapBox`, `trophyLine` in `ProfileTextTest`; `storageShare` in
+  `SettingsTextTest`). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-25-before-M6\app-data.tar`), real data, by texts only
+  (Profile's real thumbnails may show the owner: no screenshots of it): Profile → Trophy case, Recaps → Year in Focus and December
+  recaps, Start a journey → its date picker (Cancel) → Back, Add your name (Cancel), Settings → Delete account → "Keep it" (nothing
+  deleted, still signed in), quiet hours From → the time picker (Cancel: still 10 pm–7 am), About, Progress → + Add goal → New
+  goal → Back. Every tappable part ≥48 dp on Profile, Settings, About, Trophy case, Recaps and a recap. Settings file and every
+  table identical to the backup, same thumbnails and time-lapses. Export check 103 of 103 byte-identical, `files/exportstills`
+  deleted. Not opened on real data: Ranks' dialogs (the owner is in no group) and "Your goal" (no goals): stills only.
+  Lesson: Back on Progress closes Stoic; the guard stopped the taps meant for the home screen. `phone.sh`'s dump now deletes the
+  old `/sdcard/ui.xml` first (a failed dump read a stale screen).
+M7 (done 25 Dec 2026; the stills and the step approved with "next"): splash, first launch, sign-in
+(drawings 06, 06b). Stills: `C:\Users\ayank\stoic-db-backups\2026-12-25-M7-stills\` (`m7-1-first-launch.png`,
+`m7-2-sign-in.png`, `m7-3-android9-fresh-start.png`).
+- Page light: `Modifier.stoicPage(glow: PageGlow = Corner)`; `PageGlow` = Corner (every page, 150% × 70% at the top left),
+  FirstLaunch (06b: 120% × 60% at the top left, `StoicSurfaces.FirstLaunchGlow`), Centre (06: 110% × 62% round the middle,
+  `SplashGlow`). The splash only changed its background to Centre: symbol, wordmark (Inter 59.8/65, −2.6) and the reveal
+  are untouched (README 7: "today's reveal with today's logo, on the glow"; measured within a few colour steps of 06).
+- First launch (`OnboardingScreen.kt`, `OnboardingContent(onDone, firstPage)`): FirstLaunch glow; header 16 under the status
+  bar, 24 sides: the logo (`StoicLogoSize.Onboarding`, unchanged) and "1 of 4" (StepCounter, Soft); the picture box 16 below
+  (400 tall, shrinks to ≥300 on short screens) with the sage light (`FirstLaunchLight`, 52% × 46%); label 16/22 SemiBold
+  Accent in sentence case ("Recording"), title 42/46, body 16/22 Soft; the page scrolls on short screens / large fonts;
+  `StepDots(currentWidth = 26, height = 7)` (TalkBack "Page 1 of 4"), Skip (Dark, 104 × 56) + Next / "Get started" (Sage,
+  56, kit arrow `KitIcon.Forward` 20/2.28), 10 apart, bottom max(28, nav bar + 12). Pictures (decoration, hidden from TalkBack):
+  1 = `progress_hourglass.webp` as drawn; not drawn (README 7: "use the tubes, the podium and a clip"): 2 = the studio's
+  carousel in small (Halo in the middle with the 2 + 5 dp rings and `PlayerShadow`, Film / Flip at 0.82 scale and
+  `CAROUSEL_SIDE_ALPHA`), each drawn by the export's own `TemplateOverlay` over a made-up evening desk
+  (`FirstLaunchScene` + `FirstLaunchLamp`) and a made-up session ("Evening Study", 2h 05m, Nov 14); 3 = `Podium` with
+  made-up Ana (1st), You (2nd, the person icon: `PodiumPlace.initial` may now be null) and Ben (3rd) (Maya and Leo, R9's
+  names, are in the Momentum Ranks drawings, so not used); 4 = a tinted card "Focus time · 24h 50m" with `FocusTubes` of a
+  made-up week, Friday best and picked. Skip / Get started / Back as before (sign-in after it when the build can sign in).
+- Sign-in (`SignInScreen.kt`, not drawn): FirstLaunch glow; first launch's header (logo, 16 under the status bar), then a
+  sage label "Optional" (`SIGN_IN_LABEL`) over "Study together" 42/46 (heading), ≥190 tall; the sheet = `sheetSurface`
+  (radius 32, the bottom sheets' light), 24 sides: intro 16/22 Soft, the three `SheetPoint`s 14 apart, the problem line
+  (Ink, centred), Sage "Continue with Google" 56 with the G disc, Dark "Continue without an account" 56, "Privacy policy"
+  (48 dp touch). Texts unchanged otherwise. `SignInContent` is internal (the debug still uses it).
+- Removed (unused now): `StoicColors.Illustration*` / `Story*`, `StoicType.OverlineWide` / `Illustration*`,
+  `StoicShapes.Illustration*`, `StoicIcons.Arrow/Crop/VideoCamera/Play/ShareSmall` (the old Figma onboarding drawings).
+- Debug: `adb shell am start -S -n com.ayan.keepup/.debug.FirstLaunchStillActivity --es show <state> [--ei page 0..3]`:
+  splash, pages, signin, signinproblem, signinbusy, signinoff.
+- Checks: build + 435 unit tests (no new text logic). Contrast on the F62 stills: every new pair ≥6.4:1 (the lowest:
+  "Optional" Accent on the brightest glow). Touch: Skip 104 × 56, Next 56 tall, sign-in buttons 56, Privacy policy 48.
+  Android 9 emulator (`stoic_api28`, `-memory 1536`; app data backed up to
+  `C:\Users\ayank\stoic-db-backups\2026-12-25-before-M7-emulator\app-data.tar`, then `pm clear`): fresh start → splash →
+  "1 of 4" … "4 of 4" (Next) → Get started → sign-in → Back → "4 of 4" → Get started → sign-in → Continue with Google (no
+  Google account and Play services crashing on that emulator → "Couldn't sign in…", the old mapping) → Continue without an
+  account → Progress; relaunch → Progress (first launch not shown again; 0.99 s); no crash. Restored: all 36 files
+  identical to the backup (`tar xf` from a pipe fails on Android 9's toybox: copy the tar to `/data/local/tmp`, unpack it
+  with `run-as … tar xf <file>`, delete the copy), CAMERA + WRITE_EXTERNAL_STORAGE granted back (`pm clear` revokes them);
+  emulator shut down. F62: stills only (debug activity), export check 103 of 103 byte-identical, `files/exportstills`
+  deleted.
+M8 (done 25 Dec 2026; the stills approved with "next", the owner: "keep the recap cards as today"): widget, notification accent, recap cards.
+Stills: `C:\Users\ayank\stoic-db-backups\2026-12-25-M8-stills\` (`m8-1-widget.png` before / after on dark and light
+wallpapers + live + picker preview, `m8-2-notification.png`, `m8-3-recap-week|month|year.png` today vs the proposal).
+- Frozen colours: `WidgetColors` and `NotificationColors` left `ShareColors.kt` for `theme/WidgetColors.kt` (they are not
+  shared pictures). `ShareColors` itself is unchanged.
+- Widget (`feature/widget/StoicWidget.kt`, not drawn): dark card = `drawable/widget_card.xml` (Surface #141714, radius 24, the
+  tinted card's light from the top, 1 dp rim, the top edge line; colours `widget_*` in `values/colors.xml`), the symbol in the logo
+  colour (unchanged shape), "Today" Soft, the streak in a white-7.5% pill (`widget_round_pill`, colour `widget_pill`: Glance drops a
+  tint's transparency) with the Accent flame (`drawable/widget_flame.xml`), time 28 Ink (small 24), the goal line 6 dp Accent on white
+  12%, the line Muted 12, the sage pill button (`drawable/widget_sage_button.xml`, dark dot + label OnPrimary, 48 tall; 40 in the
+  smallest 2×2, where 48 doesn't fit and the whole card opens Stoic too). Texts, sizes (buckets), actions and data unchanged.
+  `widget_round_card` / `widget_round_button` deleted. The picker preview (`drawable-nodpi/widget_preview.png`) made again with
+  `WidgetHostActivity --ez savePreview true`. Contrast (measured on the samples): Soft on the card top 8.1, the streak 6.6, the
+  flame 7.0, the line 7.0, the time 16, the button label 8.5–10.6.
+- Notification accent: `NotificationColors.Accent` #AAD6AE (was #3E5846), used by `SystemAlertNotifier` and the wrap's notifier.
+  Android 9's light shade darkens it to #58805C (4.5:1, Android's own rule); dark shades keep it (≥8:1). Icon and texts unchanged.
+- Recap cards: **kept as they are** (the owner, 25 Dec 2026). A Momentum proposal (page glow, grain, glass tubes; each PNG about
+  10× bigger with the grain) was shown as stills next to today's cards (`m8-3-recap-*.png`); its code (`RecapLook`,
+  `ShareMomentum`, `ExportStillsActivity --es look momentum`) was removed afterwards: `RecapPainter.kt` is as committed in M5.
+- Debug: `AlertsProbeActivity` samples now use made-up names (Ana, Ben, Cleo, "Sample Group"): the old ones (Maya, Leo, Sam,
+  Night Owls) are in the drawings.
+- Checks: build + 435 unit tests (no new text logic). Export check on the F62 (final build): 103 pictures, 95 byte-identical to the
+  M1 baseline, the 8 `widget_*` samples changed by design; the new hashes are in
+  `C:\Users\ayank\stoic-db-backups\2026-12-25-M8-export-baseline\hashes.txt` (compare M9 with it while the widget stays as built).
+  Live widget in the debug host on the F62 (real data "0m · 6h 00m to go"): Start session → Record ("New session"), Back → Progress;
+  widget removed, binding revoked. Android 9 emulator: sample notifications posted with the probe (shade captured, made-up names),
+  then cleared; app data restored from the M7 emulator backup (36 of 36 files identical), CAMERA + storage granted back; emulator
+  shut down. No phone data changed; `files/exportstills` and `files/recaplook` deleted.
+M9 (built 25 Dec 2026; waiting for the owner's OK): movement, large font, narrow and wide phones, Android 9, clean-up; and, at the
+owner's request during M9, "buttery smooth" screen and tab changes and a smaller UI ("the font size should fit… change the boxes too").
+- Size: `UI_SCALE = 0.9f` (`theme/StoicTheme.kt`): `StoicTheme` scales `LocalDensity`, so every dp and sp shrinks together (text and
+  its boxes keep the drawings' proportions; the phone's font size still applies on top). Not scaled: the splash (`UnscaledUi`), the logo
+  (`StoicLogo` draws in `UnscaledUi`), shared pictures (pixels), the widget. Compose `Dialog` windows start again from the phone's
+  density: `KeepUiScale` puts the app's back (`StoicDialogFrame`, the sheets in `AlertsUi`, `CelebrationDialog`). Touch areas stay 48
+  real dp: `LocalMinimumInteractiveComponentSize` = 48 / scale, `LocalViewConfiguration.minimumTouchTargetSize` the same (Compose
+  then takes touches round a smaller part without growing it; dialogs get it through `KeepUiScale`), and `StoicSpacing.MinTouchTarget`
+  is now a composable value (48 real dp) used by every touch-only size (heading links, chips, quiet links, day cells, the timer line).
+  Debug stills take `--ef uiScale 1.0` for the drawings' size (`StillScale.kt`). Before/after stills for the owner: scratchpad
+  `m9/size/compare0.png`, `compare1.png` (may be cleared).
+- Screen changes (`navigation/ScreenMotion.kt`): tab → tab = the new page fades in over the old one, 200 ms; a pushed page comes in
+  from an eighth of the width to the right while fading in, 280 ms, Back sends it out the same way, 220 ms; Record fades, 220 ms. The
+  page underneath holds still (a zero slide as long as the new page's fade; `KeepUntilTransitionsFinished` is internal). The bottom
+  bar, its fade and the banners moved out of the pages into `TabChrome` (drawn once over the NavHost, fades away for pushed pages and
+  Record); `TabScaffold` became `TabPage`. The bar's highlight slides from the old tab to the new one (`Animatable`, 250 ms).
+- Smoothness (release build on the F62, `dumpsys gfxinfo framestats`): before, every frame of a change needed 13–15 ms of graphics
+  work, so most came late. `stoicPage` now records its background (colour, glow, grain) once into a `GraphicsLayer` and only draws
+  that picture afterwards (re-recorded when the size, density or glow changes; **the light theme must add the colours to that key**);
+  pixel-identical to before. Tubes rise with `Modifier.riseInto(shape, progress)` (`Motion.kt`: the fill keeps its size and slides up
+  inside its shape, drawing only) instead of a height that changed every frame (Compose made new shadow pictures for each new size).
+  Now each change has at most one late frame, the one that builds the new page (Studio ~19 ms, Profile ~42 ms, Settings ~150 ms
+  before Android has compiled it, ~65 ms after); the motion after it runs at 60 fps. Debug builds are much slower than release (no R8,
+  debuggable): judge smoothness on a release build. A Baseline Profile would cut the first frame further but needs
+  `androidx.profileinstaller` + the baselineprofile plugin + a benchmark module: not added (ask first).
+- Movement (README 9, `component/stoic/Motion.kt`: `StoicMotion`, `animationsOn()` (Android's "Remove animations" = no movement),
+  `rememberTubeGrowth`, `riseInto`, `rememberBreath`): week / month / all-time tubes and Profile's streak tubes fill from the bottom in
+  600 ms, 40 ms apart, once per visit; `SegmentedChips`' pill slides between choices; the live dot breathes (1.8 s; Ranks, `LivePill`,
+  never on the resting screen: `breathing = !ui.dimmed`).
+- Large font (checked at font scale 1.3 on the F62): `FitText` (`component/stoic/FitText.kt`, Material3 `TextAutoSize.StepBased`,
+  one line, shrinks to `minScale` then ends in "…") for button and chip labels, nav labels, Record's side labels, studio titles, stat
+  values, the account email; more lines where text can wrap (goal titles, group line, clip titles, Profile's boxes, which now grow:
+  `heightIn` + `IntrinsicSize.Max` rows); first launch's picture shrinks with the font; sign-in and Progress share `TopThenRest`
+  (`component/stoic/TopThenRest.kt`: a top part, then a part at least the rest of the screen tall that grows past it, in one scroll).
+- Clean-up: tokens and parts no screen used any more deleted; the showcase rewritten for what is left; 27 unused imports removed.
+- Checks: build + 435 unit tests. Touch (uiautomator on 21 made-up screens at 0.9): every target ≥48 real dp except the week tubes
+  (47 dp wide: seven fill the card) and the date picker's days (44 dp wide: seven share the dialog; 48 tall). Export check 103 of 103
+  byte-identical to the M8 baseline, `files/exportstills` deleted. F62 real data (backup `C:\Users\ayank\stoic-db-backups\2026-12-25-before-M9\app-data.tar`),
+  texts only on Record/Studio/Profile: every tab, Settings, Trophy case, Recaps; a session with the stored 1-min Pomodoro (dims to 0.01
+  after 5 s, a tap wakes it, a dimmed tap only wakes, Stop → "New record" → studio → Discard); afterwards every table identical (only
+  `sqlite_sequence` moved), the settings file put back byte-identical (copy through `/data/local/tmp`: piping binary into `run-as`
+  through `adb shell` changes bytes), the same thumbnails and time-lapses, no recordings left. Android 9 emulator at 360 dp
+  (`wm density 480`) and 430 dp (`402`): every made-up screen, nothing cut; density reset.
+- Drive F: logged controller errors again on 25 Dec (11:46, 12:45); builds then took 20+ minutes and R8 hung on a file read for a
+  while. A copy of the uncommitted M6–M9 work: `C:\Users\ayank\stoic-db-backups\2026-12-25-M9-work-copy\` (`git diff --binary` from
+  d20a04c + a tar of the new files).
 
 ## UI designs — the UI must match these EXACTLY
 **Replaced** (24 Dec 2026): the UI follows `ui design/momentum/` (see "Momentum look" above). Kept for history.

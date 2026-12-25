@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.alerts
 
+import com.ayan.keepup.core.designsystem.theme.KeepUiScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -204,17 +204,19 @@ fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
-        val shown = remember { MutableTransitionState(false).apply { targetState = true } }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(StoicColors.ScrimSheet)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            AnimatedVisibility(shown, enter = slideInVertically { it }) {
-                // Taps on the sheet itself stay on it.
-                Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) { content() }
+        KeepUiScale {
+            val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(StoicColors.ScrimSheet)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AnimatedVisibility(shown, enter = slideInVertically { it }) {
+                    // Taps on the sheet itself stay on it.
+                    Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) { content() }
+                }
             }
         }
     }
@@ -224,10 +226,10 @@ fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
 @Composable
 private fun AlertBannerPreview() = StoicTheme {
     Column(Modifier.background(StoicColors.Background).padding(StoicSpacing.ScreenTop), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AlertBanner(GroupAlert(AlertKind.CHEER, "g1", "Night Owls", listOf("Maya", "Leo")), {})
-        AlertBanner(GroupAlert(AlertKind.NUDGE, "g1", "Night Owls", listOf("Leo")), {})
-        AlertBanner(GroupAlert(AlertKind.JOINED, "g1", "Night Owls", listOf("Sam"), memberCount = 4), {})
-        AlertBanner(GroupAlert(AlertKind.GOAL, "g1", "Night Owls", goalHours = 60), {})
+        AlertBanner(GroupAlert(AlertKind.CHEER, "g1", "Sample Group", listOf("Ana", "Ben")), {})
+        AlertBanner(GroupAlert(AlertKind.NUDGE, "g1", "Sample Group", listOf("Ben")), {})
+        AlertBanner(GroupAlert(AlertKind.JOINED, "g1", "Sample Group", listOf("Cleo"), memberCount = 4), {})
+        AlertBanner(GroupAlert(AlertKind.GOAL, "g1", "Sample Group", goalHours = 60), {})
     }
 }
 

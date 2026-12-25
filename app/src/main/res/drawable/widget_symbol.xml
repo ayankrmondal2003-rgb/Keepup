@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Stoic hourglass-S symbol (StoicIcons.StoicSymbol) for the home-screen widget.
-     Black here: the widget tints it with StoicColors.Primary. -->
+     Black here: the widget tints it with WidgetColors.Logo (the logo's own colour). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="15dp"
     android:height="16dp"

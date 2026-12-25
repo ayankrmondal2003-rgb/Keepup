@@ -1,5 +1,6 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,26 +12,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ayan.keepup.core.designsystem.icon.KitIcon
+import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
@@ -47,7 +49,7 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = StoicSpacing.MinTouchTarget)
             .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -76,8 +78,62 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
 }
 
 /**
- * "−  20h  +" (T7 goals): two 48 dp round buttons (white 8%) around the value, made for a tinted
- * card. A button at its end of the range fades and does nothing.
+ * A grid of choices in a card (Settings' daily goal and full recordings, drawing 05c): [columns]
+ * equal pills 46 tall (a 48 dp touch area each) 8 dp apart; the picked one sage with dark text
+ * (15/20 600), the others white 6% with a faint ring and soft text (15/20 500).
+ */
+@Composable
+fun ChoiceGrid(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, columns: Int, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(columns).forEachIndexed { row, items ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEachIndexed { column, label ->
+                    val index = row * columns + column
+                    GridChoice(label, index == selectedIndex, { onSelect(index) }, Modifier.weight(1f))
+                }
+                repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GridChoice(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val shape = StoicShapes.Chip
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .height(StoicSpacing.MinTouchTarget)
+            .selectable(selected = selected, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .then(
+                    if (selected) Modifier.sageFill(shape, glow = false)
+                    else Modifier.clip(shape).background(StoicColors.ChoiceFill).border(1.dp, StoicColors.ChoiceRing, shape),
+                )
+                .clip(shape)
+                .indication(interaction, LocalIndication.current)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text,
+                style = if (selected) StoicType.Tab else StoicType.TabUnselected,
+                color = if (selected) StoicColors.OnPrimary else StoicColors.Soft,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * "−  20h  +" (T7 goals, the group goal): two 48 dp round glass buttons around the value (38/43),
+ * made for a tinted card. A button at its end of the range fades and does nothing.
  */
 @Composable
 fun StoicStepper(
@@ -91,26 +147,16 @@ fun StoicStepper(
     upLabel: String = "More",
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        StepButton("−", downLabel, canDown, onDown)
+        StepButton(KitIcon.Minus, downLabel, canDown, onDown)
         Text(value, style = StoicType.HeroNumber, color = StoicColors.Ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-        StepButton("+", upLabel, canUp, onUp)
+        StepButton(KitIcon.Plus, upLabel, canUp, onUp)
     }
 }
 
+/** − or +: the round glass button (48 dp), faded at the end of the range. */
 @Composable
-private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(StoicShapes.Pill)
-            .background(StoicColors.RoundButton)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(symbol, style = StoicType.SheetTitle, color = StoicColors.Ink)
-    }
+private fun StepButton(icon: KitIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
+    RoundIconButton(StoicIcons.kit(icon, 22f, 1.8f), contentDescription = label, onClick = onClick, enabled = enabled)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

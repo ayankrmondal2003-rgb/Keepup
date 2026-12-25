@@ -41,7 +41,8 @@ import com.ayan.keepup.core.designsystem.theme.StoicType
 data class PodiumPlace(
     val uid: String,
     val name: String,
-    val initial: String,
+    /** The picture's letter; null = the person icon. */
+    val initial: String?,
     val time: String,
     val rank: Int,
     val seconds: Long,

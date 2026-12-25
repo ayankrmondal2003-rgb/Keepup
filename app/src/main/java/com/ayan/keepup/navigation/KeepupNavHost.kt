@@ -1,13 +1,24 @@
 package com.ayan.keepup.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.feature.about.AboutScreen
 import com.ayan.keepup.feature.goals.GoalScreen
 import com.ayan.keepup.feature.journey.JourneyScreen
@@ -84,93 +95,110 @@ fun KeepupNavHost(
         // The weekly wrap's notification (step 19); never over a session on the Record screen.
         openWrap.collect { week -> if (navController.currentDestination?.hasRoute<RecordRoute>() != true) openWeek(week) }
     }
-    NavHost(navController = navController, startDestination = ProgressRoute) {
-        composable<ProgressRoute> {
-            TabScaffold(StoicTab.Progress, onSelectTab) {
-                ProductivityScreen(
-                    onOpenGoal = { id -> navController.navigate(GoalRoute(id)) },
-                    onOpenWrap = openWeek,
-                    // The streak pill and the picture open Profile; the start card opens Record (it never starts by itself).
-                    onOpenProfile = { onSelectTab(StoicTab.Profile) },
-                    onOpenRecord = { onSelectTab(StoicTab.Record) },
+    // The bar is drawn once, over all the tab pages (TabChrome), so it stays still while they change.
+    val entry by navController.currentBackStackEntryAsState()
+    val currentTab = entry?.destination?.tab()
+    // While a pushed page or Record is open the bar is hidden; it comes back on the tab it left.
+    var lastTab by remember { mutableStateOf(StoicTab.Progress) }
+    SideEffect { if (currentTab != null) lastTab = currentTab }
+    // No background of its own: every page paints its own (and the window's is below).
+    Box(Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = ProgressRoute,
+            enterTransition = { screenEnter() },
+            exitTransition = { screenExit() },
+            popEnterTransition = { screenPopEnter() },
+            popExitTransition = { screenPopExit() },
+        ) {
+            composable<ProgressRoute> {
+                TabPage {
+                    ProductivityScreen(
+                        onOpenGoal = { id -> navController.navigate(GoalRoute(id)) },
+                        onOpenWrap = openWeek,
+                        // The streak pill and the picture open Profile; the start card opens Record (it never starts by itself).
+                        onOpenProfile = { onSelectTab(StoicTab.Profile) },
+                        onOpenRecord = { onSelectTab(StoicTab.Record) },
+                    )
+                }
+            }
+            composable<RanksRoute> {
+                TabPage { RanksScreen(onSignIn = { navController.navigate(SignInRoute) }) }
+            }
+            composable<StudioRoute> {
+                TabPage {
+                    StudioScreen(onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) })
+                }
+            }
+            composable<ProfileRoute> {
+                TabPage {
+                    ProfileScreen(
+                        onOpenSettings = { navController.navigate(SettingsRoute) },
+                        onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
+                        onViewAllSessions = { onSelectTab(StoicTab.Studio) },
+                        onOpenGroups = { onSelectTab(StoicTab.Ranks) },
+                        onOpenJourney = { navController.navigate(JourneyRoute) },
+                        onOpenTrophies = { navController.navigate(TrophiesRoute) },
+                        onOpenRecaps = { navController.navigate(RecapsRoute) },
+                    )
+                }
+            }
+            composable<RecordRoute> {
+                RecordScreen(
+                    // The studio replaces the Record screen, so Back from it returns to the tab
+                    // the session was started from.
+                    onFinished = { sessionId ->
+                        navController.navigate(TimelapseStudioRoute(sessionId, justRecorded = true)) { popUpTo<RecordRoute> { inclusive = true } }
+                    },
+                    onLeave = { navController.popBackStack<RecordRoute>(inclusive = true) },
                 )
             }
-        }
-        composable<RanksRoute> {
-            TabScaffold(StoicTab.Ranks, onSelectTab) { RanksScreen(onSignIn = { navController.navigate(SignInRoute) }) }
-        }
-        composable<StudioRoute> {
-            TabScaffold(StoicTab.Studio, onSelectTab) {
-                StudioScreen(onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) })
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    onBack = { navController.popBackStackSafely() },
+                    onOpenAbout = { navController.navigate(AboutRoute) },
+                    onSignIn = { navController.navigate(SignInRoute) },
+                )
             }
-        }
-        composable<ProfileRoute> {
-            TabScaffold(StoicTab.Profile, onSelectTab) {
-                ProfileScreen(
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
+            composable<SignInRoute> {
+                // Signed in, "Continue without an account" and Back all return to where it was opened.
+                SignInScreen(onDone = { navController.popBackStackSafely() })
+            }
+            composable<AboutRoute> {
+                AboutScreen(onBack = { navController.popBackStackSafely() })
+            }
+            composable<JourneyRoute> {
+                JourneyScreen(onBack = { navController.popBackStackSafely() })
+            }
+            composable<GoalRoute> {
+                // GoalViewModel reads goalId from the route itself.
+                GoalScreen(onBack = { navController.popBackStackSafely() })
+            }
+            composable<TrophiesRoute> {
+                TrophiesScreen(
+                    onBack = { navController.popBackStackSafely() },
                     onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
-                    onViewAllSessions = { onSelectTab(StoicTab.Studio) },
-                    onOpenGroups = { onSelectTab(StoicTab.Ranks) },
+                )
+            }
+            composable<RecapsRoute> {
+                RecapsScreen(
+                    onBack = { navController.popBackStackSafely() },
+                    onOpen = { year, month, week -> navController.navigate(RecapRoute(year, month, week)) },
+                )
+            }
+            composable<RecapRoute> {
+                // RecapViewModel reads year, month and week from the route itself.
+                RecapScreen(onBack = { navController.popBackStackSafely() })
+            }
+            composable<TimelapseStudioRoute> {
+                // TimelapseStudioViewModel reads sessionId from the route itself.
+                TimelapseStudioScreen(
+                    onLeave = { navController.popBackStackSafely() },
                     onOpenJourney = { navController.navigate(JourneyRoute) },
-                    onOpenTrophies = { navController.navigate(TrophiesRoute) },
-                    onOpenRecaps = { navController.navigate(RecapsRoute) },
                 )
             }
         }
-        composable<RecordRoute> {
-            RecordScreen(
-                // The studio replaces the Record screen, so Back from it returns to the tab
-                // the session was started from.
-                onFinished = { sessionId ->
-                    navController.navigate(TimelapseStudioRoute(sessionId, justRecorded = true)) { popUpTo<RecordRoute> { inclusive = true } }
-                },
-                onLeave = { navController.popBackStack<RecordRoute>(inclusive = true) },
-            )
-        }
-        composable<SettingsRoute> {
-            SettingsScreen(
-                onBack = { navController.popBackStackSafely() },
-                onOpenAbout = { navController.navigate(AboutRoute) },
-                onSignIn = { navController.navigate(SignInRoute) },
-            )
-        }
-        composable<SignInRoute> {
-            // Signed in, "Continue without an account" and Back all return to where it was opened.
-            SignInScreen(onDone = { navController.popBackStackSafely() })
-        }
-        composable<AboutRoute> {
-            AboutScreen(onBack = { navController.popBackStackSafely() })
-        }
-        composable<JourneyRoute> {
-            JourneyScreen(onBack = { navController.popBackStackSafely() })
-        }
-        composable<GoalRoute> {
-            // GoalViewModel reads goalId from the route itself.
-            GoalScreen(onBack = { navController.popBackStackSafely() })
-        }
-        composable<TrophiesRoute> {
-            TrophiesScreen(
-                onBack = { navController.popBackStackSafely() },
-                onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
-            )
-        }
-        composable<RecapsRoute> {
-            RecapsScreen(
-                onBack = { navController.popBackStackSafely() },
-                onOpen = { year, month, week -> navController.navigate(RecapRoute(year, month, week)) },
-            )
-        }
-        composable<RecapRoute> {
-            // RecapViewModel reads year, month and week from the route itself.
-            RecapScreen(onBack = { navController.popBackStackSafely() })
-        }
-        composable<TimelapseStudioRoute> {
-            // TimelapseStudioViewModel reads sessionId from the route itself.
-            TimelapseStudioScreen(
-                onLeave = { navController.popBackStackSafely() },
-                onOpenJourney = { navController.navigate(JourneyRoute) },
-            )
-        }
+        TabChrome(visible = currentTab != null, selected = currentTab ?: lastTab, onSelect = onSelectTab)
     }
 }
 

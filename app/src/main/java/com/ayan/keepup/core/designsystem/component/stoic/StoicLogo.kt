@@ -1,5 +1,8 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import com.ayan.keepup.core.designsystem.theme.UnscaledUi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,13 +64,13 @@ fun StoicLogo(
     color: Color = StoicColors.Logo,
     textColor: Color = StoicColors.Logo,
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(size.gap),
-    ) {
-        StoicSymbol(size.symbol, color = color)
-        Text("Stoic", style = StoicType.wordmark(size.textSp), color = textColor)
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        // The logo never changes, so it keeps its size whatever the interface's scale (UI_SCALE).
+        UnscaledUi {
+            StoicSymbol(size.symbol, color = color)
+            Spacer(Modifier.width(size.gap))
+            Text("Stoic", style = StoicType.wordmark(size.textSp), color = textColor)
+        }
     }
 }
 

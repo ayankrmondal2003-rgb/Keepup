@@ -6,7 +6,8 @@ import androidx.compose.ui.graphics.Color
  * Colours frozen for Momentum M1 (ui design/momentum/README.md, section 8). The app's own tokens
  * (StoicColors, StoicCameraColors) change to the dark "Momentum" look; these copies keep the old
  * values for what must not change with it. Each value is exactly the token it was copied from
- * (named in its comment). Change them only on purpose, with stills first (M8).
+ * (named in its comment). The owner kept them as they are in M8 (25 Dec 2026): change them only
+ * when the owner asks, with stills first.
  */
 
 /**
@@ -78,32 +79,4 @@ object ShareColors {
     /** Photo post "Stamp": the translucent box and its border, 77% (were StampFill, StampBorder). */
     val StampFill = Color(0xC41C2D23)
     val StampBorder = Color(0xC4C2DEC0)
-}
-
-/**
- * The home-screen widget keeps today's light look until M8 restyles it (with stills first). Copied
- * from StoicColors / StoicCameraColors as named.
- */
-object WidgetColors {
-    /** The card (was StoicColors.Background). */
-    val Card = Color(0xFFF8F8F2)
-    /** Time (was Ink) and labels (was Muted). */
-    val Ink = Color(0xFF252D26)
-    val Muted = Color(0xFF59655A)
-    /** The symbol and the streak pill's text (was Primary). */
-    val Green = Color(0xFF3E5846)
-    /** The streak pill (was Tint). */
-    val Pill = Color(0xFFE8EEE4)
-    /** The goal line (were ProgressFill, ProgressTrack). */
-    val ProgressFill = Color(0xFF719178)
-    val ProgressTrack = Color(0xFFD9E4D8)
-    /** "Start session": button (was PrimaryDark), its dot (was StoicCameraColors.RecordFill), text (was OnPrimary). */
-    val Button = Color(0xFF31463A)
-    val ButtonDot = Color(0xFFAEC4AC)
-    val OnButton = Color(0xFFFEFEFA)
-}
-
-/** Stoic's notifications keep today's accent until M8 (was StoicColors.Primary). */
-object NotificationColors {
-    val Accent = Color(0xFF3E5846)
 }

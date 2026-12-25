@@ -1,5 +1,14 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -105,23 +114,15 @@ fun StoicButton(
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
         leading?.invoke()
-        Text(text, style = textStyle, color = content)
+        FitText(text, style = textStyle, color = content)
         if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
     }
 }
 
-/** Looks of a row of equal-width choices; both are the Momentum tabs now (46 tall pills). */
-enum class SegmentedStyle {
-    /** Week / Month / All time. */
-    Soft,
-
-    /** Video / Photo post in the studio. */
-    Solid,
-}
-
 /**
  * A row of equal-width tabs (only one selected): the selected one sage with dark text, the others
- * dark see-through with [StoicColors.Soft] text, 8 dp apart.
+ * dark see-through with [StoicColors.Soft] text, 8 dp apart. The sage pill slides to a newly picked
+ * tab in 250 ms (README 9). [height] is a minimum: a large system font makes the tabs taller.
  */
 @Composable
 fun SegmentedChips(
@@ -129,39 +130,43 @@ fun SegmentedChips(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") style: SegmentedStyle = SegmentedStyle.Soft,
     /** 46 by default; Progress's range tabs are 44. */
     height: Dp = 46.dp,
     /** Inside the glass strip over the camera (Record): 2 dp apart, unselected ones without a fill. */
     onCamera: Boolean = false,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(if (onCamera) 2.dp else 8.dp),
-    ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            val shape = StoicShapes.Tab
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(height)
-                    .then(
-                        when {
-                            selected -> Modifier.sageFill(shape, glow = false)
-                            onCamera -> Modifier.clip(shape)
-                            else -> Modifier.tabFill(shape)
-                        },
-                    )
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = if (selected) StoicType.Tab else StoicType.TabUnselected,
-                    color = if (selected) StoicColors.OnPrimary else StoicColors.Soft,
-                    maxLines = 1,
-                )
+    val shape = StoicShapes.Tab
+    val gap = if (onCamera) 2.dp else 8.dp
+    val count = options.size.coerceAtLeast(1)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val cell = (maxWidth - gap * (count - 1)) / count
+        val pillX by animateDpAsState((cell + gap) * selectedIndex.coerceIn(0, count - 1), slideSpec(), label = "tab")
+        // Behind the labels: each tab's dark well, then the sage pill on the selected one.
+        Box(Modifier.matchParentSize()) {
+            if (!onCamera) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(count) { Box(Modifier.weight(1f).fillMaxHeight().tabFill(shape)) }
+                }
+            }
+            if (selectedIndex in options.indices) {
+                Box(Modifier.offset { IntOffset(pillX.roundToPx(), 0) }.width(cell).fillMaxHeight().sageFill(shape, glow = false))
+            }
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                val textColor by animateColorAsState(if (selected) StoicColors.OnPrimary else StoicColors.Soft, slideSpec(), label = "tab text")
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = height)
+                        .clip(shape)
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FitText(label, style = if (selected) StoicType.Tab else StoicType.TabUnselected, color = textColor)
+                }
             }
         }
     }
@@ -307,7 +312,7 @@ private fun StoicButtonsPreview() = StoicPreview {
         StoicButton("Share video", onClick = {}, icon = StoicIcons.Share)
         StoicButton("Not now", onClick = {}, color = StoicButtonColor.Dark)
         SegmentedChips(listOf("Week", "Month", "All time"), range, { range = it })
-        SegmentedChips(listOf("Video", "Photo post"), tab, { tab = it }, style = SegmentedStyle.Solid)
+        SegmentedChips(listOf("Video", "Photo post"), tab, { tab = it })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PillBadge("6 / 7")
             PillBadge("18s clip", compact = true)

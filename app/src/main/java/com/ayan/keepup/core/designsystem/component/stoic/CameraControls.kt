@@ -1,5 +1,6 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,14 +109,17 @@ fun CameraSideButton(
                 contentDescription = description
                 role = Role.Button
                 onClick { onClick(); true }
-            },
+            }
+            // Room inside the rounded press shape, so a label wider than the circle (a large
+            // system font) isn't cut by its corners.
+            .padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(56.dp).cameraGlass(CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = iconTint)
         }
-        Text(label, style = StoicType.LabelMedium, color = StoicColors.OnCamera, maxLines = 1)
+        FitText(label, style = StoicType.LabelMedium, color = StoicColors.OnCamera)
     }
 }
 
@@ -192,9 +196,13 @@ fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** "● Recording" at the top of the session (36 tall, glass); [live] false = a grey dot ("Paused"). */
+/**
+ * "● Recording" at the top of the session (36 tall, glass); [live] false = a grey dot ("Paused").
+ * A live dot breathes (README 9) unless [breathing] is false: the session stops it while the
+ * resting screen covers everything, so nothing redraws under it.
+ */
 @Composable
-fun LivePill(text: String, live: Boolean, modifier: Modifier = Modifier) {
+fun LivePill(text: String, live: Boolean, modifier: Modifier = Modifier, breathing: Boolean = true) {
     Row(
         modifier
             .height(36.dp)
@@ -203,7 +211,13 @@ fun LivePill(text: String, live: Boolean, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Box(Modifier.size(9.dp).background(if (live) StoicColors.LiveDot else StoicColors.LiveDotIdle, CircleShape))
+        if (live && breathing) {
+            val breath = rememberBreath()
+            // Between 55% and full; read while drawing, so a breath never recomposes the pill.
+            Box(Modifier.size(9.dp).drawBehind { drawCircle(StoicColors.LiveDot, alpha = 0.55f + 0.45f * breath.value) })
+        } else {
+            Box(Modifier.size(9.dp).background(if (live) StoicColors.LiveDot else StoicColors.LiveDotIdle, CircleShape))
+        }
         Text(text, style = StoicType.ChipSelected, color = StoicColors.Ink, maxLines = 1)
     }
 }

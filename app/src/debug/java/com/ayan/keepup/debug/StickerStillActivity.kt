@@ -66,7 +66,7 @@ class StickerStillActivity : ComponentActivity() {
                 MilestoneCard("hours_10", MilestoneCard.Kind.MILESTONE, "10h", "10 hours of focus", "Across 9 sessions since Dec 1")
             },
         )
-        setContent { StoicTheme { Still(dark, content) } }
+        setContent { StoicTheme(uiScale = stillUiScale()) { Still(dark, content) } }
     }
 }
 

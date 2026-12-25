@@ -22,14 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ayan.keepup.core.designsystem.component.stoic.TopThenRest
 import com.ayan.keepup.core.designsystem.component.stoic.HeadingNote
 import com.ayan.keepup.core.designsystem.component.stoic.LocalTabBarSpace
 import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
@@ -93,7 +91,7 @@ internal fun ProductivityContent(
         val viewport = maxHeight
         if (ui == null) return@BoxWithConstraints
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            TopThenLowerHalf(
+            TopThenRest(
                 minHeight = viewport,
                 top = {
                     Column(Modifier.padding(horizontal = StoicSpacing.ScreenHorizontal).padding(top = StoicSpacing.ScreenTop)) {
@@ -104,27 +102,8 @@ internal fun ProductivityContent(
                         Box(Modifier.padding(top = 14.dp)) { TodayCard(ui.today) }
                     }
                 },
-                lowerHalf = { LowerHalf(ui, onSelectRange, onOpenGoal, Modifier.padding(top = 24.dp)) },
+                rest = { LowerHalf(ui, onSelectRange, onOpenGoal, Modifier.padding(top = 24.dp)) },
             )
-        }
-    }
-}
-
-/**
- * [top], then [lowerHalf] under it, together at least [minHeight] tall: the lower half grows to
- * reach the bottom of the screen when there is little to show, and is as long as it needs
- * otherwise. (A weight would fix it to the room left on screen and squeeze its content.)
- */
-@Composable
-private fun TopThenLowerHalf(minHeight: Dp, top: @Composable () -> Unit, lowerHalf: @Composable () -> Unit) {
-    Layout(contents = listOf(top, lowerHalf)) { (topParts, lowerParts), constraints ->
-        val width = constraints.maxWidth
-        val upper = topParts.first().measure(Constraints(minWidth = width, maxWidth = width))
-        val lowerMin = (minHeight.roundToPx() - upper.height).coerceAtLeast(0)
-        val lower = lowerParts.first().measure(Constraints(minWidth = width, maxWidth = width, minHeight = lowerMin))
-        layout(width, upper.height + lower.height) {
-            upper.place(0, 0)
-            lower.place(0, upper.height)
         }
     }
 }

@@ -32,8 +32,8 @@ import kotlinx.coroutines.withContext
  * get cheers, nudges or new members from anyone. Logcat tag KeepupAlertsProbe; no UI.
  *
  *   adb shell am start -n com.ayan.keepup/.debug.AlertsProbeActivity --es mode post --es kind cheer|cheer2|nudge|joined|goal|all
- *     posts sample notifications ("Night Owls", sample names) through the real notifier; cheer2 adds
- *     "Leo" to a cheer still showing, as a second cheer would. --es group <id> ties them to a real group,
+ *     posts sample notifications ("Sample Group", made-up names) through the real notifier; cheer2 adds
+ *     "Ben" to a cheer still showing, as a second cheer would. --es group <id> ties them to a real group,
  *     so a tap opens that group on Ranks.
  *   … --es mode banner
  *     queues the four samples as in-app banners and opens Stoic (they show on Progress one by one).
@@ -118,10 +118,11 @@ class AlertsProbeActivity : ComponentActivity() {
         val now = System.currentTimeMillis()
         val group = intent.getStringExtra("group") ?: SAMPLE_GROUP
         return listOf(
-            GroupAlert(AlertKind.CHEER, group, "Night Owls", listOf("Maya"), atMillis = now),
-            GroupAlert(AlertKind.NUDGE, group, "Night Owls", listOf("Leo"), atMillis = now - 60_000),
-            GroupAlert(AlertKind.JOINED, group, "Night Owls", listOf("Sam"), memberCount = 4, atMillis = now - 120_000),
-            GroupAlert(AlertKind.GOAL, group, "Night Owls", goalHours = 60, atMillis = now - 180_000),
+            // Made-up names that are not in the Momentum drawings (M8).
+            GroupAlert(AlertKind.CHEER, group, "Sample Group", listOf("Ana"), atMillis = now),
+            GroupAlert(AlertKind.NUDGE, group, "Sample Group", listOf("Ben"), atMillis = now - 60_000),
+            GroupAlert(AlertKind.JOINED, group, "Sample Group", listOf("Cleo"), memberCount = 4, atMillis = now - 120_000),
+            GroupAlert(AlertKind.GOAL, group, "Sample Group", goalHours = 60, atMillis = now - 180_000),
         )
     }
 
@@ -129,7 +130,7 @@ class AlertsProbeActivity : ComponentActivity() {
         val all = samples()
         val chosen = when (kind) {
             "all" -> all
-            "cheer2" -> listOf(all.first().copy(names = listOf("Leo"), atMillis = System.currentTimeMillis()))
+            "cheer2" -> listOf(all.first().copy(names = listOf("Ben"), atMillis = System.currentTimeMillis()))
             else -> all.filter { it.kind.name.equals(kind, ignoreCase = true) }
         }
         notifier.show(chosen)

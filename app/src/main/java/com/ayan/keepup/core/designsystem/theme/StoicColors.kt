@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * Every colour of the "Momentum" look in Sage (ui design/momentum/README.md, section 3): dark only.
  * Screens use these names, never raw hex values. What people save or share keeps its own frozen
- * colours (ShareColors, WidgetColors, NotificationColors), so these can change freely.
+ * colours (ShareColors; the widget and notifications have WidgetColors, NotificationColors), so these can change freely.
  */
 object StoicColors {
     // ---- Base (3.1) ------------------------------------------------------------------------------
@@ -45,14 +45,12 @@ object StoicColors {
     // ---- Lines and see-through colours (3.2) -----------------------------------------------------
     /** Card outline, white 5.5%. */
     val Border = Color(0x0EFFFFFF)
-    val BorderStudio = Color(0x0EFFFFFF)
     /** Outline of a tinted card with a rim. */
     val Rim = Color(0x3DB4D4B5)
     /** Text field border, white 12%. */
     val BorderForm = Color(0x1FFFFFFF)
     /** Selected tile border (1.5 dp) and selected template (2 dp + a 5 dp [TemplateRing]). */
     val BorderSelected = Accent
-    val TemplateSelected = Accent
     val TemplateRing = Color(0x24AAD6AE)
     /** Dividers in cards, white 8%. */
     val DividerSoft = Color(0x14FFFFFF)
@@ -67,10 +65,6 @@ object StoicColors {
     val TintStage = Color(0xFF141714)
     /** Switch off: track white 15%, thumb [OnCamera]; on: [Accent] track, [OnPrimary] thumb. */
     val ToggleOff = Color(0x26FFFFFF)
-    /** Empty part of a segment or progress bar, white 12%. */
-    val ProgressTrack = Color(0x1FFFFFFF)
-    /** Filled part of a progress bar (the goal tube's middle colour until M2 draws the tube). */
-    val ProgressFill = Color(0xFFA4C8A5)
     /** Page dots, not current, white 24%. */
     val OnboardingDot = Color(0x3DFFFFFF)
     /** Days still to come: a 1 dp dashed line (month: [FutureDayMonth], the streak's week: [FutureDayStreak]). */
@@ -79,14 +73,10 @@ object StoicColors {
     val FutureDayStreak = Color(0x6BC8DCC7)
     /** Sheet grabber, 42 × 5. */
     val Grabber = Color(0x57E6EEE6)
-    val ShareGrabber = Grabber
-    val ShareDivider = DividerSoft
-    /** Dim behind a sheet, dialog or menu over a page, and over the camera ([ScrimCamera]). */
+    /** Dim behind a sheet or dialog over a page, and over the camera ([ScrimCamera]). */
     val ScrimSheet = Color(0xA8050705)
     val ScrimShare = Color(0xA8050705)
     val ScrimCamera = Color(0x8F050705)
-    /** The break menu sits over the camera. */
-    val ScrimMenu = ScrimCamera
 
     // ---- Charts and people (3.3) -----------------------------------------------------------------
     /** Activity days and the heatmap, from no focus to the most focus. */
@@ -125,19 +115,6 @@ object StoicColors {
     val BadgeFill = Color(0x1AAAD6AE)
     val BadgeRingOff = Color(0x26FFFFFF)
 
-    // ---- First-launch drawings (small pictures of the app; redrawn in M7) ---------------------------
-    val IllustrationBorder = Color(0x1FFFFFFF)
-    val IllustrationFill = Color(0xFF293E2E)
-    val IllustrationCard = Raised
-    val IllustrationBadge = Color(0x21AAD6AE)
-    val IllustrationCrop = Color(0xFF7EA482)
-    val IllustrationBar = Color(0xFF4C6E52)
-    val StorySky = Color(0xFF293E2E)
-    val StoryHorizon = Color(0xFF4C6E52)
-    val StoryGround = Color(0xFF7EA482)
-    val StoryInk = Ink
-    val StoryPlay = Raised
-
     // ---- Studio, Creating, Time-lapse studio, share (drawings 04–04e) ----------------------------
     /** Over a clip's photo: nearly clear at the top, dark at the bottom where its white text sits. */
     val ClipShade = listOf(0.34f to Color(0x1A0A0C0A), 1.00f to Color(0xE00A0C0A))
@@ -165,6 +142,15 @@ object StoicColors {
     val ScoreTrack = Color(0x1AFFFFFF)
     /** The share sheet's icon tiles after the first (which is sage): sage 12%, icon in [Accent]. */
     val ShareTile = Color(0x1FAAD6AE)
+
+    // ---- Profile, Settings and the pushed pages (drawings 05–05c) --------------------------------
+    /** An unselected choice in Settings (daily goal, full recordings): white 6% with a white 5% ring. */
+    val ChoiceFill = Color(0x0FFFFFFF)
+    val ChoiceRing = Color(0x0DFFFFFF)
+    /** Profile's streak card: a day not yet done is a dashed outline (light sage 42%). */
+    val StreakTubeOff = Color(0x6BC8DCC7)
+    /** A part of a page's segment bar not done yet (the weekly streak): white 12%. */
+    val SegmentOff = Color(0x1FFFFFFF)
 }
 
 /**
@@ -182,6 +168,29 @@ object StoicSurfaces {
     )
     /** The grain tile over the glow, drawn at this alpha. */
     const val GRAIN_ALPHA = 0.5f
+
+    /** First launch and sign-in (06b): the corner glow a little smaller and brighter (radii 120% × 60%). */
+    val FirstLaunchGlow = listOf(
+        0.00f to Color(0xFF405642),
+        0.34f to Color(0xFF334334),
+        0.68f to Color(0x660E160F),
+        0.90f to Color(0x000A0C0A),
+    )
+    /** The splash (06): the glow round the middle of the screen (radii 110% × 62%). */
+    val SplashGlow = listOf(
+        0.00f to Color(0xFF405642),
+        0.34f to Color(0xB8334334),
+        0.68f to Color(0x38334334),
+        1.00f to Color(0x000A0C0A),
+    )
+    /** First launch: the sage light behind each page's picture (an ellipse 52% × 46% of its 400 dp box). */
+    val FirstLaunchLight = listOf(0f to Color(0x4DAAD6AE), 1f to Color(0x00AAD6AE))
+    /**
+     * First launch page 2 (not drawn): a made-up evening desk behind the template cards, so the
+     * templates show without anyone's photo: dusk green from the top, a lamp's light, dark below.
+     */
+    val FirstLaunchScene = listOf(0f to Color(0xFF55785A), 0.42f to Color(0xFF2E4834), 1f to Color(0xFF121B13))
+    val FirstLaunchLamp = listOf(0f to Color(0x8CE6F1E5), 0.45f to Color(0x26B1DBB3), 1f to Color(0x00B1DBB3))
 
     /** Tinted card: over [StoicColors.Surface], from the top. */
     val TintedCard = listOf(
@@ -320,6 +329,20 @@ object StoicSurfaces {
     /** The star's disc: the round sage with a 9 dp sage 13% ring and a wide sage glow. */
     val StarHalo = Color(0x21AAD6AE)
     val StarGlow = Color(0x6BAAD6AE)
+
+    /** The journey's pale card (Profile, the journey page): 150°, stops 0 / 34 / 70 / 100; a white 50% ring. */
+    val JourneyCard = listOf(
+        0.00f to Color(0xFFEEF6EE),
+        0.34f to Color(0xFFE4EFE3),
+        0.70f to Color(0xFFB3CCB3),
+        1.00f to Color(0xFF7D9D7F),
+    )
+    val JourneyCardRing = Color(0x80FFFFFF)
+    /** Profile's streak card: a filled day is a small tube (from the top) with a light glow inside. */
+    val StreakTube = listOf(0.00f to Color(0xFFB0D8AF), 0.36f to Color(0xFF8DB38F), 1.00f to Color(0xFF557759))
+    val StreakTubeGlow = Color(0xFFA0CBA3)
+    /** The soft sage light behind "2026" on Profile's recap card (sage 36% → clear). */
+    val RecapGlow = listOf(0.00f to Color(0x5CAAD6AE), 0.70f to Color(0x00AAD6AE))
 }
 
 /**

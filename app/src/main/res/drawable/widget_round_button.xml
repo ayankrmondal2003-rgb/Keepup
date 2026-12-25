@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The widget's dark button. Tinted with StoicColors.PrimaryDark. White mask with rounded corners: works on every Android version
-     (Glance's cornerRadius only from Android 12). -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#FFFFFFFF" />
-    <corners android:radius="12dp" />
-</shape>

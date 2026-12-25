@@ -1,5 +1,6 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -52,7 +53,7 @@ fun HeadingLink(text: String, onClick: () -> Unit, enabled: Boolean = true) {
         modifier = Modifier
             .clip(StoicShapes.Pill)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
+            .heightIn(min = StoicSpacing.MinTouchTarget)
             .padding(horizontal = 6.dp, vertical = 14.dp),
     )
 }

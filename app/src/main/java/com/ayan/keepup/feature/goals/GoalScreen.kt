@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.goals
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,13 +17,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.ChoiceChip
-import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
+import com.ayan.keepup.core.designsystem.component.stoic.GoalTube
+import com.ayan.keepup.core.designsystem.component.stoic.StoicCard
 import com.ayan.keepup.core.designsystem.component.stoic.SectionCard
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
@@ -36,7 +39,6 @@ import com.ayan.keepup.domain.model.GoalPeriod
 import com.ayan.keepup.feature.progress.goalCategoryLabel
 import com.ayan.keepup.feature.progress.goalPaceLine
 import com.ayan.keepup.feature.progress.periodPhrase
-import java.util.Locale
 
 private val PERIOD_LABELS = listOf("Week", "Month", "Year")
 
@@ -63,7 +65,7 @@ fun GoalScreen(onBack: () -> Unit, viewModel: GoalViewModel = hiltViewModel()) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ColumnScope.GoalContent(
+internal fun ColumnScope.GoalContent(
     ui: GoalUi,
     onPeriod: (GoalPeriod) -> Unit,
     onCategory: (String?) -> Unit,
@@ -76,15 +78,16 @@ private fun ColumnScope.GoalContent(
 
     Text(
         "Aim for a number of hours each week, month or year. Progress shows how far along you are.",
-        style = StoicType.BodySmall,
-        color = StoicColors.Muted,
+        style = StoicType.Body,
+        color = StoicColors.Soft,
+        modifier = Modifier.padding(bottom = 4.dp),
     )
 
-    // The goal as Progress will show it.
-    HeroCard(contentPadding = 16.dp, spacing = 2.dp) {
+    // The goal as Progress will show it: the tinted hero card with the hours between − and +, and its tube.
+    StoicCard(tinted = true, rim = true, spacing = 2.dp) {
         Text(
-            "${goalCategoryLabel(form.category)} · ${periodPhrase(form.period)}".uppercase(Locale.ENGLISH),
-            style = StoicType.OverlineSmall,
+            "${goalCategoryLabel(form.category)} · ${periodPhrase(form.period)}".replaceFirstChar { it.uppercaseChar() },
+            style = StoicType.StatusStrong,
             color = StoicColors.Accent,
         )
         StoicStepper(
@@ -95,23 +98,29 @@ private fun ColumnScope.GoalContent(
             canUp = ui.canUp,
             downLabel = "Fewer hours",
             upLabel = "More hours",
-            modifier = Modifier.padding(vertical = 6.dp),
+            modifier = Modifier.padding(vertical = 10.dp),
+        )
+        GoalTube(
+            (ui.soFarSeconds / (form.hours * 3600f)).coerceIn(0f, 1f),
+            Modifier.padding(bottom = 10.dp).clearAndSetSemantics {},
+            height = 14.dp,
+            glow = false,
         )
         Text(
             goalPaceLine(form.hours, ui.daysInPeriod, ui.soFarSeconds),
             style = StoicType.BodySmall,
-            color = StoicColors.Muted,
+            color = StoicColors.Soft,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
     }
 
     SectionCard {
-        Text("Every", style = StoicType.RowTitle, color = StoicColors.Ink)
+        Text("Every", style = StoicType.SectionTitleSmall, color = StoicColors.Ink)
         SegmentedChips(PERIOD_LABELS, selectedIndex = form.period.ordinal, onSelect = { onPeriod(GoalPeriod.entries[it]) })
     }
 
     SectionCard(spacing = 4.dp) {
-        Text("Counts", style = StoicType.RowTitle, color = StoicColors.Ink)
+        Text("Counts", style = StoicType.SectionTitleSmall, color = StoicColors.Ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             ChoiceChip("All focus", selected = form.category == null, onClick = { onCategory(null) })
             ui.categories.forEach { name ->
@@ -120,7 +129,7 @@ private fun ColumnScope.GoalContent(
         }
     }
 
-    StoicButton(if (ui.editing) "Save changes" else "Save goal", onSave, Modifier.fillMaxWidth(), height = 52.dp, enabled = ui.canSave)
+    StoicButton(if (ui.editing) "Save changes" else "Save goal", onSave, Modifier.fillMaxWidth().padding(top = 8.dp), height = 56.dp, enabled = ui.canSave)
     if (ui.editing) {
         Text(
             "Delete this goal",
@@ -128,7 +137,7 @@ private fun ColumnScope.GoalContent(
             color = StoicColors.Muted,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .heightIn(min = 48.dp)
+                .heightIn(min = StoicSpacing.MinTouchTarget)
                 .clickable(role = Role.Button) { confirmDelete = true }
                 .padding(horizontal = 12.dp, vertical = 14.dp),
         )

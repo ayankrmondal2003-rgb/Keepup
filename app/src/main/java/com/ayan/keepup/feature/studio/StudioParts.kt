@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.studio
 
+import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
@@ -117,8 +118,8 @@ fun StudioHead(subtitle: String, onBack: () -> Unit, modifier: Modifier = Modifi
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundIconButton(StoicIcons.kit(KitIcon.Back, 22f, 1.6f), "Back", onBack)
         Column(Modifier.weight(1f)) {
-            Text(title, style = StoicType.StudioTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = StoicType.BodySmall, color = StoicColors.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(title, style = StoicType.StudioTitle, color = StoicColors.Ink)
+            Text(subtitle, style = StoicType.BodySmall, color = StoicColors.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (pill != null) {
             Text(

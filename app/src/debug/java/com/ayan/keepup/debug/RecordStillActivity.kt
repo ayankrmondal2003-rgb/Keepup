@@ -58,7 +58,7 @@ class RecordStillActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "ready"
-        setContent { StoicTheme { Still(show) } }
+        setContent { StoicTheme(uiScale = stillUiScale()) { Still(show) } }
     }
 }
 

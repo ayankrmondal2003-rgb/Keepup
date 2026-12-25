@@ -37,6 +37,18 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Momentum M7: the splash, first launch and sign-in, for stills without clearing the app's data. -->
+        <activity
+            android:name=".debug.FirstLaunchStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
+        <!-- Momentum M6: Profile, Settings, the pushed pages and the dialogs with a made-up person, for stills. -->
+        <activity
+            android:name=".debug.PagesStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
         <!-- Momentum M5: Studio, Creating, the Time-lapse studio, share, celebration and sticker editor, with made-up pictures. -->
         <activity
             android:name=".debug.StudioStillActivity"

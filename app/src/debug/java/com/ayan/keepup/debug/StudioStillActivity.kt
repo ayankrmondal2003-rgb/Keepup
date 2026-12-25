@@ -84,7 +84,7 @@ class StudioStillActivity : ComponentActivity() {
         val dir = File(cacheDir, "studiostill").apply { mkdirs() }
         val photos = (0 until 6).map { i -> madeUpPhoto(i).also { save(it, File(dir, "photo_$i.jpg")) } }
         val paths = (0 until 6).map { File(dir, "photo_$it.jpg").path }
-        setContent { StoicTheme { Still(show, paths, photos.map { it.asImageBitmap() }) } }
+        setContent { StoicTheme(uiScale = stillUiScale()) { Still(show, paths, photos.map { it.asImageBitmap() }) } }
     }
 
     private fun save(bitmap: Bitmap, file: File) = file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }

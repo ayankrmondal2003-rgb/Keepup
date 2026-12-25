@@ -85,9 +85,7 @@ fun stoic(
  */
 object StoicType {
     // ---- Titles (42, 34, 28, 24, 20) ------------------------------------------
-    /** Sign-in title (42/46, −1.2). */
-    val Hero = stoic(42f, FontWeight.Medium, 46f, -1.2f)
-    /** First-launch titles ("Record at your own pace."), 42/46, −1.2. */
+    /** First-launch and sign-in titles ("Record at your own pace."), 42/46, −1.2. */
     val OnboardingTitle = stoic(42f, FontWeight.Medium, 46f, -1.2f)
     /** Tab titles "Progress", "Profile" (34/40, −0.8). */
     val ScreenTitle = stoic(34f, FontWeight.Medium, 40f, -0.8f)
@@ -103,8 +101,6 @@ object StoicType {
     val SheetTitle = stoic(24f, FontWeight.Medium, 30f, -0.4f)
     /** "Take a break" (24/30, −0.4). */
     val MenuTitle = stoic(24f, FontWeight.Medium, 30f, -0.4f)
-    /** "Creating your time-lapse", "Share your time-lapse" (24/30, −0.4). */
-    val StudioSheetTitle = stoic(24f, FontWeight.Medium, 30f, -0.4f)
     /** The break countdown, "04:32": one 72/76 Medium text. */
     val BreakTimer = stoic(72f, FontWeight.Medium, 76f, -2.5f)
     /** The session timer on Record, "37:24": 86/92 Medium; on the resting screen Regular. */
@@ -114,17 +110,8 @@ object StoicType {
     val BodyLarge = stoic(16f, lineHeightSp = 22f)
     /** First-launch text under the title (16/22). */
     val OnboardingBody = stoic(16f, lineHeightSp = 22f)
-    /** Spaced capitals above a first-launch title; sentence case comes with M7 (13/17). */
-    val OverlineWide = stoic(13f, FontWeight.SemiBold, 17f, 1f)
-    /** "01 / 04" (14/19). */
+    /** "1 of 4" on first launch (14/19). */
     val StepCounter = stoic(14f, FontWeight.Medium, 19f)
-    // The onboarding drawings are small pictures of the app with their own fixed layout; they keep
-    // their sizes until M7 redraws them.
-    val IllustrationNumber = stoic(29f, FontWeight.Medium, 38f, -1.015f)
-    val IllustrationValue = stoic(16f, FontWeight.SemiBold, 21f)
-    val IllustrationRow = stoic(12f, FontWeight.SemiBold, 16f)
-    val IllustrationRowMedium = stoic(12f, FontWeight.Medium, 16f)
-    val IllustrationOverline = stoic(9f, FontWeight.SemiBold, 12f, 1.2f)
     /** "Recording is paused.", notes beside a title (14/19). */
     val BodyMedium = stoic(14f, lineHeightSp = 19f)
 
@@ -151,8 +138,6 @@ object StoicType {
     val RowTitleStrong = stoic(16f, FontWeight.SemiBold, 22f)
     /** List rows "Evening study", field labels "Email" (16/22, 500). */
     val RowTitleSmall = stoic(16f, FontWeight.Medium, 22f)
-    /** Names on the leaderboard (16/22, 500). */
-    val RowName = stoic(16f, FontWeight.Medium, 22f)
     /** Share sheet destinations "Instagram Story" (16/22, 500). */
     val ShareRowTitle = stoic(16f, FontWeight.Medium, 22f)
 
@@ -161,8 +146,6 @@ object StoicType {
     val Input = stoic(16f, lineHeightSp = 22f)
     /** Page subtitles (15/20). */
     val Body = stoic(15f, lineHeightSp = 20f)
-    /** "Evening study · 2h 00m focus" on the Creating screen (15/20). */
-    val BodyTight = stoic(15f, lineHeightSp = 20f)
     /** Preference descriptions, category names (14/19). */
     val BodySmall = stoic(14f, lineHeightSp = 19f)
     /** Same size, 500: "View all ›", "Swipe up for preferences". */
@@ -176,16 +159,7 @@ object StoicType {
     val LabelStrong = stoic(13f, FontWeight.SemiBold, 17f)
     /** Small captions "Best day: Friday · 8h" (13/17). */
     val Caption = stoic(13f, lineHeightSp = 17f)
-    val CaptionMedium = stoic(13f, FontWeight.Medium, 17f)
-    val CaptionStrong = stoic(13f, FontWeight.SemiBold, 17f)
-    /** Spaced capitals over a card; their screens move to sentence case in M2–M7 (13/17). */
-    val Overline = stoic(13f, FontWeight.SemiBold, 17f, 0.6f)
-    /** Smaller spaced capitals over a photo: "FOCUS TIME" on a Studio card (12/16). */
-    val OverlineSmall = stoic(12f, FontWeight.SemiBold, 16f, 0.5f)
-    /** Chart letters "8h", "M" (13/17). */
-    val Axis = stoic(13f, lineHeightSp = 17f)
     /** Weekday letters, hours of the heatmap (12/16, 500). */
-    val AxisTall = stoic(12f, FontWeight.Medium, 16f)
     val AxisMedium = stoic(12f, FontWeight.Medium, 16f)
 
     // ---- Controls -------------------------------------------------------------
@@ -199,9 +173,8 @@ object StoicType {
     val ButtonSmall = stoic(15f, FontWeight.SemiBold, 20f)
     /** Unselected tab (15/20, 500). */
     val TabUnselected = stoic(15f, FontWeight.Medium, 20f)
-    /** Tabs "Video" (15/20, 600); camera labels "Pause". */
+    /** Tabs "Video" (15/20, 600). */
     val Tab = stoic(15f, FontWeight.SemiBold, 20f)
-    val CameraLabel = stoic(15f, FontWeight.SemiBold, 20f)
     /** Selected chip "Week" (14/19, 600). */
     val ChipSelected = stoic(14f, FontWeight.SemiBold, 19f)
     /** Unselected chip "Month" (14/19, 500). */
@@ -220,14 +193,16 @@ object StoicType {
     val Percent = stoic(24f, FontWeight.Medium, 30f, -0.4f)
     /** "64%" on Creating (56/60, −1.8). */
     val BigPercent = stoic(56f, FontWeight.Medium, 60f, -1.8f)
+    /** The journey's day, "47" (56/60, −1.8). */
+    val BigNumber = stoic(56f, FontWeight.Medium, 60f, -1.8f)
+    /** A badge's text in its 42 dp ring, "100h" (12/16, 600). */
+    val BadgeSmall = stoic(12f, FontWeight.SemiBold, 16f)
     /** The focus time on a clip in Studio, "2h 00m" (24/30, −0.4). */
     val ClipTime = stoic(24f, FontWeight.Medium, 30f, -0.4f)
     /** "30s clip" on a clip in Studio (12/16, 600). */
     val PillSmall = stoic(12f, FontWeight.SemiBold, 16f)
     /** "Making… 42%" on a clip, "New record" in the celebration (14/19, 600). */
     val StatusStrong = stoic(14f, FontWeight.SemiBold, 19f)
-    /** The first letter in a 48 dp picture: 19/24 SemiBold. */
-    val AvatarLetter = stoic(19f, FontWeight.SemiBold, 24f)
     /** The place on a podium block, "1": 24/30 SemiBold. */
     val PodiumRank = stoic(24f, FontWeight.SemiBold, 30f, -0.4f)
 

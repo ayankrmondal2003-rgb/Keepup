@@ -1,14 +1,19 @@
 package com.ayan.keepup.feature.onboarding
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,110 +27,151 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
+import com.ayan.keepup.R
+import com.ayan.keepup.core.designsystem.component.stoic.FocusTubes
+import com.ayan.keepup.core.designsystem.component.stoic.PageGlow
+import com.ayan.keepup.core.designsystem.component.stoic.Podium
+import com.ayan.keepup.core.designsystem.component.stoic.PodiumPlace
 import com.ayan.keepup.core.designsystem.component.stoic.StepDots
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
+import com.ayan.keepup.core.designsystem.component.stoic.StoicCard
 import com.ayan.keepup.core.designsystem.component.stoic.StoicLogo
 import com.ayan.keepup.core.designsystem.component.stoic.StoicLogoSize
+import com.ayan.keepup.core.designsystem.component.stoic.TubeData
 import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
+import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
-import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
+import com.ayan.keepup.domain.model.TemplateContent
+import com.ayan.keepup.domain.model.VideoTemplate
+import com.ayan.keepup.feature.studio.TemplateOverlay
 import kotlinx.coroutines.launch
 
-/** One onboarding page (Figma "Onboarding 01–04"). */
+/** One first-launch page: a picture above a sage label, a title and a line of text. */
 private data class OnboardingPage(
-    val overline: String,
+    val label: String,
     val title: String,
     val body: String,
-    val illustration: @Composable BoxScope.() -> Unit,
+    val picture: @Composable BoxScope.() -> Unit,
 )
 
 private val Pages = listOf(
     OnboardingPage(
-        "RECORDING", "Record at your\nown pace.",
+        "Recording", "Record at your\nown pace.",
         "Start when you’re ready and stop when you’re done. There’s no preset session length.",
-    ) { RecordingIllustration() },
+    ) { HourglassPicture() },
     OnboardingPage(
-        "TIME-LAPSES", "Turn focus into\na time-lapse.",
+        "Time-lapses", "Turn focus into\na time-lapse.",
         "Choose a template for your session, then save your clip or share it to your Story.",
-    ) { TimelapseIllustration() },
+    ) { TemplatesPicture() },
     OnboardingPage(
-        "LEADERBOARDS", "See how your\ngroup is doing.",
+        "Leaderboards", "See how your\ngroup is doing.",
         "Compare focus time in your study group, or see how you rank globally.",
-    ) { LeaderboardIllustration() },
+    ) { PodiumPicture() },
     OnboardingPage(
-        "PROGRESS", "See your focus\nadd up.",
+        "Progress", "See your focus\nadd up.",
         "Track hours, active days, and streaks to see how your habits change over time.",
-    ) { ProgressIllustration() },
+    ) { WeekPicture() },
 )
 
+/** The drawing's picture box (06b: 400 tall, 16 under the header); it shrinks on short screens, never under this. */
+private val PictureTallest = 400.dp
+private val PictureLowest = 300.dp
+/** The label, title and text under the picture, and the room around them (at the normal font size). */
+private val TextRoom = 220.dp
+
 /**
- * First-launch introduction (Figma 38:6 / 38:10 / 38:14 / 38:18), shown once. Swipe or "Next"
- * moves between the pages; Back goes one page back. Figma's Skip goes to Log in, which comes
- * with accounts (Part C), so for now Skip and the last page's button open the app.
- * The last page says "Get started" instead of Figma's "Next" (nothing comes after it).
+ * First launch (drawing 06b; pages 2–4 not drawn, made from the app's own parts as README 7
+ * asks: template cards, the podium, the week's tubes), shown once. Swipe or "Next" moves between
+ * the pages; Back goes one page back. Skip and the last page's "Get started" go on (to sign-in when
+ * this build can sign in, else into the app). Everything in the pictures is made up for them.
  */
 @Composable
-fun OnboardingScreen(onDone: () -> Unit, startOnLastPage: Boolean = false) {
-    val pager = rememberPagerState(initialPage = if (startOnLastPage) Pages.lastIndex else 0) { Pages.size }
+fun OnboardingScreen(onDone: () -> Unit, startOnLastPage: Boolean = false) =
+    OnboardingContent(onDone, firstPage = if (startOnLastPage) Pages.lastIndex else 0)
+
+@Composable
+internal fun OnboardingContent(onDone: () -> Unit, firstPage: Int = 0) {
+    val pager = rememberPagerState(initialPage = firstPage.coerceIn(0, Pages.lastIndex)) { Pages.size }
     val scope = rememberCoroutineScope()
     val page = pager.currentPage
     val last = page == Pages.lastIndex
     BackHandler(enabled = page > 0) { scope.launch { pager.animateScrollToPage(page - 1) } }
+    // 28 from the bottom in the drawing; with Android's buttons, 12 above them.
+    val bottom = max(28.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp)
 
     Column(
         Modifier
             .fillMaxSize()
-            .stoicPage()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars),
+            .stoicPage(PageGlow.FirstLaunch)
+            .windowInsetsPadding(WindowInsets.statusBars),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = StoicSpacing.ScreenHorizontal, end = StoicSpacing.ScreenHorizontal, top = StoicSpacing.ScreenTop),
+            Modifier
+                .fillMaxWidth()
+                .padding(start = StoicSpacing.FormHorizontal, end = StoicSpacing.FormHorizontal, top = StoicSpacing.ScreenTop)
+                .heightIn(min = 30.dp), // the logo keeps its own size (it isn't scaled)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StoicLogo(size = StoicLogoSize.Onboarding, modifier = Modifier.weight(1f))
-            Text("%02d / %02d".format(page + 1, Pages.size), style = StoicType.StepCounter, color = StoicColors.Accent)
+            Text("${page + 1} of ${Pages.size}", style = StoicType.StepCounter, color = StoicColors.Soft)
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { index ->
             PageContent(Pages[index])
         }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = StoicSpacing.ScreenHorizontal).padding(top = 12.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(32.dp),
-        ) {
-            StepDots(Pages.size, page)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StoicButton(
-                    "Skip", onDone, Modifier.width(94.dp),
-                    color = StoicButtonColor.Dark, height = 52.dp, textStyle = StoicType.ButtonSmall, shape = StoicShapes.ButtonLarge,
-                )
+        Column(Modifier.fillMaxWidth().padding(start = StoicSpacing.FormHorizontal, end = StoicSpacing.FormHorizontal, bottom = bottom)) {
+            StepDots(
+                Pages.size, page,
+                Modifier.semantics { contentDescription = "Page ${page + 1} of ${Pages.size}" },
+                currentWidth = 26.dp, height = 7.dp,
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StoicButton("Skip", onDone, Modifier.width(104.dp), color = StoicButtonColor.Dark, height = 56.dp)
                 StoicButton(
                     if (last) "Get started" else "Next",
                     onClick = { if (last) onDone() else scope.launch { pager.animateScrollToPage(page + 1) } },
                     modifier = Modifier.weight(1f),
-                    color = StoicButtonColor.Sage, height = 52.dp, textStyle = StoicType.ButtonSmall, shape = StoicShapes.ButtonLarge,
-                    trailingIcon = StoicIcons.Arrow,
+                    color = StoicButtonColor.Sage,
+                    height = 56.dp,
+                    trailingIcon = StoicIcons.kit(KitIcon.Forward, 20f, 2.28f),
                 )
             }
         }
@@ -134,131 +180,161 @@ fun OnboardingScreen(onDone: () -> Unit, startOnLastPage: Boolean = false) {
 
 @Composable
 private fun PageContent(page: OnboardingPage) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()) // small phones / large fonts
-            .padding(horizontal = StoicSpacing.ScreenHorizontal)
-            .padding(top = 23.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(23.dp),
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(304.dp).clip(StoicShapes.Illustration).background(StoicColors.Tint),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Figma's illustrations are 338×304 with absolute positions, centred in the panel.
-            Box(Modifier.size(338.dp, 304.dp), content = page.illustration)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(page.overline, style = StoicType.OverlineWide, color = StoicColors.Accent)
-            Text(page.title, style = StoicType.OnboardingTitle, color = StoicColors.Ink, modifier = Modifier.semantics { heading() })
-            Text(page.body, style = StoicType.OnboardingBody, color = StoicColors.Muted)
-        }
-    }
-}
-
-// ---- Illustrations (positions in Figma's 338×304 box) -----------------------------------------
-
-private fun Modifier.at(x: Dp, y: Dp) = this.offset(x, y)
-
-/** A card with Figma's 1 dp illustration border. */
-private fun Modifier.card(x: Dp, y: Dp, w: Dp, h: Dp, shape: androidx.compose.ui.graphics.Shape, fill: androidx.compose.ui.graphics.Color) =
-    this.at(x, y).size(w, h).clip(shape).background(fill).border(1.dp, StoicColors.IllustrationBorder, shape)
-
-/** 01: a recording card with a viewfinder, a camera badge and the shutter. */
-@Composable
-private fun RecordingIllustration() {
-    Box(Modifier.card(44.dp, 45.dp, 250.dp, 210.dp, StoicShapes.Illustration, StoicColors.IllustrationCard)) {
-        Box(Modifier.at(14.dp, 14.dp).size(220.dp, 126.dp).clip(StoicShapes.IllustrationInner).background(StoicColors.IllustrationFill)) {
-            Icon(StoicIcons.Crop, null, tint = StoicColors.IllustrationCrop, modifier = Modifier.at(60.dp, 13.dp).size(100.dp))
-            Box(Modifier.at(10.dp, 10.dp).size(31.dp, 24.dp).clip(StoicShapes.IllustrationTile).background(StoicColors.IllustrationBadge)) {
-                Icon(StoicIcons.VideoCamera, null, tint = StoicColors.Accent, modifier = Modifier.at(7.dp, 3.dp).size(17.dp))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // A large system font needs more room for the text: the picture gives way first (down to
+        // 300 dp / the font scale), so the text isn't cut off at the dots (README 8.13).
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val pictureHeight = (maxHeight - TextRoom * fontScale).coerceIn(PictureLowest / fontScale, PictureTallest)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { // short screens, large fonts
+            Box(
+                Modifier
+                    .padding(top = 16.dp)
+                    .fillMaxWidth()
+                    .height(pictureHeight)
+                    .drawBehind { drawPictureLight() }
+                    .clearAndSetSemantics {}, // a picture only: the title says it
+                contentAlignment = Alignment.Center,
+                content = page.picture,
+            )
+            Column(Modifier.padding(start = StoicSpacing.FormHorizontal, end = StoicSpacing.FormHorizontal, top = 8.dp, bottom = 16.dp)) {
+                Text(page.label, style = StoicType.RowTitleStrong, color = StoicColors.Accent)
+                Text(
+                    page.title,
+                    style = StoicType.OnboardingTitle,
+                    color = StoicColors.Ink,
+                    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                )
+                Text(page.body, style = StoicType.OnboardingBody, color = StoicColors.Soft, modifier = Modifier.padding(top = 14.dp))
             }
         }
-        Text("Start recording", style = StoicType.CaptionMedium, color = StoicColors.Accent, modifier = Modifier.at(13.dp, 163.dp))
-        Box(Modifier.at(105.dp, 149.dp).size(38.dp).border(1.4.dp, StoicColors.Accent, StoicShapes.Pill))
-        Box(Modifier.at(110.dp, 154.dp).size(28.dp).clip(StoicShapes.Pill).background(StoicColors.Accent))
     }
 }
 
-/** 02: a 9:16 story card in front of a tilted second one. */
+/** The sage light behind the picture: an ellipse 52% × 46% of the box, a little right of the middle. */
+private fun DrawScope.drawPictureLight() {
+    val centre = Offset(size.width * 0.52f, size.height * 0.5f)
+    val rx = size.width * 0.52f
+    val ry = size.height * 0.46f
+    if (rx <= 0f || ry <= 0f) return
+    val squeeze = ry / rx
+    scale(1f, squeeze, pivot = centre) {
+        drawCircle(Brush.radialGradient(*StoicSurfaces.FirstLaunchLight.toTypedArray(), center = centre, radius = rx), rx, centre)
+    }
+}
+
+// ---- Pictures ---------------------------------------------------------------------------------
+
+/** 1 (drawn): the 3D hourglass, 386 × 262 at 390 wide. Decoration, not the logo. */
 @Composable
-private fun TimelapseIllustration() {
-    // The back card: 114×176 turned −10° inside its 142.8×193.1 bounds at (65, 39.2).
-    Box(Modifier.at(65.dp, 39.2.dp).size(142.83.dp, 193.12.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.rotate(-10f).size(114.dp, 176.dp).clip(StoicShapes.IllustrationInner)
-                .background(StoicColors.IllustrationFill).border(1.dp, StoicColors.IllustrationBorder, StoicShapes.IllustrationInner),
+private fun HourglassPicture() {
+    Image(
+        painterResource(R.drawable.progress_hourglass),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.padding(horizontal = 2.dp).fillMaxWidth().aspectRatio(1084f / 736f),
+    )
+}
+
+/** Made-up session for the template cards (never a real one). */
+private val SampleTemplate = TemplateContent(
+    title = "Evening Study", category = "Study", dateLabel = "Nov 14", focusShort = "2h 05m", focusClock = "02:05:00",
+    flipHours = "02", flipMinutes = "05", pauses = 1, breakMinutes = 10,
+)
+
+/**
+ * 2 (not drawn): the time-lapse studio's carousel in small: Halo in the middle with the sage rings,
+ * Film and Flip see-through at the sides, all over a made-up evening desk instead of a photo.
+ */
+@Composable
+private fun TemplatesPicture() {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val centreHeight = min(313.dp, maxHeight - 48.dp)
+        val centreWidth = centreHeight * 9f / 16f
+        val sideHeight = centreHeight * 0.82f
+        val sideWidth = centreWidth * 0.82f
+        val sideShift = centreWidth / 2 + sideWidth / 2 - 2.dp
+        listOf(-1 to VideoTemplate.Film, 1 to VideoTemplate.Flip).forEach { (side, template) ->
+            TemplateCard(
+                template,
+                Modifier
+                    .offset(x = sideShift * side)
+                    .size(sideWidth, sideHeight)
+                    .alpha(StoicSurfaces.CAROUSEL_SIDE_ALPHA)
+                    .clip(RoundedCornerShape(20.dp)),
+            )
+        }
+        val shape = RoundedCornerShape(24.dp)
+        TemplateCard(
+            VideoTemplate.Halo,
+            Modifier
+                .size(centreWidth, centreHeight)
+                .dropShadow(shape, Shadow(radius = 50.dp, color = StoicSurfaces.PlayerShadow, offset = DpOffset(0.dp, 20.dp)))
+                .drawBehind {
+                    // 5 dp faint sage, then 2 dp sage, outside the picture (as the carousel).
+                    fun ring(outset: Dp, color: androidx.compose.ui.graphics.Color) {
+                        val o = outset.toPx()
+                        drawRoundRect(color, Offset(-o, -o), Size(size.width + o * 2, size.height + o * 2), CornerRadius(24.dp.toPx() + o))
+                    }
+                    ring(7.dp, StoicColors.TemplateRing)
+                    ring(2.dp, StoicColors.Accent)
+                }
+                .clip(shape),
         )
     }
-    Box(Modifier.card(119.dp, 40.dp, 126.dp, 212.dp, StoicShapes.GroupCard, StoicColors.Surface)) {
-        Box(Modifier.at(8.dp, 8.dp).size(108.dp, 159.dp).clip(StoicShapes.IllustrationStory).background(StoicColors.StorySky)) {
-            Box(Modifier.at(0.dp, 106.dp).size(108.dp, 53.dp).background(StoicColors.StoryHorizon))
-            Box(Modifier.at(0.dp, 129.dp).size(108.dp, 30.dp).background(StoicColors.StoryGround))
-            Box(Modifier.at(36.dp, 49.dp).size(36.dp).clip(StoicShapes.Pill).background(StoicColors.StoryPlay), contentAlignment = Alignment.Center) {
-                Icon(StoicIcons.Play, null, tint = StoicColors.Accent, modifier = Modifier.size(16.dp))
-            }
-            Text("Evening study", style = StoicType.CaptionStrong, color = StoicColors.StoryInk, modifier = Modifier.at(20.dp, 113.dp))
-            Text("2h 00m", style = StoicType.IllustrationValue, color = StoicColors.StoryInk, modifier = Modifier.at(24.dp, 129.dp))
-        }
-        Text("9:16 Story", style = StoicType.CaptionStrong, color = StoicColors.Accent, modifier = Modifier.at(11.dp, 182.dp))
-        Icon(StoicIcons.ShareSmall, null, tint = StoicColors.Accent, modifier = Modifier.at(98.dp, 180.dp).size(15.dp))
-    }
 }
 
-/** 03: an example group leaderboard (illustration only: these people aren't real users). */
+/** A template drawn by the export's own painter over the made-up desk. */
 @Composable
-private fun LeaderboardIllustration() {
-    Box(Modifier.card(38.dp, 47.dp, 262.dp, 200.dp, StoicShapes.ProfileCard, StoicColors.Surface)) {
-        Text("Night Owls", style = StoicType.SectionTitle, color = StoicColors.Ink, modifier = Modifier.at(15.dp, 15.dp))
-        Text("May 18–24", style = StoicType.CaptionMedium, color = StoicColors.Muted, modifier = Modifier.at(190.dp, 22.dp))
-        RankRow(52.dp, "01", "Leo", "32h 15m", highlighted = true)
-        RankRow(95.dp, "02", "Maya", "30h 10m")
-        Box(Modifier.at(19.dp, 134.dp).size(222.dp, 1.dp).background(StoicColors.IllustrationBorder))
-        RankRow(138.dp, "03", "Priya", "27h 45m")
-        Text("Group leaderboard", style = StoicType.CaptionMedium, color = StoicColors.Muted, modifier = Modifier.at(14.dp, 178.dp))
-    }
-}
-
-@Composable
-private fun RankRow(y: Dp, rank: String, name: String, time: String, highlighted: Boolean = false) {
+private fun TemplateCard(template: VideoTemplate, modifier: Modifier) {
     Box(
-        Modifier.at(11.dp, y).size(238.dp, 37.dp).clip(StoicShapes.IllustrationTile)
-            .background(if (highlighted) StoicColors.Tint else androidx.compose.ui.graphics.Color.Transparent),
+        modifier
+            .background(Brush.verticalGradient(*StoicSurfaces.FirstLaunchScene.toTypedArray()))
+            .drawBehind {
+                val lamp = Offset(size.width * 0.72f, size.height * 0.2f)
+                drawCircle(Brush.radialGradient(*StoicSurfaces.FirstLaunchLamp.toTypedArray(), center = lamp, radius = size.width * 0.7f), size.width * 0.7f, lamp)
+            },
     ) {
-        Text(rank, style = StoicType.CaptionMedium, color = StoicColors.Muted, modifier = Modifier.at(10.dp, 11.dp))
-        Text(name, style = StoicType.IllustrationRow, color = StoicColors.Ink, modifier = Modifier.at(39.dp, 10.dp))
-        // Figma left-aligns the times at x 177–178; right-aligned at 11 from the edge looks the same.
-        Text(time, style = StoicType.IllustrationRowMedium, color = StoicColors.Accent, modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 11.dp))
+        TemplateOverlay(template, SampleTemplate, Modifier.fillMaxSize())
     }
 }
 
-/** 04: an example week of focus (Friday is the best day). */
+/** 3 (not drawn): Ranks' podium with made-up friends (not the drawings' names); "you" are second, in sage. */
 @Composable
-private fun ProgressIllustration() {
-    Box(Modifier.card(37.dp, 47.dp, 264.dp, 200.dp, StoicShapes.ProfileCard, StoicColors.Surface)) {
-        Text("FOCUS TIME", style = StoicType.IllustrationOverline, color = StoicColors.Accent, modifier = Modifier.at(15.dp, 15.dp))
-        Text("24h 40m", style = StoicType.IllustrationNumber, color = StoicColors.Ink, modifier = Modifier.at(14.dp, 31.dp))
-        Text("May 18–24", style = StoicType.CaptionMedium, color = StoicColors.Muted, modifier = Modifier.at(190.dp, 20.dp))
-        Box(Modifier.at(15.dp, 80.dp).size(232.dp, 97.dp)) {
-            listOf(9.dp, 41.dp, 73.dp).forEach { y -> Box(Modifier.at(0.dp, y).size(232.dp, 1.dp).background(StoicColors.IllustrationBorder)) }
-            // Bar heights from Figma; all end at y 73.
-            val heights = listOf(2f, 32f, 24f, 40f, 64f, 21.36f, 16f)
-            heights.forEachIndexed { i, h ->
-                val x = (7 + 33 * i).dp
-                Box(
-                    Modifier.at(x, (73 - h).dp).size(19.dp, h.dp).clip(StoicShapes.StepDot)
-                        .background(if (i == 4) StoicColors.Accent else StoicColors.IllustrationBar),
-                )
-                Box(Modifier.at(x, 80.dp).width(19.dp), contentAlignment = Alignment.TopCenter) {
-                    Text("MTWTFSS"[i].toString(), style = StoicType.AxisTall, color = StoicColors.Muted)
-                }
-            }
+private fun PodiumPicture() {
+    Podium(
+        listOf(
+            PodiumPlace("sample-ana", "Ana", "A", "26h 10m", 1, 94_200, false, ""),
+            PodiumPlace("sample-you", "You", null, "22h 35m", 2, 81_300, true, ""),
+            PodiumPlace("sample-ben", "Ben", "B", "18h 50m", 3, 67_800, false, ""),
+        ),
+        Modifier.padding(horizontal = StoicSpacing.FormHorizontal),
+    )
+}
+
+/** 4 (not drawn): a made-up week on Progress's tubes, Friday the best day and picked. */
+@Composable
+private fun WeekPicture() {
+    val hours = listOf(3.08f, 4.17f, 2.17f, 4.42f, 6.33f, 1.67f, 3.0f)
+    val times = listOf("3h 05m", "4h 10m", "2h 10m", "4h 25m", "6h 20m", "1h 40m", "3h 00m")
+    val tubes = hours.mapIndexed { i, h ->
+        TubeData(
+            fraction = (h / 6f).coerceAtMost(1f),
+            bubble = times[i],
+            description = "",
+            label = "MTWTFSS"[i].toString(),
+            best = i == 4,
+            current = i == 6,
+        )
+    }
+    StoicCard(Modifier.padding(horizontal = StoicSpacing.FormHorizontal), tinted = true, rim = true, spacing = 8.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Focus time", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f))
+            Text("24h 50m", style = StoicType.MetricValue, color = StoicColors.Accent)
         }
-        Text("6 active days", style = StoicType.CaptionStrong, color = StoicColors.Accent, modifier = Modifier.at(14.dp, 179.dp))
+        FocusTubes(tubes, picked = 4, onPick = {}, description = "")
     }
 }
 
-@Preview(widthDp = 390, heightDp = 846)
+@Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun OnboardingPreview() = StoicTheme { OnboardingScreen(onDone = {}) }

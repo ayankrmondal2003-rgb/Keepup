@@ -67,3 +67,48 @@ private fun monthName(day: java.time.LocalDate): String =
 
 /** Under the name on Profile: where the name shows (Part C step 15a). */
 fun profileNameNote(inGroups: Boolean): String = if (inGroups) "Shown in your study groups" else "Only on this phone"
+
+/**
+ * The freeze line on the weekly streak card (drawing 05), as a title and a quieter line: "1 streak
+ * freeze left in December" / "It can save a missed day", or "December's freeze saved Dec 22" /
+ * "Next one in January".
+ */
+fun freezeStatusLines(usedOn: java.time.LocalDate?, today: java.time.LocalDate): Pair<String, String> {
+    val (title, line) = freezeStatus(usedOn, today).split(" · ", limit = 2)
+    return title to line.replaceFirstChar { it.uppercaseChar() }
+}
+
+/** The recap box on Profile (drawing 05b): a big word or number, a title and a line. */
+data class RecapBoxUi(val big: String, val title: String, val line: String)
+
+/**
+ * What Profile's recap box shows of the recaps that are ready ([periods], newest first, as
+ * `RecapCalculator.available` gives them): a fresh weekly wrap first ("Week" / "Your week in
+ * focus"), then this year's Year in Focus ("2026"), then the newest month ("Dec" / "December so
+ * far"), then an older year. Null when nothing is ready (no box).
+ */
+fun profileRecapBox(periods: List<com.ayan.keepup.domain.usecase.RecapPeriod>, today: java.time.LocalDate, freshWrap: Boolean): RecapBoxUi? {
+    val years = periods.filterIsInstance<com.ayan.keepup.domain.usecase.RecapPeriod.Year>()
+    val month = periods.filterIsInstance<com.ayan.keepup.domain.usecase.RecapPeriod.Month>().firstOrNull()
+    val thisYear = years.firstOrNull { it.year == today.year }
+    return when {
+        freshWrap -> RecapBoxUi("Week", "Your week in focus", "Ready to share")
+        thisYear != null -> RecapBoxUi(thisYear.year.toString(), "Year in Focus", "Your recap is ready")
+        month != null -> {
+            val name = month.month.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            val current = month.month.year == today.year && month.month.monthValue == today.monthValue
+            RecapBoxUi(name.take(3), if (current) "$name so far" else "$name ${month.month.year}", "As story cards to share")
+        }
+        years.isNotEmpty() -> RecapBoxUi(years.first().year.toString(), "Year in Focus", "Your recap is ready")
+        else -> null
+    }
+}
+
+/** The journey box on Profile (drawing 05): "Day" / "47" / "of JEE prep" / "36 days to go"; [day] null once it is over. */
+data class JourneyBoxUi(val day: Int?, val name: String, val line: String)
+
+/** Under "Trophy case" on Profile: "4 badges · 6 records", or what earns the first one. */
+fun trophyLine(badges: Int, records: Int): String = when {
+    badges == 0 && records == 0 -> "Badges for your first session, hours and streaks"
+    else -> "$badges ${if (badges == 1) "badge" else "badges"} · $records ${if (records == 1) "record" else "records"}"
+}

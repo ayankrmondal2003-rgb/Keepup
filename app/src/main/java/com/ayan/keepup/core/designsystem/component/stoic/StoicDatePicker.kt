@@ -1,19 +1,21 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,9 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -32,7 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
@@ -62,44 +62,63 @@ fun StoicDatePickerDialog(
     var picked by rememberSaveable { mutableLongStateOf(initial.coerceIn(allowed).toEpochDay()) }
     var month by rememberSaveable { mutableLongStateOf(YearMonth.from(initial.coerceIn(allowed)).monthIndex()) }
     val shown = YearMonth.of((month / 12).toInt(), (month % 12).toInt() + 1)
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
-            Text(title, style = StoicType.SectionTitle, color = StoicColors.Ink)
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(MONTH.format(shown), style = StoicType.RowTitle, color = StoicColors.Ink, modifier = Modifier.weight(1f))
-                MonthButton("Previous month", enabled = shown > YearMonth.from(allowed.start), mirrored = false) { month -= 1 }
-                MonthButton("Next month", enabled = shown < YearMonth.from(allowed.endInclusive), mirrored = true) { month += 1 }
+    StoicDialogFrame(onDismiss) {
+        Text(title, style = StoicType.PageTitle, color = StoicColors.Ink)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(MONTH.format(shown), style = StoicType.RowTitle, color = StoicColors.Ink, modifier = Modifier.weight(1f))
+            MonthButton("Previous month", enabled = shown > YearMonth.from(allowed.start), mirrored = false) { month -= 1 }
+            Spacer(Modifier.width(8.dp))
+            MonthButton("Next month", enabled = shown < YearMonth.from(allowed.endInclusive), mirrored = true) { month += 1 }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                Text(day, style = StoicType.Caption, color = StoicColors.Soft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             }
-            Spacer(Modifier.height(6.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        // Weeks start on Monday: blank cells before the 1st, then every day of the month.
+        val offset = shown.atDay(1).dayOfWeek.value - 1
+        val cells = List(offset) { null } + (1..shown.lengthOfMonth()).map { shown.atDay(it) }
+        cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                    Text(day, style = StoicType.Caption, color = StoicColors.Soft, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                }
+                week.forEach { day -> DayCell(day, day?.toEpochDay() == picked, day == today, day != null && day in allowed, Modifier.weight(1f)) { picked = it.toEpochDay() } }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
             }
-            Spacer(Modifier.height(4.dp))
-            // Weeks start on Monday: blank cells before the 1st, then every day of the month.
-            val offset = shown.atDay(1).dayOfWeek.value - 1
-            val cells = List(offset) { null } + (1..shown.lengthOfMonth()).map { shown.atDay(it) }
-            cells.chunked(7).forEach { week ->
-                Row(Modifier.fillMaxWidth()) {
-                    week.forEach { day -> DayCell(day, day?.toEpochDay() == picked, day == today, day != null && day in allowed, Modifier.weight(1f)) { picked = it.toEpochDay() } }
-                    repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
-                StoicButton(confirmText, { onConfirm(LocalDate.ofEpochDay(picked)) }, Modifier.weight(1f))
-            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StoicButton("Cancel", onDismiss, Modifier.weight(1f), color = StoicButtonColor.Dark)
+            StoicButton(confirmText, { onConfirm(LocalDate.ofEpochDay(picked)) }, Modifier.weight(1f))
         }
     }
 }
 
-/** One day: a 36 dp circle in a square cell; dark when picked, ringed when it is today. */
+/**
+ * One day: a 36 dp circle in its cell; dark when picked, ringed when it is today. The whole cell
+ * takes the touch (48 dp tall on the screen); the press shade shows on the circle only.
+ */
 @Composable
 private fun DayCell(day: LocalDate?, picked: Boolean, today: Boolean, enabled: Boolean, modifier: Modifier, onPick: (LocalDate) -> Unit) {
-    Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .height(StoicSpacing.MinTouchTarget)
+            .then(
+                if (day == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clickable(enabled = enabled, role = Role.Button, interactionSource = interaction, indication = null) { onPick(day) }
+                        .semantics {
+                            contentDescription = DAY.format(day)
+                            selected = picked
+                        }
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
         if (day == null) return@Box
         Box(
             Modifier
@@ -107,11 +126,7 @@ private fun DayCell(day: LocalDate?, picked: Boolean, today: Boolean, enabled: B
                 .clip(StoicShapes.Pill)
                 .then(if (picked) Modifier.background(StoicColors.Accent) else Modifier)
                 .then(if (today && !picked) Modifier.border(1.dp, StoicColors.Accent, StoicShapes.Pill) else Modifier)
-                .clickable(enabled = enabled, role = Role.Button) { onPick(day) }
-                .semantics {
-                    contentDescription = DAY.format(day)
-                    selected = picked
-                },
+                .indication(interaction, LocalIndication.current),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -127,26 +142,15 @@ private fun DayCell(day: LocalDate?, picked: Boolean, today: Boolean, enabled: B
     }
 }
 
-/** ‹ or ›: a 36 dp round button (white 8%, 48 dp touch area), as the pushed pages' back button. */
+/** ‹ or ›: the round glass button the pushed pages use for Back (48 dp), faded when there is no month that way. */
 @Composable
 private fun MonthButton(label: String, enabled: Boolean, mirrored: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(StoicShapes.Pill)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.35f),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(36.dp).clip(StoicShapes.Pill).background(StoicColors.RoundButton), contentAlignment = Alignment.Center) {
-            Icon(
-                StoicIcons.Back,
-                contentDescription = label,
-                tint = StoicColors.Ink,
-                modifier = Modifier.size(16.dp).graphicsLayer { if (mirrored) scaleX = -1f },
-            )
-        }
-    }
+    RoundIconButton(
+        StoicIcons.kit(if (mirrored) KitIcon.Next else KitIcon.Back, 20f, 1.6f),
+        contentDescription = label,
+        onClick = onClick,
+        enabled = enabled,
+    )
 }
 
 private fun YearMonth.monthIndex(): Long = year * 12L + (monthValue - 1)

@@ -68,7 +68,7 @@ class ProgressStillActivity : ComponentActivity() {
         )
         val wrap = WrapOfferUi(0, "Your week in focus", "16h 00m of focus · see your story cards")
         setContent {
-            StoicTheme {
+            StoicTheme(uiScale = stillUiScale()) {
                 val space = rememberTabBarSpace()
                 Box(Modifier.fillMaxSize().stoicPage()) {
                     CompositionLocalProvider(LocalTabBarSpace provides space.pageSpace) {

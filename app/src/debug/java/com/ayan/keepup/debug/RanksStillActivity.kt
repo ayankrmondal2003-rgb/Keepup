@@ -78,7 +78,7 @@ class RanksStillActivity : ComponentActivity() {
         }
         val actions = RanksActions({}, {}, {}, {}, {}, {}, {})
         setContent {
-            StoicTheme {
+            StoicTheme(uiScale = stillUiScale()) {
                 val space = rememberTabBarSpace()
                 Box(Modifier.fillMaxSize().stoicPage()) {
                     CompositionLocalProvider(LocalTabBarSpace provides space.pageSpace) {

@@ -22,8 +22,9 @@ import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
 
 /**
- * A milestone's badge (T4/T6): a sage-tinted circle with a sage ring and the badge's text ("1st",
- * "10h", "7"), or a star for a record ([badge] empty). Not earned yet: a faint ring, muted text.
+ * A milestone's badge (T4/T6; README 6: 42 dp, sage 10% fill, a 2 dp sage ring): the badge's text
+ * ("1st", "10h", "7") in white, or a sage star for a record ([badge] empty). Not earned yet: a
+ * faint white ring, muted text.
  */
 @Composable
 fun BadgeRing(
@@ -31,7 +32,7 @@ fun BadgeRing(
     size: Dp,
     modifier: Modifier = Modifier,
     earned: Boolean = true,
-    ring: Dp = 1.5.dp,
+    ring: Dp = 2.dp,
     textStyle: TextStyle = StoicType.RowTitleSmall,
 ) {
     Box(
@@ -42,9 +43,11 @@ fun BadgeRing(
             .border(ring, if (earned) StoicColors.Accent else StoicColors.BadgeRingOff, StoicShapes.Pill),
         contentAlignment = Alignment.Center,
     ) {
-        val color = if (earned) StoicColors.Accent else StoicColors.Muted
-        if (badge.isEmpty()) Icon(StoicIcons.Star, contentDescription = null, tint = color, modifier = Modifier.size(size * 0.43f))
-        else Text(badge, style = textStyle, color = color, maxLines = 1, softWrap = false)
+        if (badge.isEmpty()) {
+            Icon(StoicIcons.Star, contentDescription = null, tint = if (earned) StoicColors.Accent else StoicColors.Muted, modifier = Modifier.size(size * 0.43f))
+        } else {
+            Text(badge, style = textStyle, color = if (earned) StoicColors.Ink else StoicColors.Muted, maxLines = 1, softWrap = false)
+        }
     }
 }
 

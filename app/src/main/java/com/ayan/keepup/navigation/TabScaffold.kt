@@ -1,5 +1,9 @@
 package com.ayan.keepup.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,36 +30,57 @@ import com.ayan.keepup.feature.alerts.AlertBannerHost
 enum class StoicTab { Progress, Ranks, Record, Studio, Profile }
 
 /**
- * Frame for the tab pages (Momentum, README 8.7): the page fills the whole window on the glow
- * and the floating bar sits over it, with the page fading into the background under the bar.
- * Pages leave the bar's room free at the bottom ([LocalTabBarSpace]; [content] gets it as
- * padding too). News from the user's study groups slides in over the page as a banner (step 16).
+ * Frame for a tab page (Momentum, README 8.7): the page fills the whole window on the glow and
+ * leaves the floating bar's room free at the bottom ([LocalTabBarSpace]; [content] gets it as
+ * padding too). The bar itself is not part of the page: [TabChrome] draws it once over all the
+ * tab pages, so it stays still while the pages change under it.
  */
 @Composable
-fun TabScaffold(
-    selected: StoicTab,
-    onSelect: (StoicTab) -> Unit,
-    content: @Composable (PaddingValues) -> Unit,
-) {
+fun TabPage(content: @Composable (PaddingValues) -> Unit) {
     val space = rememberTabBarSpace()
     Box(Modifier.fillMaxSize().stoicPage()) {
         CompositionLocalProvider(LocalTabBarSpace provides space.pageSpace) {
             content(PaddingValues(bottom = space.pageSpace))
         }
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(space.fadeHeight)
-                .background(Brush.verticalGradient(*StoicSurfaces.NavFade.toTypedArray())),
-        )
-        StoicNavBar(
-            items = StoicTabs,
-            selectedIndex = selected.ordinal,
-            onSelect = { onSelect(StoicTab.entries[it]) },
-            modifier = Modifier.align(Alignment.BottomCenter),
-            bottom = space.bottom,
-        )
-        AlertBannerHost(onRanks = selected == StoicTab.Ranks, onOpenRanks = { onSelect(StoicTab.Ranks) })
     }
 }
+
+/**
+ * What lies over the tab pages: the fade into the background under the bar, the floating bar, and
+ * news from the user's study groups sliding in at the top as a banner (step 16). It fades away
+ * while a pushed page or Record is open ([visible] false), keeping [selected] for the way back.
+ */
+@Composable
+fun TabChrome(visible: Boolean, selected: StoicTab, onSelect: (StoicTab) -> Unit, modifier: Modifier = Modifier) {
+    val space = rememberTabBarSpace()
+    Box(modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(CHROME_IN_MS)),
+            exit = fadeOut(tween(CHROME_OUT_MS)),
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(space.fadeHeight)
+                        .background(Brush.verticalGradient(*StoicSurfaces.NavFade.toTypedArray())),
+                )
+                StoicNavBar(
+                    items = StoicTabs,
+                    selectedIndex = selected.ordinal,
+                    onSelect = { onSelect(StoicTab.entries[it]) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    bottom = space.bottom,
+                )
+            }
+        }
+        // Banners only over a tab page: leaving it counts the one on screen as shown.
+        if (visible) AlertBannerHost(onRanks = selected == StoicTab.Ranks, onOpenRanks = { onSelect(StoicTab.Ranks) })
+    }
+}
+
+private const val CHROME_IN_MS = 200
+private const val CHROME_OUT_MS = 120

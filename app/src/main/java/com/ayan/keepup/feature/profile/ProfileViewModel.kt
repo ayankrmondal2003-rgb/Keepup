@@ -23,7 +23,6 @@ import com.ayan.keepup.domain.usecase.RecapCalculator
 import com.ayan.keepup.domain.usecase.Trophies
 import com.ayan.keepup.domain.usecase.RecapPeriod
 import com.ayan.keepup.domain.usecase.WeeklyWrap
-import com.ayan.keepup.feature.recap.recapsLinkSubtitle
 import com.ayan.keepup.domain.usecase.TrophyCase
 import com.ayan.keepup.core.util.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -61,24 +60,27 @@ data class ProfileUi(
     val metrics: List<Pair<String, String>>,
     val streakTitle: String,
     val streakSubtitle: String,
-    val streakPill: String,
+    /** Days of the streak's current 7-day stretch (the seven small tubes): 0…7. */
+    val streakDays: Int,
     /** The 3 newest sessions. */
     val recent: List<StudioClip>,
-    /** The journey card (T4): "Day 47 of JEE prep" / "32 days to go", or "Start a journey". */
-    val journeyTitle: String = "Start a journey",
-    val journeySubtitle: String = "Count the days to an exam or goal",
+    /** The journey box (T4): "Day 47 of JEE prep" / "32 days to go"; null = no journey ("Start a journey"). */
+    val journey: JourneyBoxUi? = null,
     /** The trophy case card (T6): badges and records. */
     val trophies: Trophies? = null,
-    /** The recaps card's line (T9): "Your Year in Focus 2026 is ready"; null = no recap yet (no card). */
-    val recapsSubtitle: String? = null,
+    /** The recap box (T9): "2026" / "Year in Focus" / "Your recap is ready"; null = no recap yet (no box). */
+    val recapBox: RecapBoxUi? = null,
     /** The weekly streak row (T7): "4-week streak" / "1 more focus day this week to keep it" / "2 / 3". */
     val weeklyTitle: String = weeklyStreakTitle(0),
     val weeklySubtitle: String = "",
     val weeklyPill: String = weeklyStreakPill(0, UserSettings.DEFAULT_WEEKLY_STREAK_TARGET),
+    /** The weekly streak's bar: focus days this week of the target. */
+    val weeklyDone: Int = 0,
+    val weeklyTarget: Int = UserSettings.DEFAULT_WEEKLY_STREAK_TARGET,
     /** Shown instead of the daily streak row while yesterday can still be saved with a freeze (T7). */
     val freezeOffer: FreezeOfferUi? = null,
-    /** The card's last line about this month's streak freeze. */
-    val freezeStatus: String = "",
+    /** The card's last row about this month's streak freeze: "1 streak freeze left in December" / "It can save a missed day". */
+    val freezeStatus: Pair<String, String> = "" to "",
 )
 
 /** "Save your 5-day streak" + why, for [day] (yesterday). */
@@ -142,29 +144,34 @@ class ProfileViewModel @Inject constructor(
             ),
             streakTitle = streakTitle(all.currentStreak),
             streakSubtitle = streakSubtitle(all.currentStreak, studiedToday),
-            streakPill = streakPill(all.currentStreak),
+            streakDays = weekProgress(all.currentStreak),
             recent = list.sortedByDescending { it.startTimeMillis }.take(RECENT).map { studioClip(it, null, zone) },
             trophies = trophyCase.of(list, day, zone, frozen),
-            recapsSubtitle = recaps.available(list, day, zone).takeIf { it.isNotEmpty() || freshWrap }?.let { recapsLinkSubtitle(it, day, freshWrap) },
+            recapBox = profileRecapBox(recaps.available(list, day, zone), day, freshWrap),
             weeklyTitle = weeklyStreakTitle(streak.weeks),
             weeklySubtitle = weeklyStreakSubtitle(streak.weeks, streak.daysThisWeek, streak.weeklyTarget, streak.daysStillPossible),
             weeklyPill = weeklyStreakPill(streak.daysThisWeek, streak.weeklyTarget),
+            weeklyDone = minOf(streak.daysThisWeek, streak.weeklyTarget),
+            weeklyTarget = streak.weeklyTarget,
             freezeOffer = streak.freezeOffer?.let { FreezeOfferUi(it.day, freezeOfferTitle(it.streak), freezeOfferBody(it.day)) },
-            freezeStatus = freezeStatus(streak.freezeUsedThisMonth, day),
+            freezeStatus = freezeStatusLines(streak.freezeUsedThisMonth, day),
         ).withJourney(journey, day)
     }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The journey card's two lines: today's day and the countdown (or the start date). */
+    /** The journey box: today's day, the name and the countdown (or the start date). */
     private fun ProfileUi.withJourney(journey: Journey?, today: LocalDate): ProfileUi {
         if (journey == null) return this
         val stamp = journey.stampOn(today)
         return copy(
-            journeyTitle = stamp?.dayLine ?: journey.name,
-            journeySubtitle = when {
-                stamp == null -> "The exam date has passed"
-                stamp.countdown != null -> stamp.countdown!!
-                else -> "Started ${STARTED.format(journey.startDate)}"
-            },
+            journey = JourneyBoxUi(
+                day = stamp?.day,
+                name = journey.name,
+                line = when {
+                    stamp == null -> "The exam date has passed"
+                    stamp.countdown != null -> stamp.countdown!!
+                    else -> "Started ${STARTED.format(journey.startDate)}"
+                },
+            ),
         )
     }
 

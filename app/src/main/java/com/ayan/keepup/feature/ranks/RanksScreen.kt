@@ -1,5 +1,7 @@
 package com.ayan.keepup.feature.ranks
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
+import com.ayan.keepup.core.designsystem.component.stoic.rememberBreath
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -52,12 +54,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.CloseButton
 import com.ayan.keepup.core.designsystem.component.stoic.ContentCard
-import com.ayan.keepup.core.designsystem.component.stoic.HeroCard
 import com.ayan.keepup.core.designsystem.component.stoic.HeadingLink
 import com.ayan.keepup.core.designsystem.component.stoic.HeadingNote
 import com.ayan.keepup.core.designsystem.component.stoic.Podium
@@ -76,10 +76,9 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTextInputDialog
 import com.ayan.keepup.core.designsystem.component.stoic.avatarColors
 import com.ayan.keepup.core.designsystem.component.stoic.drawHatch
-import com.ayan.keepup.core.designsystem.component.stoic.sheetSurface
+import com.ayan.keepup.core.designsystem.component.stoic.StoicDialogFrame
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
-import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
@@ -171,7 +170,8 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
         RanksDialog.CREATE -> StoicTextInputDialog(
             title = "New group",
             label = "Group name",
-            placeholder = "Night Owls",
+            // A made-up example ("Night Owls" is a sample name in the Momentum drawings).
+            placeholder = "e.g. Exam buddies",
             confirmText = "Create",
             maxLength = Group.MAX_NAME_LENGTH,
             helper = whoSeesWhat(state.myName, state.myPrivate),
@@ -318,7 +318,7 @@ private fun GroupCard(group: Group, week: String, focusing: List<FocusingFace>, 
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClickLabel = "Your groups", onClick = actions.onOpenGroups)
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = StoicSpacing.MinTouchTarget),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -332,7 +332,7 @@ private fun GroupCard(group: Group, week: String, focusing: List<FocusingFace>, 
                     )
                     Icon(StoicIcons.Down, contentDescription = null, tint = StoicColors.Soft)
                 }
-                Text(groupLine(group.memberCount, week), style = StoicType.Label, color = StoicColors.Soft, maxLines = 1)
+                Text(groupLine(group.memberCount, week), style = StoicType.Label, color = StoicColors.Soft, maxLines = 2)
             }
             StoicButton(
                 "Invite",
@@ -379,14 +379,19 @@ private fun GroupCard(group: Group, week: String, focusing: List<FocusingFace>, 
 
 private const val MAX_FACES = 4
 
-/** The sage dot with its soft ring: someone is focusing now. */
+/**
+ * The sage dot with its soft ring: someone is focusing now. The ring breathes (README 9): it
+ * swells from 2 to 4 dp and back every 1.8 s; with animations off it stays at the drawn 4 dp.
+ */
 @Composable
 private fun LiveDot() {
+    val breath = rememberBreath()
     Box(
         Modifier
             .size(8.dp)
             .drawBehind {
-                drawCircle(StoicColors.LiveDotRing, radius = size.minDimension / 2 + 4.dp.toPx())
+                val b = breath.value
+                drawCircle(StoicColors.LiveDotRing, radius = size.minDimension / 2 + (2f + 2f * b).dp.toPx(), alpha = 0.6f + 0.4f * b)
                 drawCircle(StoicColors.LiveDot)
             },
     )
@@ -400,7 +405,7 @@ private fun Face(face: FocusingFace, onOpenMember: (String) -> Unit, modifier: M
         modifier
             .clip(RoundedCornerShape(16.dp))
             .then(if (face.isMe) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Cheer or nudge") { onOpenMember(face.uid) })
-            .heightIn(min = 48.dp)
+            .heightIn(min = StoicSpacing.MinTouchTarget)
             .clearAndSetSemantics { contentDescription = "$name, ${faceTimeText(face.todaySeconds)}" },
         horizontalArrangement = Arrangement.spacedBy(13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -662,14 +667,11 @@ internal fun MemberDialog(member: GroupMember, state: RanksUiState, onCheer: () 
     val cheered = state.sent(NoteType.CHEER, member.uid)
     val nudged = state.sent(NoteType.NUDGE, member.uid)
     val canNudge = state.account?.uid?.let { Nudges.canNudge(member, it, live.today, now) } == true
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    StoicDialogFrame(onDismiss) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Initial(member.name, 56.dp, uid = member.uid, ring = if (focusing) StoicColors.Accent else null)
-            Spacer(Modifier.height(10.dp))
-            Text(member.name, style = StoicType.SectionTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(12.dp))
+            Text(member.name, style = StoicType.PageTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(memberStatsText(weekSeconds, todaySeconds, member.isPrivate), style = StoicType.Body, color = StoicColors.Muted, textAlign = TextAlign.Center)
             if (focusing) {
@@ -694,7 +696,7 @@ internal fun MemberDialog(member: GroupMember, state: RanksUiState, onCheer: () 
                     .fillMaxWidth()
                     .padding(top = 6.dp)
                     .clickable(role = Role.Button, onClick = onDismiss)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = StoicSpacing.MinTouchTarget)
                     .padding(vertical = 16.dp),
             )
         }
@@ -707,13 +709,13 @@ internal fun GoalDialog(group: Group, onSave: (Int) -> Unit, onDismiss: () -> Un
     val start = if (group.weeklyGoalHours > 0) group.weeklyGoalHours else GroupGoals.suggested(group.memberCount)
     var hours by rememberSaveable { mutableIntStateOf(start) }
     val step = GroupGoals.STEP_HOURS
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
-            Text("Group goal", style = StoicType.SectionTitle, color = StoicColors.Ink)
+    StoicDialogFrame(onDismiss) {
+        Column(Modifier.fillMaxWidth()) {
+            Text("Group goal", style = StoicType.PageTitle, color = StoicColors.Ink)
             Spacer(Modifier.height(8.dp))
             Text("Hours for the whole group this week. Every member sees it and can change it.", style = StoicType.Body, color = StoicColors.Muted)
             Spacer(Modifier.height(14.dp))
-            HeroCard(spacing = 8.dp) {
+            StoicCard(tinted = true, rim = true, spacing = 8.dp) {
                 StoicStepper(
                     value = "${hours}h",
                     onDown = { hours = (hours - step).coerceAtLeast(step) },
@@ -746,7 +748,7 @@ internal fun GoalDialog(group: Group, onSave: (Int) -> Unit, onDismiss: () -> Un
                         .fillMaxWidth()
                         .padding(top = 8.dp)
                         .clickable(role = Role.Button) { onSave(0) }
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = StoicSpacing.MinTouchTarget)
                         .padding(vertical = 16.dp),
                 )
             }
@@ -849,9 +851,9 @@ internal fun GroupsDialog(
     onLeave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().sheetSurface(StoicShapes.Dialog).padding(20.dp)) {
-            Text("Your groups", style = StoicType.SectionTitle, color = StoicColors.Ink)
+    StoicDialogFrame(onDismiss) {
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            Text("Your groups", style = StoicType.PageTitle, color = StoicColors.Ink)
             Spacer(Modifier.height(8.dp))
             // Up to 10 groups: scrolls when the screen is short.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -898,7 +900,7 @@ internal fun GroupsDialog(
                         .fillMaxWidth()
                         .padding(top = 8.dp)
                         .clickable(role = Role.Button, onClick = onLeave)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = StoicSpacing.MinTouchTarget)
                         .padding(vertical = 16.dp),
                 )
             }
@@ -907,7 +909,7 @@ internal fun GroupsDialog(
 }
 
 private val previewActions = RanksActions({}, {}, {}, {}, {}, {}, {})
-private val previewGroup = Group("g1", "Night Owls", "K7P2QM", memberCount = 6, weeklyGoalHours = 120, goalSetBy = "u1")
+private val previewGroup = Group("g1", "Sample Group", "K7P2QM", memberCount = 6, weeklyGoalHours = 120, goalSetBy = "u1")
 
 @Preview(widthDp = 390, heightDp = 760)
 @Composable
@@ -916,31 +918,32 @@ private fun RanksSignedOutPreview() = StoicTheme { RanksContent(RanksUiState(), 
 @Preview(widthDp = 390, heightDp = 760)
 @Composable
 private fun RanksNoGroupsPreview() = StoicTheme {
-    RanksContent(RanksUiState(account = Account("me", "Jamie Chen", null), groups = Live.Ready(emptyList())), previewActions)
+    RanksContent(RanksUiState(account = Account("me", "Kim", null), groups = Live.Ready(emptyList())), previewActions)
 }
 
 @Preview(widthDp = 390, heightDp = 1400)
 @Composable
 private fun RanksBoardPreview() = StoicTheme {
-    val names = listOf("Leo" to 116_100L, "Maya" to 108_600L, "Priya" to 99_900L, "Noah Kim" to 90_300L, "Jamie Chen" to 88_800L, "Sam Rivera" to 83_400L)
+    // Made-up people (none from the drawings), as in the debug stills.
+    val names = listOf("Ana" to 116_100L, "Ben" to 108_600L, "Cleo" to 99_900L, "Dev" to 90_300L, "Kim" to 88_800L, "Eli" to 83_400L)
     val rows = names.mapIndexed { i, (name, seconds) -> LeaderRow(i + 1, "u$i", name, seconds, isMe = i == 4) }
     val shares = rows.take(4).mapIndexed { i, r -> GoalShare(r.uid, r.name, r.seconds, r.isMe) } +
         GoalShare(null, "2 others", 172_000L, false)
-    val inbox = listOf(InboxNote(GroupNote("n1", "g1", NoteType.CHEER, "u1", "Maya", "u4", 20261224, 1L), "Night Owls"))
+    val inbox = listOf(InboxNote(GroupNote("n1", "g1", NoteType.CHEER, "u1", "Ben", "u4", 20261224, 1L), "Sample Group"))
     RanksContent(
         RanksUiState(
-            account = Account("u4", "Jamie Chen", null),
+            account = Account("u4", "Kim", null),
             groups = Live.Ready(listOf(previewGroup)),
             selected = previewGroup,
             live = GroupLive(
                 board = Live.Ready(rows),
-                focusing = listOf(FocusingFace("u1", "Maya", 7_500L, false), FocusingFace("u0", "Leo", 5_520L, false)),
-                goal = GroupGoalProgress(120 * 3600L, shares.sumOf { it.seconds }, shares, "u1", "Maya"),
-                nudge = GroupMember("u5", "Sam Rivera", 0, 0),
+                focusing = listOf(FocusingFace("u1", "Ben", 7_500L, false), FocusingFace("u0", "Ana", 5_520L, false)),
+                goal = GroupGoalProgress(120 * 3600L, shares.sumOf { it.seconds }, shares, "u1", "Ben"),
+                nudge = GroupMember("u5", "Eli", 0, 0),
                 daysLeft = 4,
             ),
             week = "Dec 21–27",
-            myName = "Jamie Chen",
+            myName = "Kim",
             inbox = inbox,
         ),
         previewActions,

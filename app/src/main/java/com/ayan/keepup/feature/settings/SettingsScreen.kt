@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.settings
 
+import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import com.ayan.keepup.R
 import android.Manifest
 import android.app.TimePickerDialog
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
@@ -44,17 +46,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ayan.keepup.core.designsystem.component.stoic.ChoiceGrid
+import com.ayan.keepup.core.designsystem.component.stoic.GoalTube
 import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
+import com.ayan.keepup.core.designsystem.component.stoic.StoicAvatar
 import com.ayan.keepup.core.designsystem.component.stoic.SectionCard
-import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicDivider
@@ -62,7 +73,6 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicPushedPage
 import com.ayan.keepup.core.designsystem.component.stoic.StoicToggle
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
 import com.ayan.keepup.core.designsystem.theme.StoicColors
-import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.core.util.formatGoal
@@ -166,7 +176,7 @@ internal class NotificationActions(
 )
 
 @Composable
-private fun SettingsContent(
+internal fun SettingsContent(
     state: SettingsUiState,
     onBack: () -> Unit,
     onSignIn: () -> Unit,
@@ -198,17 +208,19 @@ private fun SettingsContent(
     StoicPushedPage("Settings", onBack) {
         // Part C step 13: the optional account. Signing in opens the sign-in screen; signing out
         // needs no confirmation (nothing on the phone changes).
-        SectionCard {
-            CardHeading("Account", accountCardBody(state.account))
-            state.account?.let { AccountRow(it) }
-            if (state.account != null) {
-                syncStatusText(state.sync)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
-            }
-            when {
-                state.account != null ->
-                    StoicButton("Sign out", onSignOut, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, enabled = !state.signingOut && !state.deleting)
-                state.accountAvailable -> StoicButton("Sign in", onSignIn, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark)
-                else -> accountNote(available = false)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+        // Drawing 05c: the tinted card with the picture, the name over its sync line, and Sign out.
+        SectionCard(tinted = true) {
+            val account = state.account
+            if (account != null) {
+                AccountRow(account, syncStatusText(state.sync), onSignOut, enabled = !state.signingOut && !state.deleting)
+                Text(accountCardBody(account), style = StoicType.BodySmall, color = StoicColors.Muted)
+            } else {
+                CardHeading("Account", accountCardBody(null))
+                if (state.accountAvailable) {
+                    StoicButton("Sign in", onSignIn, Modifier.fillMaxWidth(), color = StoicButtonColor.Dark, height = 48.dp)
+                } else {
+                    accountNote(available = false)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+                }
             }
             // Part C step 18: a quiet link under Sign out; the dialog says what goes and what stays.
             if (state.account != null) {
@@ -225,16 +237,18 @@ private fun SettingsContent(
 
         SectionCard {
             CardHeading("Daily goal", "How much focus you aim for each day. Progress shows how close you are.")
-            ChoiceGrid(DAILY_GOAL_CHOICES.map(::formatGoal), DAILY_GOAL_CHOICES.indexOf(state.dailyGoalMinutes), perRow = 3) {
-                onPickGoal(DAILY_GOAL_CHOICES[it])
-            }
+            ChoiceGrid(
+                DAILY_GOAL_CHOICES.map(::formatGoal), DAILY_GOAL_CHOICES.indexOf(state.dailyGoalMinutes), { onPickGoal(DAILY_GOAL_CHOICES[it]) },
+                columns = 3, modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
         SectionCard {
             CardHeading("Weekly streak", "How many focus days a week keep your weekly streak going. Rest days in between don't break it.")
-            ChoiceGrid(WEEKLY_TARGET_CHOICES.map(::weeklyTargetLabel), WEEKLY_TARGET_CHOICES.indexOf(state.weeklyStreakTarget), perRow = 3) {
-                onPickWeekly(WEEKLY_TARGET_CHOICES[it])
-            }
+            ChoiceGrid(
+                WEEKLY_TARGET_CHOICES.map(::weeklyTargetLabel), WEEKLY_TARGET_CHOICES.indexOf(state.weeklyStreakTarget), { onPickWeekly(WEEKLY_TARGET_CHOICES[it]) },
+                columns = 3, modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
         SectionCard {
@@ -243,30 +257,46 @@ private fun SettingsContent(
                 "How long a session's full video stays on your phone. After that only its time-lapse is kept. Your photos and focus time always stay.",
             )
             // Two by two: four chips in one row would cut "forever" short on small phones.
-            ChoiceGrid(KeepFullRecordings.entries.map { it.label.replaceFirstChar(Char::uppercase) }, state.keep.ordinal, perRow = 2) {
-                onPickKeep(KeepFullRecordings.entries[it])
-            }
+            ChoiceGrid(
+                KeepFullRecordings.entries.map { it.label.replaceFirstChar(Char::uppercase) }, state.keep.ordinal, { onPickKeep(KeepFullRecordings.entries[it]) },
+                columns = 2, modifier = Modifier.padding(top = 4.dp),
+            )
             waitingMessage(state.waitingForTimelapse)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
         }
 
-        SectionCard {
-            Text("Storage", style = StoicType.RowTitle, color = StoicColors.Ink)
+        // Drawing 05c: "3.4 GB used", a tube of Stoic's share of the space it could use, the parts, Clean up now.
+        SectionCard(spacing = 0.dp) {
             val usage = state.usage
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                UsageRow("Full recordings", usage?.fullRecordingsBytes)
-                UsageRow("Time-lapses", usage?.timelapsesBytes)
-                UsageRow("Photos", usage?.photosBytes)
-                StoicDivider()
-                UsageRow("Stoic in total", usage?.totalBytes, strong = true)
-                UsageRow("Free on your phone", usage?.freeBytes)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Storage", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = StoicColors.Ink, fontWeight = FontWeight.SemiBold)) { append(usage?.totalBytes?.let(::storageSize) ?: "–") }
+                        append(" used")
+                    },
+                    style = StoicType.BodySmall,
+                    color = StoicColors.Muted,
+                )
             }
+            GoalTube(
+                storageShare(usage),
+                Modifier.padding(top = 13.dp, bottom = 3.dp).clearAndSetSemantics {},
+                height = 14.dp,
+                glow = false,
+            )
+            UsageRow("Full recordings", usage?.fullRecordingsBytes)
+            UsageRow("Time-lapses", usage?.timelapsesBytes)
+            UsageRow("Photos", usage?.photosBytes)
+            UsageRow("Free on your phone", usage?.freeBytes)
             StoicButton(
-                "Clean up now", onCleanUp, Modifier.fillMaxWidth(),
+                "Clean up now", onCleanUp, Modifier.fillMaxWidth().padding(top = 15.dp),
                 color = StoicButtonColor.Dark,
+                height = 48.dp,
+                contentColor = StoicColors.Accent,
                 enabled = state.keep != KeepFullRecordings.FOREVER && !state.cleaning,
             )
             cleanupMessage(state.keep, state.cleaning, state.lastCleanup)?.let {
-                Text(it, style = StoicType.Label, color = StoicColors.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(it, style = StoicType.Label, color = StoicColors.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
             }
         }
 
@@ -275,7 +305,7 @@ private fun SettingsContent(
             crashReportsNote(state.crashReportsAvailable)?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
         }
 
-        LinkCard("About Stoic", "Version, privacy and sound credits", onClick = onOpenAbout, icon = StoicIcons.StoicSymbol, iconSize = 19.dp)
+        LinkCard("About Stoic", "Version, privacy and credits", onClick = onOpenAbout, icon = StoicIcons.StoicSymbol, iconSize = 19.dp)
     }
 }
 
@@ -344,7 +374,7 @@ private fun PrivacyCard(state: SettingsUiState, actions: PrivacyActions) {
             checked = state.showFocusing && !state.privateProfile, onChange = actions.onShowFocusing, enabled = !state.privateProfile,
         )
         StoicDivider()
-        Text("Your study groups", style = StoicType.RowTitleSmall, color = StoicColors.Ink)
+        Text("Your study groups", style = StoicType.RowTitleStrong, color = StoicColors.Ink)
         privacyGroupsNote(state.groups)?.let { Text(it, style = StoicType.BodySmall, color = StoicColors.Muted) }
         (state.groups as? Live.Ready)?.value?.forEach { group ->
             GroupRow(group, enabled = !state.leaving && !state.deleting) { leaving = group }
@@ -422,47 +452,48 @@ private fun SwitchRow(title: String, body: String, checked: Boolean, enabled: Bo
     }
 }
 
-/** The signed-in account: a round initial, the name and (when there is a name) the email. */
+/**
+ * The signed-in account (drawing 05c): the picture (48), the name (18/23) over the sync line
+ * ("5 sessions synced · up to date") and the email, and a dark "Sign out" (44 tall).
+ */
 @Composable
-private fun AccountRow(account: Account) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(36.dp).clip(StoicShapes.Pill).background(StoicColors.Tint), contentAlignment = Alignment.Center) {
-            Text(accountInitial(account), style = StoicType.RowTitle, color = StoicColors.Accent)
+private fun AccountRow(account: Account, syncLine: String?, onSignOut: () -> Unit, enabled: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StoicAvatar(accountInitial(account), size = 48.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(account.shownName, style = StoicType.SectionTitleSmall, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!account.name.isNullOrBlank() && !account.email.isNullOrBlank()) {
+                    FitText(account.email, style = StoicType.Label, color = StoicColors.Soft)
+                }
+            }
+            StoicButton("Sign out", onSignOut, color = StoicButtonColor.Dark, height = 44.dp, hug = true, sidePadding = 17.dp, enabled = enabled)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(account.shownName, style = StoicType.RowTitleSmall, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!account.name.isNullOrBlank() && !account.email.isNullOrBlank()) {
-                Text(account.email, style = StoicType.BodySmall, color = StoicColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Not drawn: how the sync is going, under the row across the card (it can be long).
+        syncLine?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(8.dp).background(StoicColors.Accent, CircleShape))
+                Text(it, style = StoicType.LabelMedium, color = StoicColors.Soft)
             }
         }
     }
 }
 
+/** A card's title (18/23 600) over what it is for (14/19, muted), as in drawing 05c. */
 @Composable
 private fun CardHeading(title: String, body: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = StoicType.RowTitle, color = StoicColors.Ink)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.semantics { heading() })
         Text(body, style = StoicType.BodySmall, color = StoicColors.Muted)
     }
 }
 
-/** Productivity's Week/Month chips, wrapped into rows of [perRow]; [selected] −1 = none. */
+/** "Time-lapses ........ 45 MB" (14/19, soft; a dash while it is being measured), 9 dp below the one before. */
 @Composable
-private fun ChoiceGrid(labels: List<String>, selected: Int, perRow: Int, onPick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        labels.chunked(perRow).forEachIndexed { row, chunk ->
-            val start = row * perRow
-            SegmentedChips(chunk, selectedIndex = selected - start, onSelect = { onPick(start + it) })
-        }
-    }
-}
-
-/** "Time-lapses ........ 45 MB" (a dash while it is being measured). */
-@Composable
-private fun UsageRow(label: String, bytes: Long?, strong: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = if (strong) StoicType.BodySmallStrong else StoicType.BodySmall, color = if (strong) StoicColors.Ink else StoicColors.Muted)
-        Text(bytes?.let(::storageSize) ?: "–", style = StoicType.BodySmallStrong, color = StoicColors.Ink)
+private fun UsageRow(label: String, bytes: Long?) {
+    Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = StoicType.BodySmall, color = StoicColors.Soft)
+        Text(bytes?.let(::storageSize) ?: "–", style = StoicType.BodySmall, color = StoicColors.Soft)
     }
 }
 

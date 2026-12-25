@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.record
 
+import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -202,7 +203,7 @@ private fun ReadyScreen(ui: RecordUi, actions: RecordActions) {
             Row(
                 Modifier
                     .align(Alignment.CenterHorizontally)
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = StoicSpacing.MinTouchTarget)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClickLabel = "Change the timer", onClick = actions.onOpenPreferences)
                     .padding(horizontal = 12.dp),
@@ -266,7 +267,11 @@ private fun SessionScreen(ui: RecordUi, actions: RecordActions) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (heading != null) {
-            LivePill(heading.pill, live = ui.phase == RecordPhase.Recording && !heading.paused && heading.pill == "Recording")
+            LivePill(
+                heading.pill,
+                live = ui.phase == RecordPhase.Recording && !heading.paused && heading.pill == "Recording",
+                breathing = !ui.dimmed,
+            )
             Text(heading.time, style = StoicType.SessionTimer, color = StoicColors.Ink, maxLines = 1, modifier = Modifier.padding(top = 14.dp))
             // Camera problems and "Paused while you were away" keep their texts here.
             Text(

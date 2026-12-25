@@ -158,3 +158,13 @@ fun quietHoursBody(quiet: QuietHours, is24Hour: Boolean): String = when {
     else -> "No notifications from ${clockText(quiet.fromMinutes, is24Hour)} to ${clockText(quiet.untilMinutes, is24Hour)}. " +
         "What happens meanwhile comes after."
 }
+
+/**
+ * How full Storage's tube is: Stoic's files as a share of the room they could take (Stoic's files
+ * plus what is still free on the phone). 0 while it is being measured.
+ */
+fun storageShare(usage: com.ayan.keepup.domain.model.StorageUsage?): Float {
+    if (usage == null) return 0f
+    val room = usage.totalBytes + usage.freeBytes
+    return if (room <= 0L) 0f else (usage.totalBytes.toDouble() / room).toFloat().coerceIn(0f, 1f)
+}

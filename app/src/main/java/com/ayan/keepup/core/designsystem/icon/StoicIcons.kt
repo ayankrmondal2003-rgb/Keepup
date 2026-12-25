@@ -63,22 +63,6 @@ object StoicIcons {
     /** Row chevron "›" (13 dp). */
     val Next: ImageVector by lazy { strokeIcon("Next", 13f, 0.8396f, "M4.875 3.25L8.125 6.5L4.875 9.75") }
     /** Back on pushed screens (Settings, About): Figma's "next" chevron mirrored, drawn at 18 dp (not in Figma). */
-    /** "Next" on onboarding (16 dp, after the text). */
-    val Arrow: ImageVector by lazy { strokeIcon("Arrow", 16f, 1.03333f, "M2.66667 8H13.3333M9.33333 12L13.3333 8L9.33333 4") }
-    /** Onboarding 01's viewfinder corner marks (100 dp). */
-    val Crop: ImageVector by lazy {
-        strokeIcon("Crop", 100f, 6.45833f, "M33.3333 12.5H12.5V33.3333M66.6667 12.5H87.5V33.3333M12.5 66.6667V87.5H33.3333M87.5 66.6667V87.5H66.6667")
-    }
-    /** Onboarding 01's camera badge (17 dp). */
-    val VideoCamera: ImageVector by lazy {
-        strokeIcon("VideoCamera", 17f, 1.09792f, "M2.125 4.95833H11.3333V12.0417H2.125V4.95833ZM11.3333 7.08333L14.875 4.95833V12.0417L11.3333 9.91667V7.08333Z")
-    }
-    /** Onboarding 02's play triangle (16 dp, outline). */
-    val Play: ImageVector by lazy { strokeIcon("Play", 16f, 1.03333f, "M6 3.33333L13.3333 8L6 12.6667V3.33333Z") }
-    /** Onboarding 02's small share icon (15 dp). */
-    val ShareSmall: ImageVector by lazy {
-        strokeIcon("ShareSmall", 15f, 0.96875f, "M7.5 10V1.875M10.625 5L7.5 1.875L4.375 5M3.125 7.5V12.5H11.875V7.5")
-    }
     val Back: ImageVector by lazy { strokeIcon("Back", 18f, 1.25f, "M11.25 4.5L6.75 9L11.25 13.5") }
     /** Group card icon (19 dp). */
     val Group: ImageVector by lazy {
@@ -363,6 +347,8 @@ enum class KitIcon(val grid: Float, vararg val paths: String) {
     Up(24f, "M6 14.5L12 8.5L18 14.5"),
     Down(24f, "M6 9.5L12 15.5L18 9.5"),
     Arrow(24f, "M7 17L17 7M8.5 7H17V15.5"),
+    /** First launch's "Next →" (06b). */
+    Forward(24f, "M4.5 12H19.5M13.5 6L19.5 12L13.5 18"),
     Moon(24f, "M19.5 14.2A7.8 7.8 0 1 1 9.8 4.5A6.2 6.2 0 0 0 19.5 14.2Z"),
     Padlock(24f, "M6.5 11H17.5V19.5H6.5ZM8.5 11V8A3.5 3.5 0 0 1 15.5 8V11"),
     Dim(24f, "M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8ZM12 3.5V4.5M12 19.5V20.5M3.5 12H4.5M19.5 12H20.5M6 6L6.7 6.7M17.3 17.3L18 18M6 18L6.7 17.3M17.3 6.7L18 6"),
@@ -377,6 +363,17 @@ enum class KitIcon(val grid: Float, vararg val paths: String) {
     Chat(24f, "M4.5 19.5L5.8 15.7A8 8 0 1 1 8.6 18.5ZM9 10.5H15M9 13.5H13"),
     Photo(18f, "M3 12.75L6.75 9L9.75 12L12 9.75L15 12.75M12 6H12.0075M2.25 3H15.75V15H2.25V3Z"),
     Plus(24f, "M12 5.5V18.5M5.5 12H18.5"),
+    Minus(24f, "M5.5 12H18.5"),
+    Gear(
+        24f,
+        "M12 9.1A2.9 2.9 0 1 0 12 14.9A2.9 2.9 0 1 0 12 9.1Z",
+        "M9.98 5.09L10.41 2.74L13.59 2.74L14.02 5.09L15.45 5.68L17.43 4.32L19.68 6.57L18.32 8.55L18.91 9.98L21.26 10.41" +
+            "L21.26 13.59L18.91 14.02L18.32 15.45L19.68 17.43L17.43 19.68L15.45 18.32L14.02 18.91L13.59 21.26L10.41 21.26L9.98 18.91" +
+            "L8.55 18.32L6.57 19.68L4.32 17.43L5.68 15.45L5.09 14.02L2.74 13.59L2.74 10.41L5.09 9.98L5.68 8.55L4.32 6.57L6.57 4.32L8.55 5.68Z",
+    ),
+    Pencil(24f, "M5 19L5.9 15.2L15.7 5.4L18.6 8.3L8.8 18.1Z"),
+    Freeze(24f, "M12 3.5V20.5M4.6 7.75L19.4 16.25M19.4 7.75L4.6 16.25M9.5 4.8L12 7L14.5 4.8M9.5 19.2L12 17L14.5 19.2"),
+    Flag(18f, "M4.5 15.75V2.25M4.5 3H13.5L11.25 6.375L13.5 9.75H4.5"),
 }
 
 /** The kit's filled marks (`fillIc` in `kit.mjs`), drawn through [StoicIcons.kitFilled]. */

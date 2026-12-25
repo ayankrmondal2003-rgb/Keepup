@@ -213,7 +213,8 @@ private fun ClipCard(clip: StudioClip, onClick: () -> Unit, modifier: Modifier =
             clip.title,
             style = StoicType.RowTitleStrong,
             color = StoicColors.Ink,
-            maxLines = 1,
+            // Two lines when a large system font needs them (README 8.13).
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 11.dp),
         )

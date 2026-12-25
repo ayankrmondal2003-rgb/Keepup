@@ -5,10 +5,27 @@
     <!-- App icon (B7): unchanged by Momentum (the owner's wish). -->
     <color name="icon_background">#3E5846</color>
     <color name="icon_symbol">#F8F8F2</color>
-    <!-- Android's own time picker (quiet hours, C16), dark: StoicColors.Accent, Surface, Ink, Raised, Sheet. -->
+    <!-- Android's own time picker (quiet hours, C16; M6), dark: StoicColors.Accent, Surface, Ink, Raised, Sheet. -->
     <color name="picker_primary">#AAD6AE</color>
     <color name="picker_tint">#141714</color>
     <color name="picker_ink">#F3F9F3</color>
     <color name="picker_header">#202720</color>
     <color name="picker_background">#101410</color>
+    <!-- StoicColors.Soft (the clock's numbers) and the sheet's light top edge (0x4DE8F3E7, as an outline). -->
+    <color name="picker_soft">#C2C8C1</color>
+    <color name="picker_edge">#26E8F3E7</color>
+    <!-- The home-screen widget (M8): a tinted card (StoicColors.Surface, the tinted card's light from the top, its rim and
+         light top edge, StoicSurfaces.TintedCard / TintedEdge) and the sage button (StoicSurfaces.SageButton). -->
+    <color name="widget_card">#141714</color>
+    <color name="widget_card_light_top">#6B435A45</color>
+    <color name="widget_card_light_middle">#3D232E24</color>
+    <color name="widget_card_light_end">#00232E24</color>
+    <color name="widget_card_rim">#3DB4D4B5</color>
+    <color name="widget_card_edge">#CCECF7EC</color>
+    <color name="widget_card_edge_end">#00ECF7EC</color>
+    <!-- The streak pill: white 7.5% (README 3.2's small pill). A drawable colour, as Glance drops a tint's transparency. -->
+    <color name="widget_pill">#13FFFFFF</color>
+    <color name="widget_sage_start">#9EC7A2</color>
+    <color name="widget_sage_middle">#B1DBB3</color>
+    <color name="widget_sage_end">#AAD6AE</color>
 </resources>
