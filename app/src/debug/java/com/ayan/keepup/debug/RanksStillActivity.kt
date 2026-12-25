@@ -1,11 +1,8 @@
 package com.ayan.keepup.debug
 
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,10 +54,7 @@ import java.time.temporal.ChronoUnit
  */
 class RanksStillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        applyStillWindow()
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "board"
         val count = intent.getIntExtra("members", 6).coerceIn(1, PEOPLE.size)
@@ -78,7 +72,7 @@ class RanksStillActivity : ComponentActivity() {
         }
         val actions = RanksActions({}, {}, {}, {}, {}, {}, {})
         setContent {
-            StoicTheme(uiScale = stillUiScale()) {
+            StoicTheme(uiScale = stillUiScale(), light = stillLight()) {
                 val space = rememberTabBarSpace()
                 Box(Modifier.fillMaxSize().stoicPage()) {
                     CompositionLocalProvider(LocalTabBarSpace provides space.pageSpace) {

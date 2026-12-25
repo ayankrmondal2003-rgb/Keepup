@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Light Momentum (L1), Android 12+ only: Stoic sets its own night mode there (Settings →
+        Appearance, StoicWindow.kt), so "not night" means the light look was chosen and Android's
+        start screen and the window before Compose draws are the light page colour
+        (StoicColors.Background in the light set). Android 8–11 can't follow Stoic's choice here
+        and keep the dark colour (values/colors.xml).
+    -->
+    <color name="app_background">#F2F6F0</color>
+</resources>

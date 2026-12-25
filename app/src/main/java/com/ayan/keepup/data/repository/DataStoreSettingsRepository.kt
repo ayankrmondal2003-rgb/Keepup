@@ -1,5 +1,6 @@
 package com.ayan.keepup.data.repository
 
+import com.ayan.keepup.domain.model.Appearance
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -41,6 +42,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val OnboardingDone = booleanPreferencesKey("onboarding_done")
         val StickerLayout = stringPreferencesKey("sticker_layout")
         val StickerInk = stringPreferencesKey("sticker_ink")
+        val Appearance = stringPreferencesKey("appearance")
         val WeeklyStreakTarget = intPreferencesKey("weekly_streak_target")
         val DoNotDisturb = booleanPreferencesKey("do_not_disturb")
         val LockMode = booleanPreferencesKey("lock_mode")
@@ -89,6 +91,7 @@ class DataStoreSettingsRepository @Inject constructor(
             stickerInk = prefs[Keys.StickerInk]?.let { n -> com.ayan.keepup.domain.model.StickerInk.entries.firstOrNull { it.name == n } }
                 ?: com.ayan.keepup.domain.model.StickerInk.Light,
             weeklyStreakTarget = (prefs[Keys.WeeklyStreakTarget] ?: UserSettings.DEFAULT_WEEKLY_STREAK_TARGET).coerceIn(1, 7),
+            appearance = prefs[Keys.Appearance]?.let { n -> Appearance.entries.firstOrNull { it.name == n } } ?: Appearance.DEFAULT,
             doNotDisturb = prefs[Keys.DoNotDisturb] ?: false,
             lockMode = prefs[Keys.LockMode] ?: false,
             crashReports = prefs[Keys.CrashReports] ?: true,
@@ -159,6 +162,10 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setWeeklyStreakTarget(days: Int) {
         dataStore.edit { it[Keys.WeeklyStreakTarget] = days.coerceIn(1, 7) }
+    }
+
+    override suspend fun setAppearance(appearance: Appearance) {
+        dataStore.edit { it[Keys.Appearance] = appearance.name }
     }
 
     override suspend fun setDoNotDisturb(enabled: Boolean) {

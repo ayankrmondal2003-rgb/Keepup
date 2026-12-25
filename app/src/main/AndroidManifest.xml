@@ -65,10 +65,13 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="uiMode"
             android:launchMode="singleTop"
             android:screenOrientation="portrait">
             <!-- Portrait only, every screen (the designs are portrait). This also means turning
-                 the phone never re-creates the Activity mid-recording. -->
+                 the phone never re-creates the Activity mid-recording. configChanges="uiMode": the
+                 phone's dark mode (and, on Android 12+, Settings → Appearance) changing doesn't
+                 re-create it either, so a recording goes on; Compose redraws in the new look. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

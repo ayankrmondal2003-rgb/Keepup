@@ -1,5 +1,6 @@
 package com.ayan.keepup.debug
 
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -57,7 +58,7 @@ class WidgetHostActivity : ComponentActivity() {
         }
         setContentView(
             ScrollView(this).apply {
-                setBackgroundColor(StoicColors.Background.toArgb())
+                setBackgroundColor(DarkColorSet.Background.toArgb())
                 addView(column)
             },
         )
@@ -159,7 +160,7 @@ class WidgetHostActivity : ComponentActivity() {
 
     private fun label(text: String) = TextView(this).apply {
         this.text = text
-        setTextColor(StoicColors.Background.toArgb())
+        setTextColor(DarkColorSet.Background.toArgb())
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         setPadding(0, px(18), 0, px(8))
     }

@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.settings
 
+import com.ayan.keepup.domain.model.Appearance
 import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import com.ayan.keepup.R
 import android.Manifest
@@ -143,7 +144,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
     )
     SettingsContent(
         state, onBack, onSignIn, viewModel::signOut, viewModel::pickDailyGoal, viewModel::pickWeeklyTarget, viewModel::pickKeep,
-        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, privacy, notifications,
+        viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, viewModel::setAppearance, privacy, notifications,
     )
 }
 
@@ -187,6 +188,7 @@ internal fun SettingsContent(
     onCleanUp: () -> Unit,
     onCrashReports: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
+    onPickAppearance: (Appearance) -> Unit = {},
     privacy: PrivacyActions = PrivacyActions(),
     notifications: NotificationActions = NotificationActions(),
 ) {
@@ -229,6 +231,15 @@ internal fun SettingsContent(
             deleteStatusText(state.deleting, state.deleted && state.account == null, state.deleteProblem, state.account?.email)?.let {
                 Text(it, style = StoicType.Label, color = StoicColors.Muted)
             }
+        }
+
+        // Light Momentum (L1): three pills like the other choices; the change shows at once.
+        SectionCard {
+            CardHeading("Appearance", "Dark is Stoic's own look. Same as phone follows your phone's dark mode. Recording always stays dark.")
+            ChoiceGrid(
+                Appearance.entries.map { it.label }, state.appearance.ordinal, { onPickAppearance(Appearance.entries[it]) },
+                columns = 3, modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
         if (state.account != null) PrivacyCard(state, privacy)

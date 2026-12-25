@@ -79,6 +79,7 @@ internal fun ColumnScope.JourneyContent(
     onSave: () -> Unit,
     onEnd: () -> Unit,
 ) {
+    val surfaces = StoicSurfaces.current
     var pickingStart by rememberSaveable { mutableStateOf(false) }
     var pickingExam by rememberSaveable { mutableStateOf(false) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
@@ -97,8 +98,8 @@ internal fun ColumnScope.JourneyContent(
             .fillMaxWidth()
             .clip(StoicShapes.Card)
             .drawBehind {
-                drawRect(cssLinearGradient(StoicSurfaces.JourneyCard, 150f, size))
-                drawRect(StoicSurfaces.JourneyCardRing, size = Size(size.width, 1.dp.toPx()))
+                drawRect(cssLinearGradient(surfaces.JourneyCard, 150f, size))
+                drawRect(surfaces.JourneyCardRing, size = Size(size.width, 1.dp.toPx()))
             }
             .padding(18.dp),
     ) {

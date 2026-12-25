@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,6 +88,8 @@ data class TubeData(
 )
 
 /** The fill's colours from the top: the best one, then by its share of a full tube (README 3.3). */
+@Composable
+@ReadOnlyComposable
 private fun fillStops(tube: TubeData): List<Pair<Float, Color>> = when {
     tube.best -> StoicSurfaces.TubeBest
     tube.fraction >= 0.66f -> StoicSurfaces.TubeHigh
@@ -229,6 +232,7 @@ private fun Modifier.centredAt(x: Dp): Modifier = layout { measurable, constrain
  */
 @Composable
 private fun PickedBubble(text: String?, centre: Dp) {
+    val colors = StoicColors.current
     Box(Modifier.fillMaxWidth().height(BubbleSpace)) {
         if (text == null) return@Box
         Canvas(Modifier.fillMaxSize()) {
@@ -242,7 +246,7 @@ private fun PickedBubble(text: String?, centre: Dp) {
                     lineTo(x, top + 6.dp.toPx())
                     close()
                 },
-                StoicColors.Accent,
+                colors.Accent,
             )
         }
         Box(
@@ -347,6 +351,7 @@ fun ChartKey(text: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun GoalTube(fraction: Float, modifier: Modifier = Modifier, height: Dp = 32.dp, glow: Boolean = true) {
+    val hatchLine = StoicSurfaces.HatchLine
     val share = fraction.coerceIn(0f, 1f)
     val pill = CircleShape
     BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
@@ -376,7 +381,7 @@ fun GoalTube(fraction: Float, modifier: Modifier = Modifier, height: Dp = 32.dp,
                         .fillMaxHeight()
                         .clip(pill)
                         .background(StoicSurfaces.HatchBase)
-                        .drawBehind { drawHatch() }
+                        .drawBehind { drawHatch(hatchLine) }
                         .border(1.dp, StoicSurfaces.HatchRing, pill),
                 )
             }
@@ -385,14 +390,14 @@ fun GoalTube(fraction: Float, modifier: Modifier = Modifier, height: Dp = 32.dp,
 }
 
 /** 1 dp lines every 5 dp, leaning like CSS's 104° stripes (the goal tube's rest, the group goal's rest). */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHatch() {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHatch(lineColor: Color) {
     val step = 5.dp.toPx()
     val line = 1.dp.toPx()
     val reach = size.width + size.height
     rotate(14f) {
         var x = -reach
         while (x < reach * 2) {
-            drawLine(StoicSurfaces.HatchLine, Offset(x, -reach), Offset(x, reach * 2), strokeWidth = line)
+            drawLine(lineColor, Offset(x, -reach), Offset(x, reach * 2), strokeWidth = line)
             x += step
         }
     }
@@ -434,11 +439,12 @@ fun MonthCalendar(
 
 @Composable
 private fun CalendarCell(day: CalendarDay, modifier: Modifier) {
+    val todayRing = StoicColors.ActivityTodayRing
     val level = day.level.coerceIn(0, StoicColors.ActivityLevels.lastIndex)
     Box(
         modifier
             .height(36.dp)
-            .then(if (day.isToday) Modifier.drawBehind { drawTodayRing() } else Modifier)
+            .then(if (day.isToday) Modifier.drawBehind { drawTodayRing(todayRing) } else Modifier)
             .then(
                 if (day.future) {
                     Modifier.dashedOutline(StoicColors.FutureDayMonth, 12.dp)
@@ -458,11 +464,11 @@ private fun CalendarCell(day: CalendarDay, modifier: Modifier) {
 }
 
 /** A 1.5 dp white ring 2 dp outside today's cell (CSS: 0 0 0 2px card, 0 0 0 3.5px white). */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTodayRing() {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTodayRing(ringColor: Color) {
     val ring = 1.5.dp.toPx()
     val out = 2.dp.toPx() + ring / 2f
     drawRoundRect(
-        StoicColors.ActivityTodayRing,
+        ringColor,
         topLeft = Offset(-out, -out),
         size = Size(size.width + out * 2, size.height + out * 2),
         cornerRadius = CornerRadius(12.dp.toPx() + out),
@@ -483,6 +489,7 @@ fun FocusHeatmapGrid(
     dayLabels: List<String> = listOf("M", "T", "W", "T", "F", "S", "S"),
     hourLabels: List<Pair<Int, String>> = listOf(0 to "12 am", 6 to "6 am", 12 to "12 pm", 18 to "6 pm"),
 ) {
+    val colors = StoicColors.current
     val gridHeight = HEAT_ROW * 7 + HEAT_ROW_GAP * 6
     Column(
         modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
@@ -504,9 +511,9 @@ fun FocusHeatmapGrid(
                 val radius = CornerRadius(HEAT_RADIUS.dp.toPx())
                 for (day in 0 until 7) {
                     for (hour in 0 until 24) {
-                        val level = levels.getOrElse(day * 24 + hour) { 0 }.coerceIn(0, StoicColors.ActivityLevels.lastIndex)
+                        val level = levels.getOrElse(day * 24 + hour) { 0 }.coerceIn(0, colors.ActivityLevels.lastIndex)
                         drawRoundRect(
-                            color = StoicColors.ActivityLevels[level],
+                            color = colors.ActivityLevels[level],
                             topLeft = Offset(hour * (cellWidth + gap), day * (cellHeight + rowGap)),
                             size = Size(cellWidth, cellHeight),
                             cornerRadius = radius,

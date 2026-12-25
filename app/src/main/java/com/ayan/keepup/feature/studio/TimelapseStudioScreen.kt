@@ -533,12 +533,13 @@ private fun StudioActions(
     onOpenEditor: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = StoicColors.current
     Column(
         modifier
             .fillMaxWidth()
             .drawBehind {
                 // Clear at the top, the page's background from 58 dp down.
-                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to StoicColors.Background, startY = 0f, endY = 58.dp.toPx()))
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to colors.Background, startY = 0f, endY = 58.dp.toPx()))
             }
             .padding(start = StoicSpacing.ScreenHorizontal, end = StoicSpacing.ScreenHorizontal, top = 48.dp, bottom = bottom),
     ) {

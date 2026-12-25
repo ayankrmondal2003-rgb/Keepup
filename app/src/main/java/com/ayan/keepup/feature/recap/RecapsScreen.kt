@@ -91,13 +91,14 @@ private fun WeekCard(entry: RecapEntryUi, onOpen: (Int, Int, Int) -> Unit) {
 /** "2026" in sage with its soft light, "Year in Focus", "2m of focus · 5 sessions · so far", as Profile's recap box. */
 @Composable
 private fun YearCard(entry: RecapEntryUi, onOpen: (Int, Int, Int) -> Unit) {
+    val surfaces = StoicSurfaces.current
     StoicCard(
         Modifier
             .clip(StoicShapes.Card)
             .drawBehind {
                 val radius = 70.dp.toPx()
                 val centre = Offset(size.width + 20.dp.toPx() - radius, radius - 20.dp.toPx())
-                drawCircle(Brush.radialGradient(*StoicSurfaces.RecapGlow.toTypedArray(), center = centre, radius = radius), radius = radius, center = centre)
+                drawCircle(Brush.radialGradient(*surfaces.RecapGlow.toTypedArray(), center = centre, radius = radius), radius = radius, center = centre)
             }
             .clickable(role = Role.Button, onClickLabel = "See your year") { onOpen(entry.year, 0, 0) },
         tinted = true,

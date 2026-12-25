@@ -12,6 +12,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,29 +25,56 @@ import com.ayan.keepup.core.designsystem.component.SoftPressIndication
 /*
  * Our components read StoicColors / StoicType directly. The Material scheme below only
  * exists so a stock Material 3 piece (dialogs, snackbars) picks up the Stoic sage on the
- * dark Momentum colours instead of default purple. The app is dark only.
+ * Momentum colours instead of default purple: dark or light, from the set in use.
  */
-private val StoicColorScheme = darkColorScheme(
-    primary = StoicColors.Accent,
-    onPrimary = StoicColors.OnPrimary,
-    primaryContainer = StoicColors.Tint,
-    onPrimaryContainer = StoicColors.Accent,
-    secondary = StoicColors.Accent,
-    onSecondary = StoicColors.OnPrimary,
-    secondaryContainer = StoicColors.Tint,
-    onSecondaryContainer = StoicColors.Accent,
-    background = StoicColors.Background,
-    onBackground = StoicColors.Ink,
-    surface = StoicColors.Sheet,
-    onSurface = StoicColors.Ink,
-    surfaceVariant = StoicColors.Surface,
-    onSurfaceVariant = StoicColors.Muted,
-    surfaceContainer = StoicColors.Surface,
-    surfaceContainerHigh = StoicColors.Sheet,
-    surfaceContainerHighest = StoicColors.Raised,
-    outline = StoicColors.Border,
-    outlineVariant = StoicColors.Border,
-)
+private fun materialScheme(c: StoicColorSet) = if (c.isLight) {
+    lightColorScheme(
+        primary = c.Accent,
+        onPrimary = c.OnPrimary,
+        primaryContainer = c.Tint,
+        onPrimaryContainer = c.Accent,
+        secondary = c.Accent,
+        onSecondary = c.OnPrimary,
+        secondaryContainer = c.Tint,
+        onSecondaryContainer = c.Accent,
+        background = c.Background,
+        onBackground = c.Ink,
+        surface = c.Sheet,
+        onSurface = c.Ink,
+        surfaceVariant = c.Surface,
+        onSurfaceVariant = c.Muted,
+        surfaceContainer = c.Surface,
+        surfaceContainerHigh = c.Sheet,
+        surfaceContainerHighest = c.Raised,
+        outline = c.Border,
+        outlineVariant = c.Border,
+    )
+} else {
+    darkColorScheme(
+        primary = c.Accent,
+        onPrimary = c.OnPrimary,
+        primaryContainer = c.Tint,
+        onPrimaryContainer = c.Accent,
+        secondary = c.Accent,
+        onSecondary = c.OnPrimary,
+        secondaryContainer = c.Tint,
+        onSecondaryContainer = c.Accent,
+        background = c.Background,
+        onBackground = c.Ink,
+        surface = c.Sheet,
+        onSurface = c.Ink,
+        surfaceVariant = c.Surface,
+        onSurfaceVariant = c.Muted,
+        surfaceContainer = c.Surface,
+        surfaceContainerHigh = c.Sheet,
+        surfaceContainerHighest = c.Raised,
+        outline = c.Border,
+        outlineVariant = c.Border,
+    )
+}
+
+private val DarkMaterialScheme = materialScheme(DarkColorSet)
+private val LightMaterialScheme = materialScheme(LightColorSet)
 
 private val StoicMaterialTypography = Typography(
     headlineMedium = StoicType.SheetTitle,
@@ -92,16 +120,21 @@ private class TouchTargetConfiguration(val base: ViewConfiguration, size: Dp) : 
 private fun ViewConfiguration.withTouchTarget(size: Dp): ViewConfiguration =
     TouchTargetConfiguration((this as? TouchTargetConfiguration)?.base ?: this, size)
 
-/** The app's theme (Momentum, dark). Press feedback is our soft light shade, not Material's ripple. */
+/**
+ * The app's theme (Momentum): dark, or light when [light] (Settings → Appearance, light Momentum L1).
+ * Press feedback is our soft shade, not Material's ripple.
+ */
 @Composable
-fun StoicTheme(uiScale: Float = UI_SCALE, content: @Composable () -> Unit) {
+fun StoicTheme(uiScale: Float = UI_SCALE, light: Boolean = false, content: @Composable () -> Unit) {
     // Nested themes (previews, debug stills) scale from the phone's density only once.
     val current = LocalDensity.current
     val phoneDensity = current.density / LocalUiScale.current
     val scaled = Density(phoneDensity * uiScale, current.fontScale)
     val phoneTouch = LocalViewConfiguration.current
     val touch = remember(phoneTouch, uiScale) { phoneTouch.withTouchTarget(48.dp / uiScale) }
+    val darkScreens = remember { DarkScreens() }
     CompositionLocalProvider(
+        LocalDarkScreens provides darkScreens,
         LocalDensity provides scaled,
         LocalAppDensity provides scaled,
         LocalUiScale provides uiScale,
@@ -110,8 +143,35 @@ fun StoicTheme(uiScale: Float = UI_SCALE, content: @Composable () -> Unit) {
         LocalViewConfiguration provides touch,
         LocalAppViewConfiguration provides touch,
     ) {
+        StoicLook(light, content)
+    }
+}
+
+/**
+ * Draws [content] in the light or the dark colour set: every StoicColors / StoicSurfaces name read
+ * inside follows it, and so do Material's scheme and the press feedback. Changing [light] redraws
+ * at once (no restart): the sets are static composition locals, so the whole content is redrawn.
+ */
+@Composable
+fun StoicLook(light: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalStoicColors provides if (light) LightColorSet else DarkColorSet,
+        LocalStoicSurfaces provides if (light) LightSurfaceSet else DarkSurfaceSet,
+    ) {
         StoicMaterialTheme(content)
     }
+}
+
+/**
+ * Always dark, also in the light look (light README 1): everything over the camera (Record, its
+ * sheets and dialogs, breaks, the resting screen) and what sits on a photo.
+ */
+@Composable
+fun DarkLook(content: @Composable () -> Unit) {
+    // Always the same call, whatever the app's look: an `if` here would make Compose throw the
+    // content away and build it again when the look changes (found on the phone: the camera
+    // stopped when the phone's dark mode changed during a recording with "Same as phone").
+    StoicLook(light = false, content)
 }
 
 /**
@@ -146,9 +206,11 @@ fun UnscaledUi(content: @Composable () -> Unit) {
 
 @Composable
 private fun StoicMaterialTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = StoicColorScheme, typography = StoicMaterialTypography) {
+    val light = StoicColors.current.isLight
+    MaterialTheme(colorScheme = if (light) LightMaterialScheme else DarkMaterialScheme, typography = StoicMaterialTypography) {
         CompositionLocalProvider(
-            LocalIndication provides SoftPressIndication.OnDark,
+            // A soft dark shade on light pages, a soft light one on dark pages (light README 3.2).
+            LocalIndication provides if (light) SoftPressIndication.OnLight else SoftPressIndication.OnDark,
             LocalTextStyle provides StoicType.Body.copy(color = StoicColors.Ink),
             LocalTextSelectionColors provides TextSelectionColors(
                 handleColor = StoicColors.Accent,

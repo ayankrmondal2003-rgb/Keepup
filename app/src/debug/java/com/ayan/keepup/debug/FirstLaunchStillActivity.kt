@@ -1,11 +1,8 @@
 package com.ayan.keepup.debug
 
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.domain.model.SignInProblem
 import com.ayan.keepup.feature.onboarding.OnboardingContent
@@ -21,15 +18,12 @@ import com.ayan.keepup.feature.splash.SplashScreen
  */
 class FirstLaunchStillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        applyStillWindow()
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "pages"
         val page = intent.getIntExtra("page", 0)
         setContent {
-            StoicTheme(uiScale = stillUiScale()) {
+            StoicTheme(uiScale = stillUiScale(), light = stillLight()) {
                 when (show) {
                     "splash" -> SplashScreen(onFinished = {})
                     "signin" -> SignInContent(SignInUiState(), {}, {}, {})

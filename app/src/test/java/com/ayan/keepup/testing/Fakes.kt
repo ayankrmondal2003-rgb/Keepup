@@ -221,6 +221,10 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
         state.value = state.value.copy(weeklyStreakTarget = days.coerceIn(1, 7))
     }
 
+    override suspend fun setAppearance(appearance: com.ayan.keepup.domain.model.Appearance) {
+        state.value = state.value.copy(appearance = appearance)
+    }
+
     override suspend fun setDoNotDisturb(enabled: Boolean) {
         state.value = state.value.copy(doNotDisturb = enabled)
     }

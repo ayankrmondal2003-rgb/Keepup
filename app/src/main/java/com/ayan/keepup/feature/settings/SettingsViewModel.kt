@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.settings
 
+import com.ayan.keepup.domain.model.Appearance
 import android.app.Activity
 import com.ayan.keepup.core.util.GoogleAccountPicker
 import com.ayan.keepup.core.util.GooglePick
@@ -53,6 +54,7 @@ data class SettingsUiState(
     val dailyGoalMinutes: Int = UserSettings.DEFAULT_DAILY_GOAL_MINUTES,
     /** Focus days a week for the weekly streak on Profile (T7). */
     val weeklyStreakTarget: Int = UserSettings.DEFAULT_WEEKLY_STREAK_TARGET,
+    val appearance: Appearance = Appearance.DEFAULT,
     /** The last cleanup started from this screen, if any. */
     val lastCleanup: CleanupResult? = null,
     /** Settings → Crash reports (B12), on by default. */
@@ -127,6 +129,7 @@ class SettingsViewModel @Inject constructor(
             keep = s.keepFullRecordings,
             dailyGoalMinutes = s.dailyGoalMinutes,
             weeklyStreakTarget = s.weeklyStreakTarget,
+            appearance = s.appearance,
             crashReports = s.crashReports,
             showFocusing = s.showFocusing,
             privateProfile = s.privateProfile,
@@ -163,6 +166,11 @@ class SettingsViewModel @Inject constructor(
 
     fun pickWeeklyTarget(days: Int) {
         viewModelScope.launch { settings.setWeeklyStreakTarget(days) }
+    }
+
+    /** The whole app follows at once (MainActivity reads the setting). */
+    fun setAppearance(appearance: Appearance) {
+        viewModelScope.launch { settings.setAppearance(appearance) }
     }
 
     /** GroupStatsPublisher follows it: off clears "focusing now" in every group at once. */

@@ -274,14 +274,15 @@ private fun StreakTube(on: Boolean, growth: () -> Float, modifier: Modifier = Mo
  */
 @Composable
 private fun JourneyBox(journey: JourneyBoxUi?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val surfaces = StoicSurfaces.current
     val shape = StoicShapes.Card
     Column(
         modifier
             .heightIn(min = 184.dp)
             .clip(shape)
             .drawBehind {
-                drawRect(cssLinearGradient(StoicSurfaces.JourneyCard, 150f, size))
-                drawRect(StoicSurfaces.JourneyCardRing, size = Size(size.width, 1.dp.toPx()))
+                drawRect(cssLinearGradient(surfaces.JourneyCard, 150f, size))
+                drawRect(surfaces.JourneyCardRing, size = Size(size.width, 1.dp.toPx()))
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -407,6 +408,7 @@ private fun TrophyBox(trophies: Trophies?, wide: Boolean, onClick: () -> Unit, m
 /** The newest recap: "2026" in sage with a soft light behind it, "Year in Focus", "Your recap is ready". 136 tall. */
 @Composable
 private fun RecapBox(recap: RecapBoxUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val surfaces = StoicSurfaces.current
     Column(
         modifier
             .heightIn(min = 136.dp)
@@ -415,7 +417,7 @@ private fun RecapBox(recap: RecapBoxUi, onClick: () -> Unit, modifier: Modifier 
                 // A circle of light 112 dp across, 20 dp past the right edge and 16 above the top.
                 val radius = 56.dp.toPx()
                 val centre = Offset(size.width + 20.dp.toPx() - radius, radius - 16.dp.toPx())
-                drawCircle(Brush.radialGradient(*StoicSurfaces.RecapGlow.toTypedArray(), center = centre, radius = radius), radius = radius, center = centre)
+                drawCircle(Brush.radialGradient(*surfaces.RecapGlow.toTypedArray(), center = centre, radius = radius), radius = radius, center = centre)
             }
             .clickable(role = Role.Button, onClickLabel = "Open your recaps", onClick = onClick)
             .padding(16.dp),

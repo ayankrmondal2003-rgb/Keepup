@@ -203,6 +203,7 @@ fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 fun LivePill(text: String, live: Boolean, modifier: Modifier = Modifier, breathing: Boolean = true) {
+    val colors = StoicColors.current
     Row(
         modifier
             .height(36.dp)
@@ -214,7 +215,7 @@ fun LivePill(text: String, live: Boolean, modifier: Modifier = Modifier, breathi
         if (live && breathing) {
             val breath = rememberBreath()
             // Between 55% and full; read while drawing, so a breath never recomposes the pill.
-            Box(Modifier.size(9.dp).drawBehind { drawCircle(StoicColors.LiveDot, alpha = 0.55f + 0.45f * breath.value) })
+            Box(Modifier.size(9.dp).drawBehind { drawCircle(colors.LiveDot, alpha = 0.55f + 0.45f * breath.value) })
         } else {
             Box(Modifier.size(9.dp).background(if (live) StoicColors.LiveDot else StoicColors.LiveDotIdle, CircleShape))
         }

@@ -72,6 +72,7 @@ fun SegmentBar(
  */
 @Composable
 fun TickRing(ticksLeft: Int, modifier: Modifier = Modifier, ticks: Int = 60, content: @Composable () -> Unit) {
+    val colors = StoicColors.current
     Box(modifier.size(300.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(300.dp)) {
             // The drawing's 300-unit grid, scaled to this box.
@@ -84,7 +85,7 @@ fun TickRing(ticksLeft: Int, modifier: Modifier = Modifier, ticks: Int = 60, con
                 val dx = cos(angle).toFloat()
                 val dy = sin(angle).toFloat()
                 drawLine(
-                    color = if (i < ticksLeft) StoicColors.Accent else StoicCameraColors.TickOff,
+                    color = if (i < ticksLeft) colors.Accent else StoicCameraColors.TickOff,
                     start = Offset(centre.x + inner * dx, centre.y + inner * dy),
                     end = Offset(centre.x + outer * dx, centre.y + outer * dy),
                     strokeWidth = 3.5f * unit,
@@ -109,17 +110,18 @@ fun ScoreRing(
     thickness: Dp = 6.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val colors = StoicColors.current
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = thickness.toPx()
             // The drawing's circle: radius 27 of 31, so the line ends 1 dp inside the edge.
             val inset = stroke / 2f + 1.dp.toPx()
             val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
-            drawArc(StoicColors.ScoreTrack, 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
+            drawArc(colors.ScoreTrack, 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
             val sweep = 360f * fraction.coerceIn(0f, 1f)
             if (sweep > 0f) {
                 drawArc(
-                    StoicColors.Accent, -90f, sweep, useCenter = false, topLeft = Offset(inset, inset), size = arcSize,
+                    colors.Accent, -90f, sweep, useCenter = false, topLeft = Offset(inset, inset), size = arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             }

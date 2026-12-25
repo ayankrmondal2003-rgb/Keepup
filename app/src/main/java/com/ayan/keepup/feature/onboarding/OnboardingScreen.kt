@@ -185,13 +185,14 @@ private fun PageContent(page: OnboardingPage) {
         // 300 dp / the font scale), so the text isn't cut off at the dots (README 8.13).
         val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         val pictureHeight = (maxHeight - TextRoom * fontScale).coerceIn(PictureLowest / fontScale, PictureTallest)
+        val pictureLight = StoicSurfaces.FirstLaunchLight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { // short screens, large fonts
             Box(
                 Modifier
                     .padding(top = 16.dp)
                     .fillMaxWidth()
                     .height(pictureHeight)
-                    .drawBehind { drawPictureLight() }
+                    .drawBehind { drawPictureLight(pictureLight) }
                     .clearAndSetSemantics {}, // a picture only: the title says it
                 contentAlignment = Alignment.Center,
                 content = page.picture,
@@ -211,14 +212,14 @@ private fun PageContent(page: OnboardingPage) {
 }
 
 /** The sage light behind the picture: an ellipse 52% × 46% of the box, a little right of the middle. */
-private fun DrawScope.drawPictureLight() {
+private fun DrawScope.drawPictureLight(stops: List<Pair<Float, androidx.compose.ui.graphics.Color>>) {
     val centre = Offset(size.width * 0.52f, size.height * 0.5f)
     val rx = size.width * 0.52f
     val ry = size.height * 0.46f
     if (rx <= 0f || ry <= 0f) return
     val squeeze = ry / rx
     scale(1f, squeeze, pivot = centre) {
-        drawCircle(Brush.radialGradient(*StoicSurfaces.FirstLaunchLight.toTypedArray(), center = centre, radius = rx), rx, centre)
+        drawCircle(Brush.radialGradient(*stops.toTypedArray(), center = centre, radius = rx), rx, centre)
     }
 }
 
@@ -264,6 +265,8 @@ private fun TemplatesPicture() {
             )
         }
         val shape = RoundedCornerShape(24.dp)
+        val templateRing = StoicColors.TemplateRing
+        val accent = StoicColors.Accent
         TemplateCard(
             VideoTemplate.Halo,
             Modifier
@@ -275,8 +278,8 @@ private fun TemplatesPicture() {
                         val o = outset.toPx()
                         drawRoundRect(color, Offset(-o, -o), Size(size.width + o * 2, size.height + o * 2), CornerRadius(24.dp.toPx() + o))
                     }
-                    ring(7.dp, StoicColors.TemplateRing)
-                    ring(2.dp, StoicColors.Accent)
+                    ring(7.dp, templateRing)
+                    ring(2.dp, accent)
                 }
                 .clip(shape),
         )
@@ -286,12 +289,13 @@ private fun TemplatesPicture() {
 /** A template drawn by the export's own painter over the made-up desk. */
 @Composable
 private fun TemplateCard(template: VideoTemplate, modifier: Modifier) {
+    val surfaces = StoicSurfaces.current
     Box(
         modifier
             .background(Brush.verticalGradient(*StoicSurfaces.FirstLaunchScene.toTypedArray()))
             .drawBehind {
                 val lamp = Offset(size.width * 0.72f, size.height * 0.2f)
-                drawCircle(Brush.radialGradient(*StoicSurfaces.FirstLaunchLamp.toTypedArray(), center = lamp, radius = size.width * 0.7f), size.width * 0.7f, lamp)
+                drawCircle(Brush.radialGradient(*surfaces.FirstLaunchLamp.toTypedArray(), center = lamp, radius = size.width * 0.7f), size.width * 0.7f, lamp)
             },
     ) {
         TemplateOverlay(template, SampleTemplate, Modifier.fillMaxSize())

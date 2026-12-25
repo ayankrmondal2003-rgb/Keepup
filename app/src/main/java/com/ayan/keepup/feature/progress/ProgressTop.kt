@@ -78,7 +78,7 @@ internal fun ProgressHeader(streak: String, initial: String?, onOpenProfile: () 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(StoicIcons.Flame, contentDescription = null, tint = StoicColors.Accent)
-            Text(streak, style = StoicType.ListValue, color = StoicColors.OnCamera, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(streak, style = StoicType.ListValue, color = StoicColors.OnGlass, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))
         StoicAvatar(
@@ -99,10 +99,11 @@ internal fun ProgressHeadline(dateLine: String) {
     // The gradient spans the word itself (it starts the second line, at x = 0).
     val measurer = rememberTextMeasurer()
     val wordWidth = remember(measurer, style) { measurer.measure(HEADLINE_WORD, style).size.width.toFloat() }
-    val headline = remember(wordWidth) {
+    val headlineColors = StoicSurfaces.Headline
+    val headline = remember(wordWidth, headlineColors) {
         buildAnnotatedString {
             append("Let’s build\n")
-            withStyle(SpanStyle(brush = Brush.horizontalGradient(StoicSurfaces.Headline, startX = 0f, endX = wordWidth))) {
+            withStyle(SpanStyle(brush = Brush.horizontalGradient(headlineColors, startX = 0f, endX = wordWidth))) {
                 append(HEADLINE_WORD)
             }
             append(" today")

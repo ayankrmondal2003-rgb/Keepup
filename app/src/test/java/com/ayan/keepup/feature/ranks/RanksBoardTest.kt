@@ -1,10 +1,10 @@
 package com.ayan.keepup.feature.ranks
 
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
 import com.ayan.keepup.core.designsystem.component.stoic.PODIUM_LOWEST
 import com.ayan.keepup.core.designsystem.component.stoic.PODIUM_TALLEST
 import com.ayan.keepup.core.designsystem.component.stoic.avatarColors
 import com.ayan.keepup.core.designsystem.component.stoic.podiumBlockHeight
-import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.domain.usecase.LeaderRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,10 +51,10 @@ class RanksBoardTest {
 
     @Test
     fun `pictures keep their colours, yours are always pale to sage`() {
-        assertEquals(StoicColors.AvatarYou, avatarColors("any", isMe = true))
+        assertEquals(DarkColorSet.AvatarYou, avatarColors("any", isMe = true))
         val first = avatarColors("p1", isMe = false)
         assertEquals(first, avatarColors("p1", isMe = false))
-        assertTrue(first in StoicColors.AvatarOthers)
+        assertTrue(first in DarkColorSet.AvatarOthers)
         // Several IDs spread over more than one pair.
         assertTrue((1..20).map { avatarColors("member$it", isMe = false) }.toSet().size > 1)
     }

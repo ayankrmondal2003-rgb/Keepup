@@ -120,12 +120,12 @@ private fun GridChoice(text: String, selected: Boolean, onClick: () -> Unit, mod
                 .padding(horizontal = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            // A long label ("Same as phone" on a narrow phone or with a large font) shrinks to fit.
+            FitText(
                 text,
                 style = if (selected) StoicType.Tab else StoicType.TabUnselected,
                 color = if (selected) StoicColors.OnPrimary else StoicColors.Soft,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
             )
         }
     }

@@ -1,12 +1,14 @@
 package com.ayan.keepup.debug
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import com.ayan.keepup.domain.model.Appearance
 import android.app.TimePickerDialog
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,14 +80,11 @@ import java.time.LocalDate
  */
 class PagesStillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        applyStillWindow()
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "profile"
         setContent {
-            StoicTheme(uiScale = stillUiScale()) {
+            StoicTheme(uiScale = stillUiScale(), light = stillLight()) {
                 when (show) {
                     "profile" -> Tab { ProfileContent(sampleProfile(), ProfileGroupsUi("Desk Crew · 4 members", "Shown in your study groups"), ProfileActions()) }
                     "profileempty" -> Tab { ProfileContent(emptyProfile(), ProfileGroupsUi("Sign in to join one", "Only on this phone"), ProfileActions()) }
@@ -108,7 +107,13 @@ class PagesStillActivity : ComponentActivity() {
                             ProfileActions(),
                         )
                     }
-                    "settings" -> SettingsContent(signedIn(), {}, {}, {}, {}, {}, {}, {}, {}, {})
+                    "settings" -> {
+                        // --es appearance DARK|LIGHT|PHONE picks the Appearance pill (a tap moves it too).
+                        var appearance by remember {
+                            mutableStateOf(Appearance.entries.firstOrNull { it.name == intent.getStringExtra("appearance") } ?: Appearance.DEFAULT)
+                        }
+                        SettingsContent(signedIn().copy(appearance = appearance), {}, {}, {}, {}, {}, {}, {}, {}, {}, onPickAppearance = { appearance = it })
+                    }
                     "settingsout" -> SettingsContent(
                         SettingsUiState(keep = KeepFullRecordings.THREE_DAYS, usage = USAGE, notificationAccess = NotificationAccess.NOT_ASKED, crashReportsAvailable = false),
                         {}, {}, {}, {}, {}, {}, {}, {}, {},

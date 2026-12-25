@@ -1,5 +1,6 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -31,6 +32,8 @@ fun StoicAvatar(
     colors: List<Color> = StoicColors.AvatarYou,
     ring: Color? = null,
 ) {
+    // The page colour between the ring and the picture (light or dark, like the page).
+    val ringGap = StoicSurfaces.AvatarRingGap
     Box(
         modifier
             .size(size)
@@ -38,7 +41,7 @@ fun StoicAvatar(
                 val radius = this.size.minDimension / 2
                 if (ring != null) {
                     drawCircle(ring, radius = radius + 5.dp.toPx())
-                    drawCircle(StoicSurfaces.AvatarRingGap, radius = radius + 3.dp.toPx())
+                    drawCircle(ringGap, radius = radius + 3.dp.toPx())
                 }
                 val stops = listOf(0f to colors[0], 1f to colors[1])
                 drawCircle(cssLinearGradient(stops, 145f, this.size), radius = radius)
@@ -46,13 +49,17 @@ fun StoicAvatar(
         contentAlignment = Alignment.Center,
     ) {
         if (initial != null) {
-            Text(initial, style = StoicType.avatarLetter(size), color = StoicColors.OnPrimary)
+            // The circle looks the same in both looks (light README 1), so its letter does too.
+            Text(initial, style = StoicType.avatarLetter(size), color = DarkColorSet.OnPrimary)
         } else {
-            Icon(StoicIcons.NavProfile, contentDescription = null, tint = StoicColors.OnPrimary)
+            Icon(StoicIcons.NavProfile, contentDescription = null, tint = DarkColorSet.OnPrimary)
         }
     }
 }
 
 /** Someone's picture colours, picked by their user ID so they never change; yours are always the same pair. */
-fun avatarColors(uid: String, isMe: Boolean): List<Color> =
-    if (isMe) StoicColors.AvatarYou else StoicColors.AvatarOthers[Math.floorMod(uid.hashCode(), StoicColors.AvatarOthers.size)]
+fun avatarColors(uid: String, isMe: Boolean): List<Color> {
+    // People's picture circles look the same in both looks (light README 1).
+    val c = DarkColorSet
+    return if (isMe) c.AvatarYou else c.AvatarOthers[Math.floorMod(uid.hashCode(), c.AvatarOthers.size)]
+}

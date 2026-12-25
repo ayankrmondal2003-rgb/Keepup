@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.ranks
 
+import androidx.compose.runtime.ReadOnlyComposable
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import com.ayan.keepup.core.designsystem.component.stoic.rememberBreath
 import android.Manifest
@@ -385,14 +386,15 @@ private const val MAX_FACES = 4
  */
 @Composable
 private fun LiveDot() {
+    val colors = StoicColors.current
     val breath = rememberBreath()
     Box(
         Modifier
             .size(8.dp)
             .drawBehind {
                 val b = breath.value
-                drawCircle(StoicColors.LiveDotRing, radius = size.minDimension / 2 + (2f + 2f * b).dp.toPx(), alpha = 0.6f + 0.4f * b)
-                drawCircle(StoicColors.LiveDot)
+                drawCircle(colors.LiveDotRing, radius = size.minDimension / 2 + (2f + 2f * b).dp.toPx(), alpha = 0.6f + 0.4f * b)
+                drawCircle(colors.LiveDot)
             },
     )
 }
@@ -566,6 +568,7 @@ private fun GoalPart(group: Group, goal: GroupGoalProgress?, daysLeft: Int, myUi
  */
 @Composable
 private fun GoalBar(goal: GroupGoalProgress, modifier: Modifier = Modifier) {
+    val hatchLine = StoicSurfaces.HatchLine
     val whole = maxOf(goal.goalSeconds, goal.totalSeconds).coerceAtLeast(1).toFloat()
     val parts = goal.shares.filter { it.seconds > 0 }
     val rest = 1f - goal.totalSeconds / whole
@@ -595,7 +598,7 @@ private fun GoalBar(goal: GroupGoalProgress, modifier: Modifier = Modifier) {
                     .fillMaxHeight()
                     .clip(shape)
                     .background(StoicSurfaces.HatchBase)
-                    .drawBehind { drawHatch() },
+                    .drawBehind { drawHatch(hatchLine) },
             )
         }
     }
@@ -623,6 +626,8 @@ private fun GoalLegend(shares: List<GoalShare>, modifier: Modifier = Modifier) {
 }
 
 /** README 3.3's goal shares: you first colour, the others the next ones in turn, "N others" grey. */
+@Composable
+@ReadOnlyComposable
 private fun shareColors(shares: List<GoalShare>): Map<GoalShare, Color> {
     var other = 0
     return shares.associateWith { share ->

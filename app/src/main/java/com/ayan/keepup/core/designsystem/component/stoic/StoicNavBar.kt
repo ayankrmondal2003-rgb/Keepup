@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -181,13 +182,14 @@ fun StoicNavBar(
     }
 }
 
-/** The selected item: a pill from white 17% at the top to 7.5%, with a white 20% line on top. */
-private val SelectedItem = Brush.verticalGradient(listOf(StoicSurfaces.NavSelectedTop, StoicSurfaces.NavSelectedBottom))
+/** The selected item: a pill from white 17% at the top to 7.5% (dark look), with a white 20% line on top. */
+private val SelectedItem: Brush
+    @Composable @ReadOnlyComposable get() = Brush.verticalGradient(listOf(StoicSurfaces.NavSelectedTop, StoicSurfaces.NavSelectedBottom))
 
 /** One tab: icon and label. The highlight behind the selected one is drawn by the bar, so it can slide. */
 @Composable
 private fun NavCell(item: StoicNavItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val tint by animateColorAsState(if (selected) StoicColors.Accent else StoicColors.OnCamera, slideSpec(), label = "nav tint")
+    val tint by animateColorAsState(if (selected) StoicColors.Accent else StoicColors.OnGlass, slideSpec(), label = "nav tint")
     Column(
         modifier
             .clip(CircleShape)
@@ -217,6 +219,7 @@ private fun RaisedCell(label: String, onClick: () -> Unit, modifier: Modifier) {
  */
 @Composable
 private fun RaisedButton(onClick: () -> Unit, modifier: Modifier) {
+    val roundSage = StoicSurfaces.RoundSage
     Box(
         modifier
             .size(58.dp)
@@ -227,7 +230,7 @@ private fun RaisedButton(onClick: () -> Unit, modifier: Modifier) {
                 val centre = Offset(size.width / 2f, size.height * 0.42f)
                 // CSS's circle reaches the farthest corner.
                 val radius = hypot(size.width / 2f, size.height * 0.58f)
-                drawRect(Brush.radialGradient(*StoicSurfaces.RoundSage.toTypedArray(), center = centre, radius = radius))
+                drawRect(Brush.radialGradient(*roundSage.toTypedArray(), center = centre, radius = radius))
             }
             .border(1.dp, StoicSurfaces.RoundSageRing, CircleShape)
             .clickable(interactionSource = null, indication = SoftPressIndication.OnLight, onClick = onClick)

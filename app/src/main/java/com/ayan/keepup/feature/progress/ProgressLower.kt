@@ -1,5 +1,6 @@
 package com.ayan.keepup.feature.progress
 
+import androidx.compose.runtime.ReadOnlyComposable
 import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -181,6 +182,8 @@ private fun GoalCard(goal: GoalRowUi, onClick: () -> Unit) {
 private const val MIN_SHARE = 0.04f
 
 /** The bar's segments: the first four categories in their colours, the rest as one. */
+@Composable
+@ReadOnlyComposable
 private fun categorySegments(categories: List<CategoryUi>): List<Pair<Float, Color>> {
     val total = categories.sumOf { it.seconds }.coerceAtLeast(1).toFloat()
     val own = categories.take(StoicColors.Categories.size).mapIndexed { i, c -> c.seconds / total to StoicColors.Categories[i] }

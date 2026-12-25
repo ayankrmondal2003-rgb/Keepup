@@ -1,5 +1,6 @@
 package com.ayan.keepup.debug
 
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -9,9 +10,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,16 +74,13 @@ import java.io.File
  */
 class StudioStillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        applyStillWindow()
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "grid"
         val dir = File(cacheDir, "studiostill").apply { mkdirs() }
         val photos = (0 until 6).map { i -> madeUpPhoto(i).also { save(it, File(dir, "photo_$i.jpg")) } }
         val paths = (0 until 6).map { File(dir, "photo_$it.jpg").path }
-        setContent { StoicTheme(uiScale = stillUiScale()) { Still(show, paths, photos.map { it.asImageBitmap() }) } }
+        setContent { StoicTheme(uiScale = stillUiScale(), light = stillLight()) { Still(show, paths, photos.map { it.asImageBitmap() }) } }
     }
 
     private fun save(bitmap: Bitmap, file: File) = file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -97,22 +93,22 @@ private fun madeUpPhoto(seed: Int): Bitmap {
     val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.shader = LinearGradient(0f, 0f, 0f, h, StoicColors.TintStage.toArgb(), StoicColors.Raised.toArgb(), Shader.TileMode.CLAMP)
+    paint.shader = LinearGradient(0f, 0f, 0f, h, DarkColorSet.TintStage.toArgb(), DarkColorSet.Raised.toArgb(), Shader.TileMode.CLAMP)
     canvas.drawRect(0f, 0f, w, h, paint)
     val glowX = w * (0.25f + 0.12f * (seed % 5))
     val glowY = h * (0.18f + 0.05f * (seed % 3))
-    paint.shader = RadialGradient(glowX, glowY, w * 0.6f, StoicColors.AccentPale.copy(alpha = 0.7f).toArgb(), 0, Shader.TileMode.CLAMP)
+    paint.shader = RadialGradient(glowX, glowY, w * 0.6f, DarkColorSet.AccentPale.copy(alpha = 0.7f).toArgb(), 0, Shader.TileMode.CLAMP)
     canvas.drawRect(0f, 0f, w, h, paint)
     paint.shader = null
     val deskTop = h * (0.6f + 0.03f * (seed % 2))
-    paint.color = StoicColors.Surface.toArgb()
+    paint.color = DarkColorSet.Surface.toArgb()
     canvas.drawRect(0f, deskTop, w, h, paint)
-    paint.color = StoicColors.Muted.toArgb()
+    paint.color = DarkColorSet.Muted.toArgb()
     val laptopX = w * (0.12f + 0.08f * (seed % 4))
     canvas.drawRoundRect(RectF(laptopX, deskTop - 230f, laptopX + 330f, deskTop - 10f), 18f, 18f, paint)
-    paint.color = StoicColors.Tint.toArgb()
+    paint.color = DarkColorSet.Tint.toArgb()
     canvas.drawRoundRect(RectF(laptopX + 14f, deskTop - 216f, laptopX + 316f, deskTop - 24f), 10f, 10f, paint)
-    listOf(StoicColors.Accent, StoicColors.Soft, StoicColors.Tint).forEachIndexed { i, colour ->
+    listOf(DarkColorSet.Accent, DarkColorSet.Soft, DarkColorSet.Tint).forEachIndexed { i, colour ->
         paint.color = colour.toArgb()
         val bookX = w * 0.62f - 20f * (seed % 3)
         canvas.drawRoundRect(RectF(bookX, deskTop - 40f * (i + 1), bookX + 200f - 18f * i, deskTop - 40f * i - 4f), 6f, 6f, paint)

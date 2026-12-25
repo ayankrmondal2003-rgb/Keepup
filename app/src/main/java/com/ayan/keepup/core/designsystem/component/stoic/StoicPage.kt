@@ -41,7 +41,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ayan.keepup.R
+import com.ayan.keepup.core.designsystem.theme.LocalStoicColors
+import com.ayan.keepup.core.designsystem.theme.LocalStoicSurfaces
+import com.ayan.keepup.core.designsystem.theme.StoicColorSet
 import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaceSet
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 
@@ -57,13 +61,13 @@ fun Modifier.stoicPage(glow: PageGlow = PageGlow.Corner): Modifier = this then S
  * Where the page's light sits (CSS "radial-gradient(rx ry at cx cy)": radii as shares of the
  * width and height, the centre as shares of the size).
  */
-enum class PageGlow(val stops: List<Pair<Float, Color>>, val radiusX: Float, val radiusY: Float, val centreX: Float, val centreY: Float) {
+enum class PageGlow(val stops: (StoicSurfaceSet) -> List<Pair<Float, Color>>, val radiusX: Float, val radiusY: Float, val centreX: Float, val centreY: Float) {
     /** Every page: the top left corner, 150% × 70%. */
-    Corner(StoicSurfaces.PageGlow, 1.5f, 0.7f, 0f, 0f),
+    Corner({ it.PageGlow }, 1.5f, 0.7f, 0f, 0f),
     /** First launch and sign-in (06b): the corner, 120% × 60%. */
-    FirstLaunch(StoicSurfaces.FirstLaunchGlow, 1.2f, 0.6f, 0f, 0f),
+    FirstLaunch({ it.FirstLaunchGlow }, 1.2f, 0.6f, 0f, 0f),
     /** The splash (06): the middle, 110% × 62%. */
-    Centre(StoicSurfaces.SplashGlow, 1.1f, 0.62f, 0.5f, 0.5f),
+    Centre({ it.SplashGlow }, 1.1f, 0.62f, 0.5f, 0.5f),
 }
 
 /** Grain tile size: the 320 px picture is drawn 160 dp wide, as the designs do. */
@@ -84,6 +88,8 @@ private class StoicPageNode(private var glowKind: PageGlow) : Modifier.Node(), D
     private var recordedSize = IntSize.Zero
     private var recordedDensity = 0f
     private var recordedKind: PageGlow? = null
+    private var recordedColors: StoicColorSet? = null
+    private var recordedSurfaces: StoicSurfaceSet? = null
 
     fun update(kind: PageGlow) {
         if (kind == glowKind) return
@@ -95,6 +101,8 @@ private class StoicPageNode(private var glowKind: PageGlow) : Modifier.Node(), D
         layer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
         layer = null
         recordedKind = null
+        recordedColors = null
+        recordedSurfaces = null
     }
 
     override fun ContentDrawScope.draw() {
@@ -103,31 +111,38 @@ private class StoicPageNode(private var glowKind: PageGlow) : Modifier.Node(), D
             layer = it
         }
         val pixels = size.toIntSize()
-        if (pixels != recordedSize || density != recordedDensity || glowKind != recordedKind) {
+        // The look in use (light Momentum): switching Appearance draws the page again in the other set.
+        val colors = currentValueOf(LocalStoicColors)
+        val surfaces = currentValueOf(LocalStoicSurfaces)
+        if (pixels != recordedSize || density != recordedDensity || glowKind != recordedKind ||
+            colors !== recordedColors || surfaces !== recordedSurfaces
+        ) {
             recordedSize = pixels
             recordedDensity = density
             recordedKind = glowKind
-            pageLayer.record(this, layoutDirection, pixels) { drawBackground(glowKind) }
+            recordedColors = colors
+            recordedSurfaces = surfaces
+            pageLayer.record(this, layoutDirection, pixels) { drawBackground(glowKind, colors, surfaces) }
         }
         drawLayer(pageLayer)
         drawContent()
     }
 
-    private fun DrawScope.drawBackground(kind: PageGlow) {
-        drawRect(StoicColors.Background)
+    private fun DrawScope.drawBackground(kind: PageGlow, colors: StoicColorSet, surfaces: StoicSurfaceSet) {
+        drawRect(colors.Background)
         val centre = Offset(size.width * kind.centreX, size.height * kind.centreY)
         val rx = size.width * kind.radiusX
         val ry = size.height * kind.radiusY
         if (rx > 0f && ry > 0f) {
             // A CSS ellipse gradient: drawn as a circle of the horizontal radius, squeezed vertically.
-            val glow = Brush.radialGradient(*kind.stops.toTypedArray(), center = centre, radius = rx)
+            val glow = Brush.radialGradient(*kind.stops(surfaces).toTypedArray(), center = centre, radius = rx)
             val squeeze = ry / rx
             scale(scaleX = 1f, scaleY = squeeze, pivot = centre) {
                 // The rectangle that the squeeze maps onto the whole page.
                 drawRect(glow, topLeft = Offset(0f, centre.y - centre.y / squeeze), size = Size(size.width, size.height / squeeze))
             }
         }
-        grainBrush(GRAIN_TILE.toPx())?.let { drawRect(it, alpha = StoicSurfaces.GRAIN_ALPHA) }
+        grainBrush(GRAIN_TILE.toPx())?.let { drawRect(it, alpha = surfaces.GrainAlpha) }
     }
 
     /** The grain picture repeated across the page, scaled to [tilePx] per tile. */

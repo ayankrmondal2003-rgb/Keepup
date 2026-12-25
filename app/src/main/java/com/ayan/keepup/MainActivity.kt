@@ -1,12 +1,21 @@
 package com.ayan.keepup
 
+import com.ayan.keepup.domain.model.Appearance
+import androidx.lifecycle.lifecycleScope
+import android.os.SystemClock
+import android.view.ViewTreeObserver
+import android.view.View
+import android.content.res.Configuration
+import com.ayan.keepup.core.designsystem.theme.applyAppNightMode
+import com.ayan.keepup.core.designsystem.theme.applyWindowColour
+import com.ayan.keepup.core.designsystem.theme.applyBarIcons
+import com.ayan.keepup.core.designsystem.theme.StoicWindow
+import androidx.compose.foundation.isSystemInDarkTheme
+import kotlinx.coroutines.flow.first
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -72,6 +81,26 @@ class MainActivity : ComponentActivity() {
     private val ranksRequests = Channel<Unit>(Channel.CONFLATED)
     private val openRanks = ranksRequests.receiveAsFlow()
 
+    /**
+     * Holds the activity's first frame until [ready] (at most a second), as Android's splash
+     * library does: while a draw is refused, Android keeps showing its own start screen.
+     */
+    private fun holdFirstFrameUntil(ready: () -> Boolean) {
+        val content = findViewById<View>(android.R.id.content)
+        val since = SystemClock.uptimeMillis()
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!ready() && SystemClock.uptimeMillis() - since < FIRST_FRAME_WAIT_MS) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
+    }
+
+    /** The configuration's dark mode: the phone's, or on Android 12+ the app's own once it is set. */
+    private fun isPhoneDark(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Opened from the widget's button (not on a re-creation, which would open Record again).
@@ -98,18 +127,37 @@ class MainActivity : ComponentActivity() {
                 visibility.set(false)
             }
         })
-        // Draw behind the status/navigation bars with *light* bar icons: Stoic is dark only
-        // (Momentum), also when the phone is in light mode. The dark style also turns off
-        // Android's grey contrast band behind the three system buttons (API 29+).
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        // Settings → Appearance (light Momentum, L1). The first frame waits until it is read, so
+        // the splash is drawn in the right look straight away (no dark frame before a light one).
+        // Android keeps showing its own start screen meanwhile; the settings are tiny and the app
+        // already started reading them, so this takes a few milliseconds. (Not runBlocking: that
+        // froze the start on the F62, as the read never finished while the main thread waited.)
+        // Bars: light icons on the dark look, dark ones on the light look (StoicWindow keeps them
+        // in step afterwards); both turn off Android's grey band behind the three system buttons.
+        applyBarIcons(darkIcons = false)
+        val firstAppearance = mutableStateOf<Appearance?>(null)
+        lifecycleScope.launch {
+            val appearance = settings.settings.first().appearance
+            val light = appearance.isLight(phoneIsDark = isPhoneDark())
+            applyBarIcons(darkIcons = light)
+            if (light) applyWindowColour(light = true)
+            firstAppearance.value = appearance
+        }
+        holdFirstFrameUntil { firstAppearance.value != null }
         // The splash plays on a cold start only, not when Android recreates the activity, and not
         // when the widget's "Start session" opened the app (straight to the camera instead).
         val coldStart = savedInstanceState == null && !fromWidget
         setContent {
-            StoicTheme {
+            val startAppearance = firstAppearance.value ?: return@setContent
+            val appearance by remember { settings.settings.map { it.appearance }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(initialValue = startAppearance)
+            // Android 12+: Android's own start screen and resources follow the choice too.
+            LaunchedEffect(appearance) { applyAppNightMode(appearance) }
+            // "Same as phone" follows the phone's dark mode at once (the activity is not re-created
+            // when it changes: android:configChanges="uiMode").
+            val light = appearance.isLight(phoneIsDark = isSystemInDarkTheme())
+            StoicTheme(light = light) {
+                StoicWindow(this@MainActivity, light)
                 var showSplash by rememberSaveable { mutableStateOf(coldStart) }
                 // The app is built underneath the splash, but only once the logo reveal has
                 // settled: building it during the reveal made the animation skip frames (F62).
@@ -226,3 +274,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ALERT_KEY = "com.ayan.keepup.extra.ALERT_KEY"
     }
 }
+
+/** The longest the first frame waits for the stored look (it normally takes a few milliseconds). */
+private const val FIRST_FRAME_WAIT_MS = 1000L

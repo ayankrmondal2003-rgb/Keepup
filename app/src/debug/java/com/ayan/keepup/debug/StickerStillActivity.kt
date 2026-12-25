@@ -66,7 +66,7 @@ class StickerStillActivity : ComponentActivity() {
                 MilestoneCard("hours_10", MilestoneCard.Kind.MILESTONE, "10h", "10 hours of focus", "Across 9 sessions since Dec 1")
             },
         )
-        setContent { StoicTheme(uiScale = stillUiScale()) { Still(dark, content) } }
+        setContent { StoicTheme(uiScale = stillUiScale(), light = stillLight()) { Still(dark, content) } }
     }
 }
 
@@ -143,15 +143,16 @@ private fun Still(dark: Boolean, sample: StickerContent) {
 /** Grey-and-white squares that show where a PNG is see-through. */
 @Composable
 private fun Checkerboard() {
+    val colors = StoicColors.current
     Canvas(Modifier.fillMaxSize()) {
         val cell = 8.dp.toPx()
-        drawRect(StoicColors.Surface)
+        drawRect(colors.Surface)
         var y = 0f
         var row = 0
         while (y < size.height) {
             var x = if (row % 2 == 0) 0f else cell
             while (x < size.width) {
-                drawRect(StoicColors.Tint, topLeft = androidx.compose.ui.geometry.Offset(x, y), size = androidx.compose.ui.geometry.Size(cell, cell))
+                drawRect(colors.Tint, topLeft = androidx.compose.ui.geometry.Offset(x, y), size = androidx.compose.ui.geometry.Size(cell, cell))
                 x += cell * 2
             }
             y += cell; row++

@@ -2,6 +2,8 @@ package com.ayan.keepup.core.designsystem.component.stoic
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.StoicSurfaceSet
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
 import kotlin.math.abs
 import kotlin.math.cos
@@ -30,6 +33,7 @@ import kotlin.math.sin
 /*
  * The Momentum surfaces (README 3.4) as modifiers, so every shared part draws them the same way.
  * CSS "inset" box shadows become innerShadow, outer glows dropShadow (no live blur anywhere).
+ * They read the colour set where they are applied (light Momentum L1), so they are composable.
  */
 
 /**
@@ -60,52 +64,74 @@ private val Specks = listOf(
  * [rim], or [ring]). [tinted] adds the sage light from the top, the light top edge and the specks
  * (hero cards: Today, Focus time, the group, the profile).
  */
-fun Modifier.stoicCard(shape: Shape, tinted: Boolean = false, rim: Boolean = false, ring: Color? = null): Modifier =
-    this
+@Composable
+@ReadOnlyComposable
+fun Modifier.stoicCard(shape: Shape, tinted: Boolean = false, rim: Boolean = false, ring: Color? = null): Modifier {
+    val surfaces = StoicSurfaces.current
+    return this
         .clip(shape)
         .background(StoicColors.Surface)
-        .then(if (tinted) Modifier.drawBehind { drawTint() } else Modifier)
+        .then(if (tinted) Modifier.drawBehind { drawTint(surfaces) } else Modifier)
         .border(1.dp, ring ?: if (rim) StoicColors.Rim else StoicColors.Border, shape)
+}
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTint() {
-    drawRect(Brush.verticalGradient(*StoicSurfaces.TintedCard.toTypedArray(), startY = 0f, endY = size.height))
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTint(surfaces: StoicSurfaceSet) {
+    drawRect(Brush.verticalGradient(*surfaces.TintedCard.toTypedArray(), startY = 0f, endY = size.height))
     // The light line on the top edge, fading out 16% from each side.
     val left = size.width * 0.16f
     val right = size.width * 0.84f
     drawRect(
         Brush.horizontalGradient(
-            0f to Color.Transparent, 0.5f to StoicSurfaces.CardEdge, 1f to Color.Transparent,
+            0f to Color.Transparent, 0.5f to surfaces.CardEdge, 1f to Color.Transparent,
             startX = left, endX = right,
         ),
         topLeft = Offset(left, 0f),
         size = Size(right - left, 1.dp.toPx()),
     )
+    drawSpecks(surfaces.Speck)
+}
+
+/** The specks (none in the light look: its [StoicSurfaceSet.Speck] is clear, light README 1). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSpecks(speck: Color) {
+    if (speck.alpha == 0f) return
     Specks.forEach { (x, y, alpha) ->
-        drawCircle(StoicSurfaces.Speck.copy(alpha = alpha), radius = 1.dp.toPx(), center = Offset(size.width * x / 100f, y.dp.toPx()))
+        drawCircle(speck.copy(alpha = speck.alpha * alpha), radius = 1.dp.toPx(), center = Offset(size.width * x / 100f, y.dp.toPx()))
     }
 }
 
 /** The pale card (Ready to focus, the journey): a light sage gradient at [angleDegrees]. */
-fun Modifier.paleCard(shape: Shape, angleDegrees: Float = 103f): Modifier =
-    this
+@Composable
+@ReadOnlyComposable
+fun Modifier.paleCard(shape: Shape, angleDegrees: Float = 103f): Modifier {
+    val surfaces = StoicSurfaces.current
+    val stops = surfaces.PaleCard
+    return this
         .clip(shape)
-        .drawBehind { drawRect(cssLinearGradient(StoicSurfaces.PaleCard, angleDegrees, size)) }
+        .drawBehind { drawRect(cssLinearGradient(stops, angleDegrees, size)) }
+}
 
 /** The sage fill of a main button: 100° gradient, a white line on the top edge and, with [glow], a soft glow. */
-fun Modifier.sageFill(shape: Shape, glow: Boolean = true): Modifier =
-    this
+@Composable
+@ReadOnlyComposable
+fun Modifier.sageFill(shape: Shape, glow: Boolean = true): Modifier {
+    val surfaces = StoicSurfaces.current
+    val stops = StoicSurfaces.SageButton
+    return this
         .then(
             if (glow) {
-                Modifier.dropShadow(shape, Shadow(radius = 26.dp, color = StoicSurfaces.SageButtonGlow, offset = DpOffset(0.dp, 8.dp)))
+                Modifier.dropShadow(shape, Shadow(radius = 26.dp, color = surfaces.SageButtonGlow, offset = DpOffset(0.dp, 8.dp)))
             } else {
                 Modifier
             },
         )
         .clip(shape)
-        .drawBehind { drawRect(cssLinearGradient(StoicSurfaces.SageButton, 100f, size)) }
+        .drawBehind { drawRect(cssLinearGradient(stops, 100f, size)) }
         .innerShadow(shape, Shadow(radius = 0.dp, color = StoicSurfaces.SageButtonEdge, offset = DpOffset(0.dp, 1.dp)))
+}
 
 /** A dark raised fill: "Skip", "Not now", "Invite" ([StoicColors.Raised] with a white 7% ring). */
+@Composable
+@ReadOnlyComposable
 fun Modifier.raisedFill(shape: Shape): Modifier =
     this
         .clip(shape)
@@ -113,6 +139,8 @@ fun Modifier.raisedFill(shape: Shape): Modifier =
         .border(1.dp, StoicColors.RaisedRing, shape)
 
 /** An unselected tab or chip: dark see-through, a faint ring and a shade inside the top. */
+@Composable
+@ReadOnlyComposable
 fun Modifier.tabFill(shape: Shape): Modifier =
     this
         .clip(shape)
@@ -121,47 +149,60 @@ fun Modifier.tabFill(shape: Shape): Modifier =
         .border(1.dp, StoicSurfaces.TabRing, shape)
 
 /** A bottom sheet or dialog: the green-black ramp over its first 300 dp and a light line on top. */
-fun Modifier.sheetSurface(shape: Shape): Modifier =
-    this
+@Composable
+@ReadOnlyComposable
+fun Modifier.sheetSurface(shape: Shape): Modifier {
+    val surfaces = StoicSurfaces.current
+    return this
         .clip(shape)
         .drawBehind {
             drawRect(
                 Brush.verticalGradient(
-                    0f to StoicSurfaces.SheetTop,
-                    0.5f to StoicSurfaces.SheetMiddle,
-                    1f to StoicSurfaces.SheetBottom,
+                    0f to surfaces.SheetTop,
+                    0.5f to surfaces.SheetMiddle,
+                    1f to surfaces.SheetBottom,
                     startY = 0f,
                     endY = StoicSurfaces.SHEET_RAMP_DP.dp.toPx(),
                 ),
             )
         }
-        .innerShadow(shape, Shadow(radius = 0.dp, color = StoicSurfaces.SheetEdge, offset = DpOffset(0.dp, 1.dp)))
+        .innerShadow(shape, Shadow(radius = 0.dp, color = surfaces.SheetEdge, offset = DpOffset(0.dp, 1.dp)))
+}
 
 /**
  * The round sage fill (Start, Stop, the celebration's star): light from [centreY] of the height,
  * as CSS's circle reaching the farthest corner.
  */
-fun Modifier.roundSage(centreY: Float): Modifier = drawBehind {
+@Composable
+@ReadOnlyComposable
+fun Modifier.roundSage(centreY: Float): Modifier {
+    val surfaces = StoicSurfaces.current
+    val stops = surfaces.RoundSage
+    return drawBehind {
     val centre = Offset(size.width / 2f, size.height * centreY)
     val radius = hypot(size.width / 2f, size.height * (1f - centreY))
-    drawCircle(Brush.radialGradient(*StoicSurfaces.RoundSage.toTypedArray(), center = centre, radius = radius))
+    drawCircle(Brush.radialGradient(*stops.toTypedArray(), center = centre, radius = radius))
+    }
 }
 
 /**
  * The celebration dialog (drawing 04f): a radial light at its top (90% × 60% of it) over a dark
  * green, a light line on the top edge 14% in from each side, the specks and a faint rim.
  */
-fun Modifier.celebrationSurface(shape: Shape): Modifier =
-    this
+@Composable
+@ReadOnlyComposable
+fun Modifier.celebrationSurface(shape: Shape): Modifier {
+    val surfaces = StoicSurfaces.current
+    return this
         .clip(shape)
-        .background(StoicSurfaces.CelebrationBase)
+        .background(surfaces.CelebrationBase)
         .drawBehind {
             // An ellipse: a circular gradient scaled to 90% of the width and 60% of the height.
             val rx = size.width * 0.9f
             val ry = size.height * 0.6f
             scale(1f, ry / rx, pivot = Offset(size.width / 2f, 0f)) {
                 drawRect(
-                    Brush.radialGradient(*StoicSurfaces.CelebrationLight.toTypedArray(), center = Offset(size.width / 2f, 0f), radius = rx),
+                    Brush.radialGradient(*surfaces.CelebrationLight.toTypedArray(), center = Offset(size.width / 2f, 0f), radius = rx),
                     topLeft = Offset(0f, 0f),
                     size = Size(size.width, size.height * rx / ry),
                 )
@@ -169,17 +210,18 @@ fun Modifier.celebrationSurface(shape: Shape): Modifier =
             val left = size.width * 0.14f
             val right = size.width * 0.86f
             drawRect(
-                Brush.horizontalGradient(0f to Color.Transparent, 0.5f to StoicSurfaces.CelebrationEdge, 1f to Color.Transparent, startX = left, endX = right),
+                Brush.horizontalGradient(0f to Color.Transparent, 0.5f to surfaces.CelebrationEdge, 1f to Color.Transparent, startX = left, endX = right),
                 topLeft = Offset(left, 0f),
                 size = Size(right - left, 1.dp.toPx()),
             )
-            Specks.forEach { (x, y, alpha) ->
-                drawCircle(StoicSurfaces.Speck.copy(alpha = alpha), radius = 1.dp.toPx(), center = Offset(size.width * x / 100f, y.dp.toPx()))
-            }
+            drawSpecks(surfaces.Speck)
         }
         .border(1.dp, StoicColors.Rim, shape)
+}
 
 /** Glass on a page (the streak pill, the logo button): see-through dark, a light ring, a shade inside the top. */
+@Composable
+@ReadOnlyComposable
 fun Modifier.glassFill(shape: Shape): Modifier =
     this
         .clip(shape)

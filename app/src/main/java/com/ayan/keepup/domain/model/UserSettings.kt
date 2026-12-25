@@ -25,6 +25,8 @@ data class UserSettings(
     val stickerInk: StickerInk = StickerInk.Light,
     /** Focus days a week that keep the weekly streak going (Phase 4 T7; owner's answer 3: default 3). */
     val weeklyStreakTarget: Int = DEFAULT_WEEKLY_STREAK_TARGET,
+    /** Dark, light or the phone's mode (light Momentum, L1). */
+    val appearance: Appearance = Appearance.DEFAULT,
     /**
      * "Do Not Disturb" in the Record preferences (Phase 3 A3): the user wants notifications
      * silenced while recording. It only works once Android's Do Not Disturb access is allowed.

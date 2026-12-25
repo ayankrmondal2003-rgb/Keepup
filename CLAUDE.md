@@ -92,7 +92,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 built (25 Dec 2026): waiting for the owner's OK on the 90% size and the phone check. The light Momentum (`ui design/momentum/light/`, the owner's, approved 25 Dec 2026) starts after M9 is committed.**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 built, waiting for the owner's phone check and "next"; then L2, L3), then Tier 2.**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -504,7 +504,7 @@ wallpapers + live + picker preview, `m8-2-notification.png`, `m8-3-recap-week|mo
   widget removed, binding revoked. Android 9 emulator: sample notifications posted with the probe (shade captured, made-up names),
   then cleared; app data restored from the M7 emulator backup (36 of 36 files identical), CAMERA + storage granted back; emulator
   shut down. No phone data changed; `files/exportstills` and `files/recaplook` deleted.
-M9 (built 25 Dec 2026; waiting for the owner's OK): movement, large font, narrow and wide phones, Android 9, clean-up; and, at the
+M9 (done 25 Dec 2026; the 90% size and the step approved with "next", committed as 329cdd3): movement, large font, narrow and wide phones, Android 9, clean-up; and, at the
 owner's request during M9, "buttery smooth" screen and tab changes and a smaller UI ("the font size should fit… change the boxes too").
 - Size: `UI_SCALE = 0.9f` (`theme/StoicTheme.kt`): `StoicTheme` scales `LocalDensity`, so every dp and sp shrinks together (text and
   its boxes keep the drawings' proportions; the phone's font size still applies on top). Not scaled: the splash (`UnscaledUi`), the logo
@@ -550,6 +550,57 @@ owner's request during M9, "buttery smooth" screen and tab changes and a smaller
 - Drive F: logged controller errors again on 25 Dec (11:46, 12:45); builds then took 20+ minutes and R8 hung on a file read for a
   while. A copy of the uncommitted M6–M9 work: `C:\Users\ayank\stoic-db-backups\2026-12-25-M9-work-copy\` (`git diff --binary` from
   d20a04c + a tar of the new files).
+
+## Light Momentum (owner approved 25 Dec 2026; one step at a time, wait for "next")
+Source of truth: `ui design/momentum/light/` (README.md, pictures/, html/). Steps (its README): L1 colour sets, theme, bars and
+the Appearance setting (dark stays the default); L2 Progress, Ranks, Studio, Time-lapse studio, sheets, celebration; L3 the rest
+(pushed pages, dialogs, pickers, first launch, sign-in, splash, empty/error states, Android 9, large font). Each step: contrast
+≥4.5:1 (3:1 large text) in **both** looks, touch ≥48 dp, TalkBack names, colours only in the token files, the export check.
+L1 (built 25 Dec 2026; the Appearance card's still approved by the owner: `C:\Users\ayank\stoic-db-backups\2026-12-25-L1-appearance-still.png`):
+- Setting: `domain/model/Appearance` DARK ("Dark", the default) / LIGHT / PHONE ("Same as phone", `isLight(phoneIsDark)`),
+  DataStore `appearance` (by name, unknown → Dark). Settings: an "Appearance" card right after Account (signed in or not): "Dark is
+  Stoic's own look. Same as phone follows your phone's dark mode. Recording always stays dark." + a 3-column `ChoiceGrid`
+  (labels are `FitText` now, so "Same as phone" fits at font 1.3).
+- Colours: `StoicColors.kt` = `class StoicColorSet` with `DarkColorSet` (the M1–M9 values, unchanged) and `LightColorSet` (light
+  README section 3; `isLight`), `StoicSurfaceSet` with `DarkSurfaceSet` / `LightSurfaceSet` (`GrainAlpha` 0.5 / 0.22; light cards have
+  no specks: `drawSpecks` skips alpha 0). `LocalStoicColors` / `LocalStoicSurfaces` (static, default dark). `StoicColors.X` and
+  `StoicSurfaces.X` keep every name as `@Composable @ReadOnlyComposable` getters; drawing code (DrawScope, lambdas, Modifier.Node)
+  takes `StoicColors.current` / `StoicSurfaces.current` into a local first (the surface modifiers are `@Composable @ReadOnlyComposable`
+  now). Fixed objects, never in a set: `StoicCameraColors`, `GoogleBrandColors`, `ShareColors`, `WidgetColors`, `NotificationColors`;
+  people's picture circles use `DarkColorSet` (`avatarColors`, and the letter in `StoicAvatar`); debug made-up photos too.
+  `OnCamera` split by role: over the camera (unchanged), `OnGlass` (bottom bar labels, streak pill), `ToggleThumbOff` (white in
+  light). `stoicPage`'s recorded background re-records when the colour or surface set changes. Light `ActivityText` (calendar digits)
+  is a first guess: check in L2.
+- Theme: `StoicTheme(uiScale, light)` → `StoicLook(light)` (both sets + Material light/dark scheme + press indication).
+  `DarkLook {}` is always `StoicLook(false)` (**never an `if`**: a branch made Compose rebuild the camera screen when the look changed,
+  which stopped a recording). `DarkScreen {}` (Record's route in `KeepupNavHost`) = DarkLook + counted in `LocalDarkScreens`, so the bar
+  icons stay light over the camera.
+- Window (`theme/StoicWindow.kt`): `StoicWindow(activity, light)` sets the bar icons (dark only on light pages without a DarkScreen)
+  and the window colour, again after every configuration change (a night-mode change put Samsung's status icons back to white:
+  found on the F62). `applyBarIcons` = `enableEdgeToEdge` with transparent `SystemBarStyle.light`/`.dark` (no grey band behind the 3
+  buttons). `applyAppNightMode` (Android 12+: `UiModeManager.setApplicationNightMode` YES / NO / AUTO) so Android's start screen and
+  resources follow the choice; `res/values-notnight-v31/colors.xml` `app_background` #F2F6F0. Android 8–11: the start window stays dark.
+- `MainActivity`: `android:configChanges="uiMode"` (a phone dark-mode change no longer re-creates the activity, also mid-recording).
+  The first frame waits for the stored appearance (`holdFirstFrameUntil`, an OnPreDrawListener, at most 1 s; Android's start screen
+  shows meanwhile). **Not `runBlocking`**: that froze the start on the F62 (the read never finished). "Same as phone" reads
+  `isSystemInDarkTheme()`, so it follows the phone at once.
+- Debug stills: `--ez light true` on First/Pages/Progress/Ranks/Record/Studio/Sticker stills (`stillLight()`, `applyStillWindow()` in
+  `StillScale.kt`); Record's still stays dark (DarkScreen). Pages' "settings" takes `--es appearance DARK|LIGHT|PHONE`.
+- Checks: build + 437 unit tests (`AppearanceTest`, a DataStore round trip; `RanksBoardTest` reads `DarkColorSet`). Dark look: 37
+  made-up screens (53 captures) pixel-identical to before the change, apart from the breathing live dots and Android's own navigation
+  buttons (drawn a shade lighter after the `cmd uimode` switches: the committed build showed the same, so it is the phone's state);
+  scrolled pages compared with a fixed slow drag (`capd`, a fling never stops at the same place). Export check 103 of 103
+  byte-identical to the M8 baseline, folder deleted. Light tokens: Ink ≥13.6, Soft ≥7.2, Muted ≥5.4, Accent ≥6.0 on Background,
+  Surface, Sheet and Raised; OnPrimary on the paler sage end 3.8 (measure the real buttons in L2). F62 real app (backup
+  `C:\Users\ayank\stoic-db-backups\2026-12-25-before-L1\app-data.tar`, through `exec-out run-as … tar cf -`): Dark / Light / Same as
+  phone switch at once in the same process, page and bar icons follow; Same as phone followed `cmd uimode night no/yes`; a recording
+  with Same as phone kept recording through both switches, Record stayed dark with light icons (texts and brightness only); a cold
+  start with Light on a dark phone fades straight to light (screen recording measured, not looked at); cold start 1.78–2.47 s
+  (before: 1.73–2.45 s). Two test sessions discarded; settings file byte-identical again, every table identical (only
+  `sqlite_sequence`), same thumbnails and time-lapses, no recordings left; the phone's dark mode back on. First light look (made-up
+  data): `C:\Users\ayank\stoic-db-backups\2026-12-25-L1-light-first-look.png`.
+- Left for L2/L3: every screen's light details against `pictures/` (calendar digits, the deep green start and journey cards' texts,
+  sheets' bar icons, the time picker's light colours (`picker_*`), the dialogs' dim), Android 9, large font.
 
 ## UI designs — the UI must match these EXACTLY
 **Replaced** (24 Dec 2026): the UI follows `ui design/momentum/` (see "Momentum look" above). Kept for history.

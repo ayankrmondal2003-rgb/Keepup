@@ -50,7 +50,7 @@ import com.ayan.keepup.core.designsystem.theme.StoicType
 @Composable
 fun StoicToggle(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier) {
     val track by animateColorAsState(if (checked) StoicColors.Accent else StoicColors.ToggleOff, tween(150), label = "track")
-    val thumb by animateColorAsState(if (checked) StoicColors.OnPrimary else StoicColors.OnCamera, tween(150), label = "thumbColour")
+    val thumb by animateColorAsState(if (checked) StoicColors.OnPrimary else StoicColors.ToggleThumbOff, tween(150), label = "thumbColour")
     val thumbX by animateDpAsState(if (checked) 23.dp else 3.dp, tween(150), label = "thumb")
     Box(
         modifier = modifier

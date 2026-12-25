@@ -1,5 +1,6 @@
 package com.ayan.keepup.navigation
 
+import com.ayan.keepup.core.designsystem.theme.DarkScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -144,14 +145,17 @@ fun KeepupNavHost(
                 }
             }
             composable<RecordRoute> {
-                RecordScreen(
-                    // The studio replaces the Record screen, so Back from it returns to the tab
-                    // the session was started from.
-                    onFinished = { sessionId ->
-                        navController.navigate(TimelapseStudioRoute(sessionId, justRecorded = true)) { popUpTo<RecordRoute> { inclusive = true } }
-                    },
-                    onLeave = { navController.popBackStack<RecordRoute>(inclusive = true) },
-                )
+                // Always dark, also in the light look: everything over the camera (light README 1).
+                DarkScreen {
+                    RecordScreen(
+                        // The studio replaces the Record screen, so Back from it returns to the tab
+                        // the session was started from.
+                        onFinished = { sessionId ->
+                            navController.navigate(TimelapseStudioRoute(sessionId, justRecorded = true)) { popUpTo<RecordRoute> { inclusive = true } }
+                        },
+                        onLeave = { navController.popBackStack<RecordRoute>(inclusive = true) },
+                    )
+                }
             }
             composable<SettingsRoute> {
                 SettingsScreen(

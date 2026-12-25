@@ -310,6 +310,8 @@ fun TemplateCarousel(
             )
         }
         val shape = RoundedCornerShape(centreRadius)
+        val templateRing = StoicColors.TemplateRing
+        val accent = StoicColors.Accent
         centre(
             Modifier
                 .offset(centreLeft, (CAROUSEL_HEIGHT - centreSize.height) / 2)
@@ -321,8 +323,8 @@ fun TemplateCarousel(
                         val o = outset.toPx()
                         drawRoundRect(color, Offset(-o, -o), Size(size.width + o * 2, size.height + o * 2), CornerRadius(centreRadius.toPx() + o))
                     }
-                    ring(7.dp, StoicColors.TemplateRing)
-                    ring(2.dp, StoicColors.Accent)
+                    ring(7.dp, templateRing)
+                    ring(2.dp, accent)
                 }
                 .clip(shape),
         )
@@ -431,6 +433,7 @@ private fun ColumnScope.CreatingTop(title: String, line: String, progress: Float
  */
 @Composable
 private fun CreatingPicture(path: String?, progress: Float?, modifier: Modifier = Modifier) {
+    val colors = StoicColors.current
     val shape = RoundedCornerShape(26.dp)
     val made = progress?.coerceIn(0f, 1f)
     BoxWithConstraints(
@@ -449,7 +452,7 @@ private fun CreatingPicture(path: String?, progress: Float?, modifier: Modifier 
                     showPlaceholder = false,
                 )
             } else {
-                Box(Modifier.fillMaxSize().drawBehind { drawRect(StoicColors.Tint, topLeft = Offset(0f, cut(size.height))) })
+                Box(Modifier.fillMaxSize().drawBehind { drawRect(colors.Tint, topLeft = Offset(0f, cut(size.height))) })
             }
             Box(
                 Modifier

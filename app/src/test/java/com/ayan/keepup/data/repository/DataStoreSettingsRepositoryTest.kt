@@ -5,6 +5,7 @@ import com.ayan.keepup.data.alerts.DataStoreGroupMemory
 import com.ayan.keepup.domain.model.AlertChannel
 import com.ayan.keepup.domain.model.AlertMarks
 import com.ayan.keepup.domain.model.GroupMarks
+import com.ayan.keepup.domain.model.Appearance
 import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.model.QuietHours
 import java.io.File
@@ -31,6 +32,19 @@ class DataStoreSettingsRepositoryTest {
         assertEquals(KeepFullRecordings.THREE_DAYS, repo.settings.first().keepFullRecordings)
         repo.setKeepFullRecordings(KeepFullRecordings.FOREVER)
         assertEquals(KeepFullRecordings.FOREVER, repo.settings.first().keepFullRecordings)
+    }
+
+    @Test
+    fun `the appearance starts dark and is remembered (light L1)`() = runTest {
+        val file = File(folder.root, "settings.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = DataStoreSettingsRepository(dataStore)
+
+        assertEquals(Appearance.DARK, repo.settings.first().appearance)
+        repo.setAppearance(Appearance.PHONE)
+        assertEquals(Appearance.PHONE, repo.settings.first().appearance)
+        repo.setAppearance(Appearance.LIGHT)
+        assertEquals(Appearance.LIGHT, repo.settings.first().appearance)
     }
 
     @Test

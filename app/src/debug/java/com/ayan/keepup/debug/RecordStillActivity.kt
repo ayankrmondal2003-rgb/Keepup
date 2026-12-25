@@ -1,11 +1,8 @@
 package com.ayan.keepup.debug
 
-import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import com.ayan.keepup.core.designsystem.theme.StoicColors
+import com.ayan.keepup.core.designsystem.theme.DarkScreen
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
 import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.TimerMode
@@ -52,13 +50,10 @@ import com.ayan.keepup.feature.record.recordHeading
  */
 class RecordStillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        applyStillWindow(lightPages = false) // the camera screens are always dark
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "ready"
-        setContent { StoicTheme(uiScale = stillUiScale()) { Still(show) } }
+        setContent { StoicTheme(uiScale = stillUiScale(), light = stillLight()) { DarkScreen { Still(show) } } }
     }
 }
 

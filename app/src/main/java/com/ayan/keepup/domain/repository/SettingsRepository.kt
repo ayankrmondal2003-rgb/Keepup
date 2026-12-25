@@ -1,5 +1,6 @@
 package com.ayan.keepup.domain.repository
 
+import com.ayan.keepup.domain.model.Appearance
 import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.model.TimerSettings
@@ -21,6 +22,8 @@ interface SettingsRepository {
     suspend fun setSticker(layout: com.ayan.keepup.domain.model.StickerLayout, ink: com.ayan.keepup.domain.model.StickerInk)
     /** Focus days a week for the weekly streak (T7), 1..7. */
     suspend fun setWeeklyStreakTarget(days: Int)
+
+    suspend fun setAppearance(appearance: Appearance)
     /** Silence notifications while recording (A3). */
     suspend fun setDoNotDisturb(enabled: Boolean)
     /** Pin Stoic to the screen during a session (A4). */
