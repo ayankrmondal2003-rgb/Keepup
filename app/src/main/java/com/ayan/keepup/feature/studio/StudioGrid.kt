@@ -38,6 +38,8 @@ import com.ayan.keepup.core.designsystem.component.stoic.ScreenHeader
 import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.StoicTabPage
 import com.ayan.keepup.core.designsystem.component.stoic.sageFill
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
+import com.ayan.keepup.core.designsystem.theme.DarkLook
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicTheme
@@ -134,41 +136,46 @@ private fun LatestCard(clip: StudioClip, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(300.dp)
             .clip(shape)
-            .background(StoicColors.TintStage)
+            .background(DarkColorSet.TintStage)
             .clickable(role = Role.Button, onClickLabel = "Open", onClick = onClick),
     ) {
-        SessionPhoto(clip.thumbnailPath, Modifier.fillMaxSize(), showPlaceholder = false, alignment = BiasAlignment(0f, 0.16f))
-        if (ready == null) Box(Modifier.fillMaxSize().background(StoicColors.MakingVeil))
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(*StoicColors.LatestShade.toTypedArray()))
-                .border(1.dp, StoicColors.PictureRing, shape),
-        )
-        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                "Latest",
-                style = StoicType.LabelStrong,
-                color = StoicColors.OnPrimary,
-                modifier = Modifier.height(32.dp).sageFill(StoicShapes.Pill).wrapContentHeight().padding(horizontal = 14.dp),
-            )
-            if (ready != null) ClipPill(ready.clipLabel, large = true)
-        }
-        if (ready != null) {
-            PlayMark(Modifier.align(Alignment.TopCenter).padding(top = 104.dp))
-        } else {
-            ClipStatus(clip.state, centred = true, modifier = Modifier.align(Alignment.Center).padding(horizontal = 40.dp))
-        }
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(clip.title, style = StoicType.SectionTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(clip.subtitle, style = StoicType.BodySmall, color = StoicColors.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // On the photo: the dark colours in both looks (light README 1: text and pills on photos never change).
+        DarkLook {
+            Box(Modifier.fillMaxSize()) {
+                SessionPhoto(clip.thumbnailPath, Modifier.fillMaxSize(), showPlaceholder = false, alignment = BiasAlignment(0f, 0.16f))
+                if (ready == null) Box(Modifier.fillMaxSize().background(StoicColors.MakingVeil))
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(*StoicColors.LatestShade.toTypedArray()))
+                        .border(1.dp, StoicColors.PictureRing, shape),
+                )
+                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        "Latest",
+                        style = StoicType.LabelStrong,
+                        color = StoicColors.OnPrimary,
+                        modifier = Modifier.height(32.dp).sageFill(StoicShapes.Pill).wrapContentHeight().padding(horizontal = 14.dp),
+                    )
+                    if (ready != null) ClipPill(ready.clipLabel, large = true)
+                }
+                if (ready != null) {
+                    PlayMark(Modifier.align(Alignment.TopCenter).padding(top = 104.dp))
+                } else {
+                    ClipStatus(clip.state, centred = true, modifier = Modifier.align(Alignment.Center).padding(horizontal = 40.dp))
+                }
+                Row(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(clip.title, style = StoicType.SectionTitle, color = StoicColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(clip.subtitle, style = StoicType.BodySmall, color = StoicColors.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(clip.focusTime, style = StoicType.PageTitle, color = StoicColors.Accent, softWrap = false)
+                }
             }
-            Text(clip.focusTime, style = StoicType.PageTitle, color = StoicColors.Accent, softWrap = false)
         }
     }
 }
@@ -186,28 +193,33 @@ private fun ClipCard(clip: StudioClip, onClick: () -> Unit, modifier: Modifier =
                 .fillMaxWidth()
                 .height(206.dp)
                 .clip(StoicShapes.ClipCard)
-                .background(StoicColors.TintStage)
+                .background(DarkColorSet.TintStage)
                 .indication(interaction, LocalIndication.current),
         ) {
-            SessionPhoto(clip.thumbnailPath, Modifier.fillMaxSize(), showPlaceholder = false)
-            when (val state = clip.state) {
-                is ClipState.Ready -> {
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*StoicColors.ClipShade.toTypedArray())))
-                    ClipPill(state.clipLabel, large = false, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
-                    Text(
-                        clip.focusTime,
-                        style = StoicType.ClipTime,
-                        color = StoicColors.Ink,
-                        softWrap = false,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 11.dp),
-                    )
-                }
-                else -> {
-                    Box(Modifier.fillMaxSize().background(StoicColors.MakingVeil))
-                    ClipStatus(state, centred = false, modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 15.dp))
+            // On the photo: the dark colours in both looks, as on the Latest card.
+            DarkLook {
+                Box(Modifier.fillMaxSize()) {
+                    SessionPhoto(clip.thumbnailPath, Modifier.fillMaxSize(), showPlaceholder = false)
+                    when (val state = clip.state) {
+                        is ClipState.Ready -> {
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(*StoicColors.ClipShade.toTypedArray())))
+                            ClipPill(state.clipLabel, large = false, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+                            Text(
+                                clip.focusTime,
+                                style = StoicType.ClipTime,
+                                color = StoicColors.Ink,
+                                softWrap = false,
+                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 11.dp),
+                            )
+                        }
+                        else -> {
+                            Box(Modifier.fillMaxSize().background(StoicColors.MakingVeil))
+                            ClipStatus(state, centred = false, modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 15.dp))
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().border(1.dp, StoicColors.ClipRing, StoicShapes.ClipCard))
                 }
             }
-            Box(Modifier.fillMaxSize().border(1.dp, StoicColors.ClipRing, StoicShapes.ClipCard))
         }
         Text(
             clip.title,

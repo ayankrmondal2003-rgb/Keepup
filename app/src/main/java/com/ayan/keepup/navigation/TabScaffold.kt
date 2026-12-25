@@ -48,10 +48,12 @@ fun TabPage(content: @Composable (PaddingValues) -> Unit) {
 /**
  * What lies over the tab pages: the fade into the background under the bar, the floating bar, and
  * news from the user's study groups sliding in at the top as a banner (step 16). It fades away
- * while a pushed page or Record is open ([visible] false), keeping [selected] for the way back.
+ * while a pushed page or Record is open ([visible] false), keeping the selected tab for the way back.
+ * The selected tab is read in here, so a tab change recomposes only the bar and the banner host.
  */
 @Composable
-fun TabChrome(visible: Boolean, selected: StoicTab, onSelect: (StoicTab) -> Unit, modifier: Modifier = Modifier) {
+fun TabChrome(visible: Boolean, tabs: TabState, onSelect: (StoicTab) -> Unit, modifier: Modifier = Modifier) {
+    val selected = tabs.selected
     val space = rememberTabBarSpace()
     Box(modifier.fillMaxSize()) {
         AnimatedVisibility(

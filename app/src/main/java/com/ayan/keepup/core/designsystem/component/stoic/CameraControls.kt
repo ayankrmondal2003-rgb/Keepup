@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -215,7 +216,7 @@ fun LivePill(text: String, live: Boolean, modifier: Modifier = Modifier, breathi
         if (live && breathing) {
             val breath = rememberBreath()
             // Between 55% and full; read while drawing, so a breath never recomposes the pill.
-            Box(Modifier.size(9.dp).drawBehind { drawCircle(colors.LiveDot, alpha = 0.55f + 0.45f * breath.value) })
+            Box(Modifier.size(9.dp).graphicsLayer().drawBehind { drawCircle(colors.LiveDot, alpha = 0.55f + 0.45f * breath.value) })
         } else {
             Box(Modifier.size(9.dp).background(if (live) StoicColors.LiveDot else StoicColors.LiveDotIdle, CircleShape))
         }

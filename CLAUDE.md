@@ -92,7 +92,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 built, waiting for the owner's phone check and "next"; then L2, L3), then Tier 2.**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 built (25 Dec, waiting for the owner's phone check and "next"; then the 0.6.0 upload to App Distribution the owner asked for); then L3), then Tier 2.**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -556,7 +556,7 @@ Source of truth: `ui design/momentum/light/` (README.md, pictures/, html/). Step
 the Appearance setting (dark stays the default); L2 Progress, Ranks, Studio, Time-lapse studio, sheets, celebration; L3 the rest
 (pushed pages, dialogs, pickers, first launch, sign-in, splash, empty/error states, Android 9, large font). Each step: contrast
 ≥4.5:1 (3:1 large text) in **both** looks, touch ≥48 dp, TalkBack names, colours only in the token files, the export check.
-L1 (built 25 Dec 2026; the Appearance card's still approved by the owner: `C:\Users\ayank\stoic-db-backups\2026-12-25-L1-appearance-still.png`):
+L1 (done 25 Dec 2026, phone check good, committed by the owner as b03a817; the Appearance card's still approved by the owner: `C:\Users\ayank\stoic-db-backups\2026-12-25-L1-appearance-still.png`):
 - Setting: `domain/model/Appearance` DARK ("Dark", the default) / LIGHT / PHONE ("Same as phone", `isLight(phoneIsDark)`),
   DataStore `appearance` (by name, unknown → Dark). Settings: an "Appearance" card right after Account (signed in or not): "Dark is
   Stoic's own look. Same as phone follows your phone's dark mode. Recording always stays dark." + a 3-column `ChoiceGrid`
@@ -601,6 +601,68 @@ L1 (built 25 Dec 2026; the Appearance card's still approved by the owner: `C:\Us
   data): `C:\Users\ayank\stoic-db-backups\2026-12-25-L1-light-first-look.png`.
 - Left for L2/L3: every screen's light details against `pictures/` (calendar digits, the deep green start and journey cards' texts,
   sheets' bar icons, the time picker's light colours (`picker_*`), the dialogs' dim), Android 9, large font.
+Bottom bar fix (done 25 Dec 2026, before L2, the owner: "the selected circle … stutters"; OK'd: "the bar is smooth now"):
+- Cause (measured with `dumpsys gfxinfo framestats` on the F62): every tab change built the whole new page from scratch on the
+  main thread during the highlight's 250 ms slide (release 38–124 ms, Progress the slowest; debug 85–279 ms). The slide is timed,
+  so it stood still for those frames, then jumped (e.g. from 4.00 straight to 1.61). The bar itself was never the cost: 2–5 ms a
+  frame, and the pill (`offset` + `clip`) has its own layer, so glass, glow and shadow are not redrawn while it slides.
+- Fix: `navigation/TabPages.kt`. The four tab pages live in one `TabsRoute` (`TabState`: `selected`, saved by name; Record is never
+  a tab page: it navigates) and are built once and kept (`SaveableStateHolder` per page). A tab change only fades the new page in
+  over the old one (200 ms; "Remove animations" = no fade). All four are built under the splash (`KeepupNavHost(buildTabsAtOnce =
+  showSplash)`); without the splash the others are built 1.2 s after the first, 0.3 s apart, never during a tab change. A hidden
+  page: alpha 0 (kept in Android's drawing: taken out, Android dropped its drawing and the tap frame had to draw the whole page
+  again; kept in, the render thread's work per frame measured the same), no touches, `clearAndSetSemantics` (TalkBack skips it),
+  lifecycle capped at CREATED (`PageLifecycleOwner`: its flows pause as before), dialogs wait (`StoicDialogFrame`, `SheetDialog`).
+  A page built ahead is "warmed" for 1 s (lifecycle on, drawn at alpha 0.003) so its data and drawing are ready before the first
+  visit. `LocalPage` (`PageSignals(shown, visit)`, Motion.kt): tubes refill on every visit once 30% is on screen, endless motion
+  (`rememberBreath`) rests while hidden. Back on another tab → Progress (BackHandler); `TabChrome` reads `tabs.selected` itself, so
+  a tab change never recomposes the NavHost. ScreenMotion no longer has tab → tab transitions.
+- Smaller: tubes (`riseInto`) and live dots (Ranks, `LivePill`) in their own layers (a draw-phase read re-records only them); the
+  bar's labels take their colour while drawing (`FitText(color: ColorProducer)`, `BasicText`), the icon in its own `NavIcon`;
+  `ThumbnailCache` calls `prepareToDraw()` on decoded photos. Tried and dropped: `CompositingStrategy.ModulateAlpha` for the fade
+  (new GPU shaders: 109–179 ms render-thread frames on the first run after an install).
+- Numbers (F62, release in the "verify" state a fresh install starts in; worst main-thread frame / longest pause of the highlight /
+  ms from the tap to its first move): before 38–124 / 35–130 / 18–38 (freezes, then jumps); after (Dark, two runs) 5–30 / 18–32 /
+  20–45, (Light) 6–28 / 18–32 / 29–44; one smooth 60 fps glide after the first move, also with quick taps (it glides on from where
+  it is). Debug after: 50–78 / 20–64 / 53–99 (debug builds are slow; judge on release). Each change still has one ~25 ms frame (the
+  tap: the page swap's composition + drawing). Removed animations: the highlight jumps in the next frame. No Baseline Profile
+  (it needs `androidx.profileinstaller` + the baselineprofile plugin + a benchmark module; Android compiles the app by itself after
+  a few days, which helped 30–40% in the measurements but did not fix the stutter alone).
+- Checks: build + 440 unit tests (`TabPagesTest` 3, Robolectric: lifecycle cap, final destroy, `TabState`). Dark look: 53 stills
+  identical to L1 (unscrolled) and 28 scrolled ones identical between the old and the new build captured back to back (only the
+  breathing live dot); export check 103 of 103 identical to the M8 baseline, folder deleted; TalkBack tree per tab = that page + the
+  bar. F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-25-before-bar\app-data.tar`): every table, the settings file (put back
+  after the Light measurement), thumbnails, time-lapses identical; the clean release build installed over it (data kept).
+  Scratchpad scripts (may be cleared): `bar/measure.sh` (`run <dir>`), `bar/analyse.py`, `bar/phases.py`, `bar/rtslices.py`.
+L2 (built 25 Dec 2026, waiting for the owner's phone check): light Progress, Ranks, Studio, Time-lapse studio, sheets, celebration,
+compared with `ui design/momentum/light/pictures/` (made-up stills on the F62 beside 01–01e, 02/02b, 04–04f). Most matched already
+after L1; fixed:
+- Photos keep the dark colours (light README 1, "text and pills on photos never change"): the Studio tab's Latest card and clip cards
+  draw everything on the photo (shade, ring, "Latest" pill, clip pills, play mark, title, date, focus time, "Making… 57%" and its bar,
+  the status lines) inside `DarkLook`, their stage `DarkColorSet.TintStage`; in light they had turned dark ink on the dark shade
+  (about 2:1). Same for the play mark (`PlayMark` reads `DarkColorSet`), the template player, template stills and post pictures'
+  stage, Creating's picture and its line (`CreatingPicture` → `DarkLook`; only the shadow on the page follows the look), and the
+  sticker carousel's backdrops (`StickerStage`: `DarkColorSet.TintStage` / `.AccentPale`, a preview of the sticker itself).
+- Calendar (light only): level-1 digits #334233 (the drawing's, 7.4:1; were Soft); level 3 #4A734E instead of the drawing's
+  #5C8661, where the pale digits read only 3.5:1 (now 4.6:1). Dark calendar unchanged (5.4–10.9:1).
+- Bar icons stay light while a dim covers the page (light README 3.3): `LightBarIconsWhileShown()` (`StoicWindow.kt`, counted in
+  `LocalDarkScreens` like the camera) in `StoicDialogFrame`, `CelebrationDialog`, the in-page share sheets' scrim (studio, recap);
+  `SheetDialog` (the notifications sheet) also sets its own window's icons light (its window covers the bars).
+- Contrast: `l2/contrast.sh` + `l2/contrast.py` (scratchpad) capture every made-up still (all of L1's set + L2's, 88 places with
+  scrolls) with the accessibility tree and measure each text: per tile of its box, the most common colour against the farthest
+  pixel (thin small text reads a little low, so a pass is a pass). Light, new build: nothing in L2's screens under 4.5 apart from
+  text under a scrim or the bar's fade, disabled buttons (Save goal / Save changes before a change) and the logo. The "3.8:1 label"
+  of L1 was a token estimate (OnPrimary on AccentPale #4E8359): no label sits on that colour. Real sage buttons: OnPrimary on the
+  ramp 5.0–6.6 (lightest stop #426D48), the chart bubble 6.0, the start card's lines 7–8.5 (they sit on its dark part; its light
+  corner #4F7A58 would be 4.3). L3 items seen in the measurement: the time picker's light colours.
+- Version 0.6.0 / versionCode 600 (for the upload the owner asked for, after L2).
+- Checks: build + 440 unit tests. Dark look: the 53 made-up stills and 28 slowly scrolled ones captured from the L2 build and the
+  bar-fix build back to back: identical apart from the breathing live dots (two first captures of the old build came out early:
+  recaptured, identical to L1's `dark-final`). Export check 103 of 103 identical to the M8 baseline, folder deleted. Light: the
+  Studio, Creating and month pages beside the drawings after the fix. F62 data (tables, settings file, thumbnails, time-lapses)
+  identical to `C:\Users\ayank\stoic-db-backups\2026-12-25-before-bar\app-data.tar` (only Firebase's heartbeat file moved);
+  release 0.6.0 (600) installed over it (data kept, Progress in 1.2 s). The bar fix was not in git yet when L2 was built
+  (`git log` still ended at b03a817).
 
 ## UI designs — the UI must match these EXACTLY
 **Replaced** (24 Dec 2026): the UI follows `ui design/momentum/` (see "Momentum look" above). Kept for history.

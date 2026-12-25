@@ -25,7 +25,10 @@ import com.ayan.keepup.domain.model.Appearance
  * background and, on Android 12+, the app's own night mode, all following Settings → Appearance.
  */
 
-/** How many always-dark screens (the camera) are on show, so the bar icons stay light over them. */
+/**
+ * How many always-dark screens (the camera) or dimmed scrims (sheets, dialogs) are on show, so the
+ * bar icons stay light over them.
+ */
 @Stable
 class DarkScreens {
     var count by mutableIntStateOf(0)
@@ -47,6 +50,19 @@ fun DarkScreen(content: @Composable () -> Unit) {
         onDispose { screens.count-- }
     }
     DarkLook(content)
+}
+
+/**
+ * While it is shown, the bar icons are light (light README 3.3): put it in a sheet's or dialog's dim
+ * over the page, where dark icons would sit on the dimmed grey (about 2:1).
+ */
+@Composable
+fun LightBarIconsWhileShown() {
+    val screens = LocalDarkScreens.current
+    DisposableEffect(screens) {
+        screens.count++
+        onDispose { screens.count-- }
+    }
 }
 
 /**

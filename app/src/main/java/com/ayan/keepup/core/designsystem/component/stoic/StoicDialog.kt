@@ -1,8 +1,8 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
-import com.ayan.keepup.core.designsystem.theme.KeepUiScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,23 +13,24 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.ayan.keepup.core.designsystem.theme.KeepUiScale
+import com.ayan.keepup.core.designsystem.theme.LightBarIconsWhileShown
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicType
@@ -41,10 +42,13 @@ import com.ayan.keepup.core.designsystem.theme.StoicType
  */
 @Composable
 fun StoicDialogFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    // A dialog has its own window: on a tab page that is kept built but not on screen, it waits.
+    if (!LocalPage.current.shown.value) return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         // Android's own dim is 60% black; the drawings' scrim over a page is 66%.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(DIALOG_DIM) }
+        LightBarIconsWhileShown()
         KeepUiScale { StoicDialogSurface(Modifier.padding(horizontal = 20.dp), content) }
     }
 }

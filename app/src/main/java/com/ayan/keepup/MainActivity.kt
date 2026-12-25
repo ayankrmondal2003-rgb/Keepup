@@ -187,7 +187,8 @@ class MainActivity : ComponentActivity() {
                     // Ready before the splash dissolves (Figma: dissolve, 220 ms, ease-out).
                     if (appReady) {
                         when (onboardingDone == true || finishedOnboarding) {
-                            true -> KeepupNavHost(openRecord = openRecord, openRanks = openRanks, openWrap = openWrap)
+                            // Under the splash all four tab pages are built at once, while nothing moves.
+                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap)
                             false -> when {
                                 onboardingDone != false -> Unit
                                 showingSignIn -> SignInScreen(

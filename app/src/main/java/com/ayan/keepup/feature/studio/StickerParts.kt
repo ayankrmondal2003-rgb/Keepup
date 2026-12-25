@@ -67,6 +67,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
@@ -118,13 +119,14 @@ fun StickerPicture(layout: StickerLayout, ink: StickerInk, content: StickerConte
 /**
  * A sticker in the Sticker tab's carousel: light ink over the session's photo (as it would look
  * over a picture), dark ink over the pale sage colour (a dark-ink sticker needs a light backdrop).
- * The caller gives the size and the shape.
+ * The caller gives the size and the shape. A preview of the sticker itself, so its backdrops are the
+ * dark look's in both looks (in the light set they would turn pale and deep green: the wrong way round).
  */
 @Composable
 fun StickerStage(photo: ImageBitmap?, layout: StickerLayout, ink: StickerInk, content: StickerContent?, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .background(if (ink == StickerInk.Light) StoicColors.TintStage else StoicColors.AccentPale)
+            .background(if (ink == StickerInk.Light) DarkColorSet.TintStage else DarkColorSet.AccentPale)
             .semantics { contentDescription = "${layout.label} sticker preview" },
     ) {
         if (ink == StickerInk.Light && photo != null) {

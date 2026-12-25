@@ -80,6 +80,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.icon.KitFill
 import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.theme.LightBarIconsWhileShown
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
@@ -233,6 +234,7 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, onOpenJourney: () -> Unit, viewMo
         }
         // The share sheet: scrim fades, sheet slides up from the bottom.
         AnimatedVisibility(sheetOpen && ready != null, enter = fadeIn(), exit = fadeOut()) {
+            LightBarIconsWhileShown()
             Box(
                 Modifier
                     .fillMaxSize()

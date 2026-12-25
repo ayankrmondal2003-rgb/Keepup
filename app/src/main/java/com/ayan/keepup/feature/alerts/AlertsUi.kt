@@ -1,6 +1,5 @@
 package com.ayan.keepup.feature.alerts
 
-import com.ayan.keepup.core.designsystem.theme.KeepUiScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -39,14 +38,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ayan.keepup.core.designsystem.component.stoic.ContentCard
+import com.ayan.keepup.core.designsystem.component.stoic.LocalPage
 import com.ayan.keepup.core.designsystem.component.stoic.SheetPoint
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicSheet
+import com.ayan.keepup.core.designsystem.theme.KeepUiScale
+import com.ayan.keepup.core.designsystem.theme.LightBarIconsWhileShown
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
@@ -201,9 +204,16 @@ fun NotificationsSheet(onAllow: () -> Unit, onNotNow: () -> Unit, modifier: Modi
  */
 @Composable
 fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    // Its own window: on a tab page that is kept built but not on screen, it waits.
+    if (!LocalPage.current.shown.value) return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(0f) }
+        SideEffect {
+            window?.setDimAmount(0f)
+            // This window covers the bars (and so decides their icons): light over the scrim.
+            window?.let { WindowCompat.getInsetsController(it, it.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false } }
+        }
+        LightBarIconsWhileShown()
         KeepUiScale {
             val shown = remember { MutableTransitionState(false).apply { targetState = true } }
             Box(

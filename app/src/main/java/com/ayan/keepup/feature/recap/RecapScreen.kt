@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -39,8 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -60,6 +60,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.StoicPushedPage
 import com.ayan.keepup.core.designsystem.component.stoic.stoicPage
 import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.theme.LightBarIconsWhileShown
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.data.share.ShareTarget
@@ -185,6 +186,7 @@ fun RecapScreen(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel())
 
         // The share sheet: scrim fades, sheet slides up from the bottom (as in the studio).
         AnimatedVisibility(sheetOpen && ready != null, enter = fadeIn(), exit = fadeOut()) {
+            LightBarIconsWhileShown()
             Box(
                 Modifier
                     .fillMaxSize()

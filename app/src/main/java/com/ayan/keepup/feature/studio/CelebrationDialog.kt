@@ -1,6 +1,5 @@
 package com.ayan.keepup.feature.studio
 
-import com.ayan.keepup.core.designsystem.theme.KeepUiScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,8 @@ import com.ayan.keepup.core.designsystem.component.stoic.celebrationSurface
 import com.ayan.keepup.core.designsystem.component.stoic.roundSage
 import com.ayan.keepup.core.designsystem.icon.KitFill
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.theme.KeepUiScale
+import com.ayan.keepup.core.designsystem.theme.LightBarIconsWhileShown
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSurfaces
@@ -50,6 +51,7 @@ import com.ayan.keepup.domain.model.MilestoneCard
 @Composable
 fun CelebrationDialog(cards: List<MilestoneCard>, onMakeSticker: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LightBarIconsWhileShown()
         KeepUiScale { CelebrationContent(cards, onMakeSticker, onDismiss, Modifier.padding(horizontal = 20.dp)) }
     }
 }

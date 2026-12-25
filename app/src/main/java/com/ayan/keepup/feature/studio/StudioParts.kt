@@ -1,6 +1,5 @@
 package com.ayan.keepup.feature.studio
 
-import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
@@ -86,6 +85,7 @@ import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import com.ayan.keepup.core.designsystem.component.SessionPhoto
 import com.ayan.keepup.core.designsystem.component.stoic.CloseButton
+import com.ayan.keepup.core.designsystem.component.stoic.FitText
 import com.ayan.keepup.core.designsystem.component.stoic.RoundIconButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
@@ -95,6 +95,8 @@ import com.ayan.keepup.core.designsystem.component.stoic.sheetSurface
 import com.ayan.keepup.core.designsystem.icon.KitFill
 import com.ayan.keepup.core.designsystem.icon.KitIcon
 import com.ayan.keepup.core.designsystem.icon.StoicIcons
+import com.ayan.keepup.core.designsystem.theme.DarkColorSet
+import com.ayan.keepup.core.designsystem.theme.DarkLook
 import com.ayan.keepup.core.designsystem.theme.StoicColors
 import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import com.ayan.keepup.core.designsystem.theme.StoicSpacing
@@ -141,15 +143,17 @@ fun StudioHead(subtitle: String, onBack: () -> Unit, modifier: Modifier = Modifi
 /** A 64 dp play mark: dark glass, a light ring, a sage triangle (the Latest card, a paused preview). */
 @Composable
 internal fun PlayMark(modifier: Modifier = Modifier) {
+    // Always on a photo or a video: the dark colours in both looks (light README 1).
+    val colors = DarkColorSet
     Box(
         modifier
             .size(64.dp)
             .clip(StoicShapes.Pill)
-            .background(StoicColors.PlayFill)
-            .border(1.5.dp, StoicColors.PlayRing, StoicShapes.Pill),
+            .background(colors.PlayFill)
+            .border(1.5.dp, colors.PlayRing, StoicShapes.Pill),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(StoicIcons.kitFilled(KitFill.Play, 28f), contentDescription = null, tint = StoicColors.Accent)
+        Icon(StoicIcons.kitFilled(KitFill.Play, 28f), contentDescription = null, tint = colors.Accent)
     }
 }
 
@@ -189,7 +193,7 @@ fun TemplatePreview(
 
     Box(
         modifier
-            .background(StoicColors.TintStage)
+            .background(DarkColorSet.TintStage)
             .semantics { contentDescription = "${template.label} template preview of your time-lapse" }
             .clickable(
                 remember { MutableInteractionSource() },
@@ -224,7 +228,7 @@ fun TemplateOverlay(template: VideoTemplate, content: TemplateContent, modifier:
 /** A still of a video template (the carousel's sides): the session's photo with the template over it. */
 @Composable
 fun TemplateStill(thumbnailPath: String?, template: VideoTemplate, content: TemplateContent, modifier: Modifier = Modifier) {
-    Box(modifier.background(StoicColors.TintStage)) {
+    Box(modifier.background(DarkColorSet.TintStage)) {
         SessionPhoto(thumbnailPath, Modifier.fillMaxSize(), showPlaceholder = false)
         TemplateOverlay(template, content, Modifier.fillMaxSize())
     }
@@ -348,7 +352,7 @@ private val SWIPE_DISTANCE = 48.dp
 fun PostPicture(photo: ImageBitmap?, template: PostTemplate, content: TemplateContent, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val painter = remember { TemplatePainter(context) }
-    Box(modifier.background(StoicColors.TintStage)) {
+    Box(modifier.background(DarkColorSet.TintStage)) {
         if (photo != null) Image(photo, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Canvas(Modifier.fillMaxSize()) {
             drawIntoCanvas { canvas -> painter.drawPost(canvas.nativeCanvas, template, content, size.width) }
@@ -433,12 +437,20 @@ private fun ColumnScope.CreatingTop(title: String, line: String, progress: Float
  */
 @Composable
 private fun CreatingPicture(path: String?, progress: Float?, modifier: Modifier = Modifier) {
+    // The picture and its line keep the dark colours in both looks (light drawing 04b: the line stays
+    // sage); only its shadow, which falls on the page, follows the look.
+    val shadow = StoicSurfaces.PictureShadow
+    DarkLook { CreatingPictureDark(path, progress, shadow, modifier) }
+}
+
+@Composable
+private fun CreatingPictureDark(path: String?, progress: Float?, shadow: Color, modifier: Modifier) {
     val colors = StoicColors.current
     val shape = RoundedCornerShape(26.dp)
     val made = progress?.coerceIn(0f, 1f)
     BoxWithConstraints(
         modifier
-            .dropShadow(shape, Shadow(radius = 60.dp, color = StoicSurfaces.PictureShadow, offset = DpOffset(0.dp, 24.dp)))
+            .dropShadow(shape, Shadow(radius = 60.dp, color = shadow, offset = DpOffset(0.dp, 24.dp)))
             .clip(shape)
             .background(StoicColors.TintStage),
     ) {

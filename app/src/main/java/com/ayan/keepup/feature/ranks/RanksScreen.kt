@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -391,6 +392,8 @@ private fun LiveDot() {
     Box(
         Modifier
             .size(8.dp)
+            // Its own layer: each breath redraws only the dot, not the whole page.
+            .graphicsLayer()
             .drawBehind {
                 val b = breath.value
                 drawCircle(colors.LiveDotRing, radius = size.minDimension / 2 + (2f + 2f * b).dp.toPx(), alpha = 0.6f + 0.4f * b)

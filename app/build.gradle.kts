@@ -65,10 +65,10 @@ android {
         minSdk = 26
         targetSdk = 37
         // versionName is the release ("0.4.0" = Part B, "0.5.0" = Part C's first build for friends
-        // through App Distribution). versionCode must go up with every upload (Play and App
+        // through App Distribution, "0.6.0" = the Momentum look with light mode). versionCode must go up with every upload (Play and App
         // Distribution): major × 10000 + minor × 100 + patch (0.5.0 → 500, 0.5.1 → 501, 1.0.0 → 10000).
-        versionCode = 500
-        versionName = "0.5.0"
+        versionCode = 600
+        versionName = "0.6.0"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId()}\"")
     }
 

@@ -84,6 +84,8 @@ private object ThumbnailCache {
         }
         val modifiedAt = file.lastModified()
         cache.get(path)?.takeIf { it.modifiedAt == modifiedAt }?.let { return it.bitmap }
-        return BitmapFactory.decodeFile(path)?.asImageBitmap()?.also { cache.put(path, Entry(it, modifiedAt)) }
+        // prepareToDraw: Android copies the picture to the graphics memory now, in the background, not in
+        // the frame that first shows it (a page built ahead of time is first drawn during a tab change).
+        return BitmapFactory.decodeFile(path)?.also { it.prepareToDraw() }?.asImageBitmap()?.also { cache.put(path, Entry(it, modifiedAt)) }
     }
 }

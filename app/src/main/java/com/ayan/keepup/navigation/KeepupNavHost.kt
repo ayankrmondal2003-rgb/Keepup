@@ -1,12 +1,12 @@
 package com.ayan.keepup.navigation
 
+import androidx.activity.compose.BackHandler
 import com.ayan.keepup.core.designsystem.theme.DarkScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,10 +43,8 @@ import kotlinx.serialization.Serializable
  * back stack and restores them after the process is recreated, and a route's fields
  * are the screen's arguments (type-checked, no string URLs).
  */
-@Serializable object ProgressRoute
-@Serializable object RanksRoute
-@Serializable object StudioRoute
-@Serializable object ProfileRoute
+/** The four tab pages (Progress, Ranks, Studio, Profile): one screen that keeps them all built (TabPages). */
+@Serializable object TabsRoute
 @Serializable object RecordRoute
 /** The Time-lapse studio of one session (after Stop, or from the Studio tab). */
 /** [justRecorded]: opened straight after Stop, so what the session reached is celebrated (T6). */
@@ -69,26 +67,28 @@ import kotlinx.serialization.Serializable
 @Serializable object SignInRoute
 
 /**
- * Progress is the first tab and the bottom of the back stack (Home is gone in the Stoic
- * design); it shows Productivity. Record is a full-screen camera
- * opened on top of the tab it was tapped from. [openRecord] asks for Record from outside
+ * The tab screen ([TabsRoute]: Progress, Ranks, Studio, Profile, kept built by TabPages) is the
+ * bottom of the back stack (Home is gone in the Stoic design); it opens on Progress. Record is a
+ * full-screen camera opened on top of the tab it was tapped from. [openRecord] asks for Record from outside
  * (the home-screen widget's "Start session"); [openRanks] for Ranks (an invite link, step 15b).
  */
 @Composable
 fun KeepupNavHost(
     navController: NavHostController = rememberNavController(),
+    buildTabsAtOnce: Boolean = false,
     openRecord: Flow<Unit> = emptyFlow(),
     openRanks: Flow<Unit> = emptyFlow(),
     openWrap: Flow<Int> = emptyFlow(),
 ) {
-    val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab) }
+    val tabs = rememberTabState()
+    val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab, tabs) }
     LaunchedEffect(openRecord) {
         openRecord.collect { navController.navigate(RecordRoute) { launchSingleTop = true } }
     }
     LaunchedEffect(openRanks) {
         openRanks.collect {
             // Never over a session on the Record screen: the invite waits until Ranks is opened.
-            if (navController.currentDestination?.hasRoute<RecordRoute>() != true) navController.openTab(StoicTab.Ranks)
+            if (navController.currentDestination?.hasRoute<RecordRoute>() != true) navController.openTab(StoicTab.Ranks, tabs)
         }
     }
     val openWeek: (Int) -> Unit = { week -> navController.navigate(RecapRoute(year = week / 10_000, week = week)) { launchSingleTop = true } }
@@ -98,50 +98,45 @@ fun KeepupNavHost(
     }
     // The bar is drawn once, over all the tab pages (TabChrome), so it stays still while they change.
     val entry by navController.currentBackStackEntryAsState()
-    val currentTab = entry?.destination?.tab()
     // While a pushed page or Record is open the bar is hidden; it comes back on the tab it left.
-    var lastTab by remember { mutableStateOf(StoicTab.Progress) }
-    SideEffect { if (currentTab != null) lastTab = currentTab }
+    val onTabs = entry?.destination?.hasRoute<TabsRoute>() == true
     // No background of its own: every page paints its own (and the window's is below).
     Box(Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = ProgressRoute,
+            startDestination = TabsRoute,
             enterTransition = { screenEnter() },
             exitTransition = { screenExit() },
             popEnterTransition = { screenPopEnter() },
             popExitTransition = { screenPopExit() },
         ) {
-            composable<ProgressRoute> {
-                TabPage {
-                    ProductivityScreen(
-                        onOpenGoal = { id -> navController.navigate(GoalRoute(id)) },
-                        onOpenWrap = openWeek,
-                        // The streak pill and the picture open Profile; the start card opens Record (it never starts by itself).
-                        onOpenProfile = { onSelectTab(StoicTab.Profile) },
-                        onOpenRecord = { onSelectTab(StoicTab.Record) },
-                    )
-                }
-            }
-            composable<RanksRoute> {
-                TabPage { RanksScreen(onSignIn = { navController.navigate(SignInRoute) }) }
-            }
-            composable<StudioRoute> {
-                TabPage {
-                    StudioScreen(onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) })
-                }
-            }
-            composable<ProfileRoute> {
-                TabPage {
-                    ProfileScreen(
-                        onOpenSettings = { navController.navigate(SettingsRoute) },
-                        onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
-                        onViewAllSessions = { onSelectTab(StoicTab.Studio) },
-                        onOpenGroups = { onSelectTab(StoicTab.Ranks) },
-                        onOpenJourney = { navController.navigate(JourneyRoute) },
-                        onOpenTrophies = { navController.navigate(TrophiesRoute) },
-                        onOpenRecaps = { navController.navigate(RecapsRoute) },
-                    )
+            composable<TabsRoute> {
+                // Back from another tab returns to Progress; Back on Progress leaves the app.
+                BackHandler(enabled = tabs.selected != StoicTab.Progress) { tabs.select(StoicTab.Progress) }
+                TabPages(tabs, buildAllAtOnce = buildTabsAtOnce) { tab ->
+                    TabPage {
+                        when (tab) {
+                            StoicTab.Progress -> ProductivityScreen(
+                                onOpenGoal = { id -> navController.navigate(GoalRoute(id)) },
+                                onOpenWrap = openWeek,
+                                // The streak pill and the picture open Profile; the start card opens Record (it never starts by itself).
+                                onOpenProfile = { onSelectTab(StoicTab.Profile) },
+                                onOpenRecord = { onSelectTab(StoicTab.Record) },
+                            )
+                            StoicTab.Ranks -> RanksScreen(onSignIn = { navController.navigate(SignInRoute) })
+                            StoicTab.Studio -> StudioScreen(onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) })
+                            StoicTab.Profile -> ProfileScreen(
+                                onOpenSettings = { navController.navigate(SettingsRoute) },
+                                onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) },
+                                onViewAllSessions = { onSelectTab(StoicTab.Studio) },
+                                onOpenGroups = { onSelectTab(StoicTab.Ranks) },
+                                onOpenJourney = { navController.navigate(JourneyRoute) },
+                                onOpenTrophies = { navController.navigate(TrophiesRoute) },
+                                onOpenRecaps = { navController.navigate(RecapsRoute) },
+                            )
+                            StoicTab.Record -> Unit
+                        }
+                    }
                 }
             }
             composable<RecordRoute> {
@@ -202,31 +197,21 @@ fun KeepupNavHost(
                 )
             }
         }
-        TabChrome(visible = currentTab != null, selected = currentTab ?: lastTab, onSelect = onSelectTab)
+        TabChrome(visible = onTabs, tabs = tabs, onSelect = onSelectTab)
     }
 }
 
 /**
- * Opens a tab the usual Android way: Progress stays at the bottom of the back stack (so
- * Back from another tab returns to Progress), re-tapping a tab doesn't stack copies, and
- * each tab keeps its scroll position. Record instead opens the camera on top.
+ * Opens a tab: its page comes up on the tab screen, and any page pushed over the tabs closes (as the
+ * old tab routes did). Record instead opens the camera on top.
  */
-private fun NavHostController.openTab(tab: StoicTab) {
-    val route: Any = when (tab) {
-        StoicTab.Progress -> ProgressRoute
-        StoicTab.Ranks -> RanksRoute
-        StoicTab.Studio -> StudioRoute
-        StoicTab.Profile -> ProfileRoute
-        StoicTab.Record -> {
-            navigate(RecordRoute) { launchSingleTop = true }
-            return
-        }
+private fun NavHostController.openTab(tab: StoicTab, tabs: TabState) {
+    if (tab == StoicTab.Record) {
+        navigate(RecordRoute) { launchSingleTop = true }
+        return
     }
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+    tabs.select(tab)
+    if (currentDestination?.hasRoute<TabsRoute>() != true) popBackStack<TabsRoute>(inclusive = false)
 }
 
 /** Ignores a second quick tap on Back that would otherwise pop the last screen and leave a blank app. */

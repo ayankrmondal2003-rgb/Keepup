@@ -377,8 +377,10 @@ internal val LightColorSet: StoicColorSet = run {
     val ScrimSheet = Color(0xA8050705)
     val ScrimShare = Color(0xA8050705)
     val ScrimCamera = Color(0x8F050705)
-    val ActivityLevels = listOf(Color(0x10265836), Color(0xFFC1DEC7), Color(0xFF92BB99), Color(0xFF5C8661), Color(0xFF305732))
-    val ActivityText = listOf(Muted, Soft, Ink, OnPrimary, OnPrimary)
+    // Level 3 is a step darker than the drawing's #5C8661: on that the pale digits read only 3.5:1 (now 4.6:1).
+    val ActivityLevels = listOf(Color(0x10265836), Color(0xFFC1DEC7), Color(0xFF92BB99), Color(0xFF4A734E), Color(0xFF305732))
+    // Digits per level as drawn (light 01c): level 1 in the bar's text green #334233 (7.4:1).
+    val ActivityText = listOf(Muted, Color(0xFF334233), Ink, OnPrimary, OnPrimary)
     val ActivityTodayRing = Ink
     val Categories = listOf(Color(0xFF305B34), Color(0xFF5C8661), Color(0xFF92BB99), Color(0xFF3A473A))
     val CategoryRest = Color(0xFF94A495)

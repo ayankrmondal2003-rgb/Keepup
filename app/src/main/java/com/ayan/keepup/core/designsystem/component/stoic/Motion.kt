@@ -1,5 +1,11 @@
 package com.ayan.keepup.core.designsystem.component.stoic
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.Stable
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -21,12 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.onFirstVisible
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 
 
@@ -77,16 +85,25 @@ fun <T> slideSpec(): AnimationSpec<T> = if (animationsOn()) tween(StoicMotion.SL
 class TubeGrowth internal constructor(
     private val clockMs: State<Float>,
     private val staggerMs: Float,
-    private val start: () -> Unit,
 ) {
     fun of(index: Int): Float {
         val t = ((clockMs.value - index * staggerMs) / StoicMotion.TUBE_FILL_MS).coerceIn(0f, 1f)
         return FastOutSlowInEasing.transform(t)
     }
 
-    /** Put on the chart: its tubes fill once it is first seen. */
-    val startWhenSeen: Modifier = Modifier.onFirstVisible(minFractionVisible = 0.3f) { start() }
+    /** Whether a third of the chart is on screen now (set while laying out, read by the effect only). */
+    internal val seen = mutableStateOf(false)
+    /** The page visit the tubes last filled in. */
+    internal var filledInVisit = -1
+
+    /** Put on the chart: its tubes fill once it is seen (again on each visit of its tab page). */
+    val startWhenSeen: Modifier = Modifier.onGloballyPositioned { c ->
+        val height = c.size.height
+        seen.value = height > 0 && c.boundsInWindow().height / height >= SEEN_FRACTION
+    }
 }
+
+private const val SEEN_FRACTION = 0.3f
 
 @Composable
 fun rememberTubeGrowth(count: Int, staggerMs: Int = StoicMotion.TUBE_STAGGER_MS): TubeGrowth {
@@ -94,12 +111,36 @@ fun rememberTubeGrowth(count: Int, staggerMs: Int = StoicMotion.TUBE_STAGGER_MS)
     val total = StoicMotion.TUBE_FILL_MS + staggerMs * (count - 1).coerceAtLeast(0)
     // With "Remove animations" on, the tubes are full from the start.
     val clock = remember { Animatable(if (on) 0f else total.toFloat()) }
-    var seen by remember { mutableStateOf(false) }
-    LaunchedEffect(seen) {
-        if (on && seen) clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
+    val growth = remember(clock, staggerMs) { TubeGrowth(clock.asState(), staggerMs.toFloat()) }
+    val page = LocalPage.current
+    if (on) {
+        // Reads the page's signals as state inside the effect, so a tab change never rebuilds the chart.
+        LaunchedEffect(growth, page) {
+            var fill: Job? = null
+            snapshotFlow { Triple(page.visit.value, page.shown.value, growth.seen.value) }.collect { (visit, shown, seen) ->
+                if (shown && seen && visit != growth.filledInVisit) {
+                    growth.filledInVisit = visit
+                    fill?.cancel()
+                    fill = launch {
+                        clock.snapTo(0f)
+                        clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
+                    }
+                }
+            }
+        }
     }
-    return remember(clock, staggerMs) { TubeGrowth(clock.asState(), staggerMs.toFloat(), start = { seen = true }) }
+    return growth
 }
+
+/**
+ * What a page knows about being on screen (a tab page kept built underneath another, TabPages):
+ * [shown] while it is the open page; [visit] counts the times it was opened, so motion that plays
+ * once per visit (the tubes) plays again. Outside the tab pages a page is always shown, visit 0.
+ */
+@Stable
+class PageSignals(val shown: State<Boolean>, val visit: State<Int>)
+
+val LocalPage = staticCompositionLocalOf { PageSignals(mutableStateOf(true), mutableIntStateOf(0)) }
 
 /**
  * A tube's fill rising into its place from the bottom ([progress] 0 → 1): the fill keeps its full
@@ -108,7 +149,9 @@ fun rememberTubeGrowth(count: Int, staggerMs: Int = StoicMotion.TUBE_STAGGER_MS)
  * keeps a shadow per exact size; a fill that grew in height made new ones on every frame, M9).
  * Put it before the fill's shadows and background. A glow outside the shape shows once it is full.
  */
-fun Modifier.riseInto(shape: Shape, progress: () -> Float): Modifier = drawWithCache {
+fun Modifier.riseInto(shape: Shape, progress: () -> Float): Modifier =
+    // Its own layer: each frame redraws only this tube, not the whole page around it.
+    graphicsLayer().drawWithCache {
     val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
     onDrawWithContent {
         val p = progress().coerceIn(0f, 1f)
@@ -125,7 +168,8 @@ fun Modifier.riseInto(shape: Shape, progress: () -> Float): Modifier = drawWithC
  */
 @Composable
 fun rememberBreath(): State<Float> {
-    if (!animationsOn()) return remember { mutableFloatStateOf(1f) }
+    // Rests on a tab page that is not on screen, so it never keeps the app drawing in the background.
+    if (!animationsOn() || !LocalPage.current.shown.value) return remember { mutableFloatStateOf(1f) }
     val transition = rememberInfiniteTransition(label = "breath")
     return transition.animateFloat(
         initialValue = 0f,
