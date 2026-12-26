@@ -1670,9 +1670,10 @@ dependency). Full guide: `docs/app-distribution.md`.
       commit c34bcaa (S2) → unit tests (up to date: the same 469 that passed on that code) + release pass → 0.7.0 (700), 9.7 MB
       (10,185,212 bytes), debug key (SHA-256 1fa89143…397b) → "uploaded new release 0.7.0 (700)", Claude's release notes ("→"
       written as ">") added, distributed to 'friends'. No project file was touched while it built.
-    - Fourth upload (26 Dec 2026, the owner: "Upload 0.8.0 to the friends group"): version **0.8.0 / versionCode 800** set (S3
-      kudos, video quality, the studio font fix, the Start check); waiting for the owner's commit, as the script refuses
-      uncommitted changes.
+    - Fourth upload (26 Dec 2026, the owner: "upload 0.8.0 with your notes"): the script on the clean commit da616e6 (S3 kudos,
+      video quality, the studio font fix, the Start check) → unit tests + release pass → 0.8.0 (800), 9.7 MB, debug key (SHA-256
+      1fa89143…397b) → "uploaded new release 0.8.0 (800)", Claude's release notes added (one line, "-" between the points),
+      distributed to 'friends'. No project file was touched while it built.
     - Signing: still this PC's debug key (`C:\Users\ayank\.android\debug.keystore`, never copied into the repo); the guide
       says how to back it up and what breaks without it (updates, Google sign-in SHA-1, invite links).
     - F62 release check (24 Dec; backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-AD\`; the settings file there
@@ -3081,6 +3082,23 @@ counter, the same 20 minutes from Start in each run); the 1080p run started 2 °
 - Sharpness not settled: the camera showed the owner at the desk (not only a desk and a page), who moved between the runs, so the
   Laplacian numbers disagree (1080p sharper at 2 of 3 moments when both are shown at 1080×1920, equal at one). Only one shrunk
   side-by-side overview was looked at; every frame and video copy was deleted. A fair check needs a still scene with nobody in view.
+- Still-scene try (26 Dec, 22:5x; the owner set it up, nobody in view): two 67-s clips, rear camera, Stopwatch, back to back
+  (sessions 935 and 936, discarded in the studio before anything synced). Still: frames 15 s apart differ by 2–4 of 255 (noise),
+  the two views match (correlation 0.994). Measured on 12 averaged frames, lit high-contrast tiles only, 720p enlarged to
+  1080×1920: 1080p has 2.4× the fine detail in the recording, 2.4× in the time-lapse, 2.8× in the saved video; noise about the
+  same (frame-to-frame 1.6 vs 1.8). Shown at 720×1280, 1080p brings nothing (0.8×). But the camera did not see a page: most of the
+  frame was a dark room and the lit bottom quarter an object a few cm from the lens, out of focus, so this says nothing about
+  text. A text check needs the page lit, 30–50 cm away and sharp on Record's preview. Gallery videos deleted, settings file
+  byte-identical, every table identical (only `sqlite_sequence`), every copy deleted.
+- Page test (26 Dec, ~23:00; the owner lit the page and checked it sharp; first the owner's own 1080p pick in Options, found in
+  the bind log, was set back to 720p for the 720p clip): two 67-s clips, rear camera, Stopwatch (sessions 937, 938, discarded in the
+  studio). Still (frames 30 s apart differ by 1.7–1.9 of 255), the same view (correlation 1.000). On the page's handwriting, 12
+  averaged frames (leftover noise ≈ 0), 720p enlarged to 1080×1920: 1080p has 2.4× the fine detail in the recording, 2.3× in the
+  time-lapse, 2.4× in the saved video; ink edges 8% steeper. Seen side by side: strokes thinner and crisper, letter shapes clearer
+  at 1080p in all three; at 720p they are softer and run together. Small handwriting at that distance is not fully readable in
+  either. Single 1080p frames are grainier (frame-to-frame 1.07 vs 0.38: enlarging 720p smooths its noise). Gallery videos deleted,
+  settings file byte-identical (720p again), every table identical (only `sqlite_sequence`), copies deleted except the crops sheet
+  for the owner (scratchpad `vq/sharpness-crops.png`).
 - 720p unchanged: export check 103 of 103 identical to the M8 baseline (folder deleted); the 720p time-lapse and saved MP4 have
   the sizes, frame counts and lengths of B10/M5's.
 - **Found and fixed (older than this feature, since M5): the studio leaked native memory and crashed Stoic.** The painters set
