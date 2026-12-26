@@ -148,3 +148,63 @@ data class SyncedSessionEntity(
     val creditedSeconds: Long,
     val refused: String?,
 )
+
+// ---- Tier 2 S2: the feed (Room v6) ----
+
+/**
+ * The studio's "Shared with followers" for a session, where the user changed it (otherwise sessions
+ * that ended after sharing was turned on are shared). Goes with the session.
+ */
+@Entity(
+    tableName = "feed_choices",
+    foreignKeys = [
+        ForeignKey(
+            entity = SessionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sessionId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class FeedChoiceEntity(
+    @PrimaryKey val sessionId: Long,
+    val shared: Boolean,
+)
+
+/**
+ * A card this phone put on an account's feed: the session, its card ID and what it showed. Kept
+ * after the session is discarded (no foreign key), so the card can be taken off the feed.
+ */
+@Entity(tableName = "feed_uploads", primaryKeys = ["uid", "sessionId"])
+data class FeedUploadEntity(
+    val uid: String,
+    val sessionId: Long,
+    val cardId: String,
+    val contentKey: String,
+)
+
+/** A followed person's feed header as last read by [viewerUid]: their name and the revision. */
+@Entity(tableName = "friend_feeds", primaryKeys = ["viewerUid", "ownerUid"])
+data class FriendFeedEntity(
+    val viewerUid: String,
+    val ownerUid: String,
+    val name: String,
+    val rev: Long,
+)
+
+/** A followed person's card, kept for [viewerUid]; [blocks] = 12 whole percents, comma separated. */
+@Entity(tableName = "friend_cards", primaryKeys = ["viewerUid", "ownerUid", "cardId"])
+data class FriendCardEntity(
+    val viewerUid: String,
+    val ownerUid: String,
+    val cardId: String,
+    val rev: Long,
+    val day: Int,
+    val part: String,
+    val title: String,
+    val category: String,
+    val focusSeconds: Long,
+    val pauses: Int,
+    val breakMinutes: Int,
+    val blocks: String,
+)

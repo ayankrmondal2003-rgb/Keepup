@@ -43,6 +43,7 @@ class KeepupApplication : Application() {
     @Inject lateinit var sessionSync: SessionSyncRunner
     @Inject lateinit var groupStats: GroupStatsPublisher
     @Inject lateinit var followPublisher: com.ayan.keepup.data.follows.FollowPublisher
+    @Inject lateinit var feedPublisher: com.ayan.keepup.data.feed.FeedPublisher
     @Inject lateinit var alertNotifier: SystemAlertNotifier
     @Inject lateinit var alertSchedule: AlertSchedule
     @Inject lateinit var openAppAlerts: OpenAppAlerts
@@ -71,6 +72,7 @@ class KeepupApplication : Application() {
         groupStats.start(appScope)
         // Following (Tier 2 S1): the user's card and, while someone follows them, their numbers.
         followPublisher.start(appScope)
+        feedPublisher.start(appScope)
         // Notifications (Part C step 16): Android's channels for them, the 15-minute background
         // check while it has something to do, and banners for news while Stoic is open.
         alertNotifier.createChannels()

@@ -95,7 +95,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). Now: the new sign-in page (06c, before S2), built 26 Dec, waiting for the owner's phone check.**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). The new sign-in page (06c) done (phone check good, committed by the owner as 2c02ebb). S2 (friends' sessions) done (26 Dec; rules published by the owner, F62 check good, approved; version 0.7.0 (700) built, not uploaded yet; to be committed by the owner). Next: S3 (kudos + comments), only after the owner's commit and "next".**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -2276,7 +2276,7 @@ emulator) done (approved 24 Dec with "next", committed as 916750b); banners now 
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
 banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
 cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Then the Momentum look (M1–M9) and the
-light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) before S2.** Goal: Strava's features that make sense for focus/study
+light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) done (committed by the owner as 2c02ebb). S2 (feed) done 26 Dec (approved; 0.7.0 (700) built for friends, not uploaded yet). Next: S3, after the owner's commit.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -2620,7 +2620,7 @@ reused for leaderboards), `reports/{id}` (write-only).
   folders; F: stays the source, the copy is overwritten for each build).
   The stills were approved on 26 Dec with Claude's three choices (dark Accept buttons, the name "Approve followers", the person's
   name as the page title); L3 and the screens were committed as 599a3cd.
-  Firebase half (26 Dec 2026, in `C:\Project Folder\Stoic`; the owner published the rules on 26 Dec, the phone check was good and S1 was committed as 59f2866; **hosting (`/follow/` page) not deployed yet**):
+  Firebase half (26 Dec 2026, in `C:\Project Folder\Stoic`; the owner published the rules on 26 Dec, the phone check was good and S1 was committed as 59f2866; hosting (`/follow/` page) deployed 26 Dec with S2's policy):
   - Firestore (`firestore.rules`, "Following"): `users/{uid}` = card {name, approve, code, updatedAt (server time)}, get by anyone
     signed in, never listed, made in one batch with `followCodes/{code}` = {uid} (get only), the code never changes;
     `follows/{from}_{to}` = {from, to, state requested|following, at}: made by `from` (both cards needed; "requested" exactly when
@@ -2662,7 +2662,7 @@ reused for leaderboards), `reports/{id}` (write-only).
     gradient); touch: shared buttons drawn 45.5 dp with Compose's 48-dp touch area (M9), the bottom row cut by uiautomator;
     export check 103 of 103 identical to the M8 baseline, folder deleted; settings, every table, thumbnails and time-lapses
     identical to the backup.
-- Sign-in page 06c (owner approved the design in both looks, 26 Dec 2026; built 26 Dec, waiting for the owner's phone check):
+- Sign-in page 06c (owner approved the design in both looks, 26 Dec 2026; built 26 Dec, phone check good, committed by the owner as 2c02ebb):
   source `ui design/momentum/html/06c_Sign_in.html` + `light/html/06c_Sign_in.html` and their pictures. Only the layout of
   `SignInScreen` changed: first launch's header with "Optional" (StepCounter, Soft) where "1 of 4" sits, title 42/46 + one line
   (`SIGN_IN_INTRO`), a made-up group card (`SampleGroupCard`: tinted + rim, glow `StoicSurfaces.SampleCardGlow` blur 50 / 18 down,
@@ -2685,6 +2685,110 @@ reused for leaderboards), `reports/{id}` (write-only).
   in both looks (3 lines at font 1.0, 4 at 1.3, the cards the same height; at 1.3 the page scrolls to the buttons); build + 453
   tests; installed on the F62. Still: `signin-texts.png` in the stills folder.
 - S2. Feed of friends' sessions: time-lapse thumbnail, title, note, stats, kudos count, comments.
+  Owner's answers (26 Dec 2026; kudos and comments wait for S3):
+  - Place: Ranks gets a third chip, **"Friends · My groups · Global"** (the bottom bar stays); Profile's People page gets a
+    "See their sessions" link. Ranks opens on My groups until the user follows someone, then remembers the last chip used.
+  - Sharing is **off until the user turns it on** (Settings → Privacy → "Share my sessions with followers"). Then sessions
+    saved from that moment on are shared, never older ones; each session has a "Shared with followers" switch in the studio.
+    Only accepted followers see them. The switch's text says exactly what followers see before anything is shared.
+  - A card shows: name, **day + part of the day only** ("Today · Evening"; never the exact start or end time, neither
+    shown nor uploaded), title, category, focus time, pauses, breaks, the focus chart (12 blocks, labelled only Start / End).
+    **No note** (the studio says "Note · only you see it" while the session is shared). **No pictures** (photos still never
+    leave the phone; the privacy policy, the sign-in page's "Never uploaded" and Play's Data safety stay true).
+  - Removal: the studio switch, Discard, sharing off in Settings, Delete account and removing a follower all take sessions
+    away; cards stay **30 days** (the author's phone deletes older ones).
+  - Reads: refresh when the feed opens or on a pull down, **at most every 5 minutes**; friends' phones keep a copy and only
+    ask for what is new.
+  - If Approve followers is off when sharing is turned on, or is turned off while sharing is on, say clearly that anyone
+    with the follow link (or a study group card) can follow at once and see the sessions.
+  Stills `C:\Users\ayank\stoic-db-backups\2026-12-26-S2-stills-dark.png` / `-light.png`: approved by the owner ("they're
+  fine", 26 Dec), and all three proposals below approved (the card delay, holding the follower numbers the same way, the
+  index + cards plan).
+  Claude's proposal (approved 26 Dec 2026):
+  - Firestore: `feeds/{uid}` = header {rev, cards: map cardId → rev} (≤ ~150 entries, a few KB) + `feeds/{uid}/cards/{cardId}`
+    (random IDs, never the start time; fields: day yyyymmdd, part of day, title, category, focusSeconds, pauses,
+    breakMinutes, blocks[12]). Read by the owner and accepted followers only (path uid → `follows/{me}_{uid}` following).
+  - Copies stay correct: a refresh reads each followed person's header (1 read). Same rev → nothing else. Changed rev →
+    cards missing from the map are deleted from the copy (hidden, discarded, older than 30 days), cards with a new rev are
+    fetched (1 read each, `whereIn` on document IDs). Header gone (sharing off, deleted account) → all their cards deleted;
+    read refused (follower removed, unfollowed) → all their cards deleted. Removals cost no extra read. The copy is a Room
+    table on the phone (Room v6), cleared on sign-out and unfollow. Cost: 1 read per followed person per refresh + 1 per new
+    or edited card (15 friends, 6 refreshes, 20 new cards ≈ 110 reads a day; writes: 2 per change (header + card)).
+  - Exact time: a card has no clock time, but Firestore keeps each document's create/update time and a follower's own
+    token can read it over the REST API, so uploading at once would give the end time away. Proposal: a card is uploaded
+    only after the part of the day in which the session **ended** is over (an Evening session that ends 20:40 goes up after
+    21:00 at the next moment Stoic runs), so friends see it later. **Found in S1:** `followStats` (week total, streak, total
+    + `updatedAt` = server time) is sent 2 s after a session is synced, so followers can already see when a session ended;
+    proposal: hold those numbers the same way. Groups still show "focusing now" and today's time live to members (C15b,
+    the owner's choice, off with the switch or a private profile).
+  Screens so far (26 Dec, made-up people only, nothing wired, the Friends chip in the real app shows "Loading…" until it is):
+  `feature/feed/FeedText.kt` (FeedCardUi, FriendsUi, `feedDayLabel`, `feedWhenLine`, offline line, texts; `FeedTextTest` 3),
+  `feature/feed/FeedParts.kt` (`FriendsPart`, `FeedCard`, focus blocks, follow / nothing-yet cards, offline card), Ranks:
+  `RanksTab.FRIENDS` first, `RanksUiState.friends`, the Friends subtitle, the sign-in card mentions friends' sessions;
+  Settings: `shareSessions` (null = hidden), the switch, `WarningNote`, `ShareOpenDialog` ("Anyone can see your sessions":
+  "Share anyway" / "Turn off approval" / Cancel), texts in `SettingsText.kt`; studio: `StudioSharingUi`, the "Shared with
+  followers" row in the title card. Not done yet: Ranks remembering the chip (addition 4), the People page link.
+  Debug stills: `RanksStillActivity --es show friends|friendsempty|friendsnothing|friendsoffline|signedout`,
+  `PagesStillActivity --es show settings --es share off|on [--ez approve false] [--es dialog on|off]`,
+  `StudioStillActivity --es show video --es sharing on|off` (scroll down). Build + 456 unit tests pass. Captures (both looks):
+  scratchpad `s2/` (may be cleared).
+  Built (26 Dec 2026, after the OK; not committed):
+  - Screens finished: Ranks' chip = `ranksTabShown(picked, stored, followsSomeone)` (picked this visit → the stored chip,
+    `UserSettings.ranksChip` / DataStore `ranks_chip`, stored only while following someone → Friends when following someone →
+    My groups); People: "See their sessions" LinkCard (shown while following someone) → `PendingFriendsOpen` → Ranks on Friends.
+    Follow texts now mention shared sessions (People's intro, the follow dialog); the delete-account dialog names them.
+  - Settings: `UserSettings.shareSessionsSince` (DataStore `share_sessions_since`, epoch ms of the first switch-on, removed when
+    off; `shareSessions` = since > 0), `SettingsViewModel.setShareSessions`. Studio: `StudioSharingUi` (signed in, sharing on,
+    ≥1 min, last 30 days) with `studioShareLine`: "Followers see it after this afternoon / after midnight / after 5 am, without
+    the time", "Followers can see it, without the time", "Only you see this session"; the switch → `feed_choices`.
+  - Domain: `model/Feed.kt` (`DayPart` Late Night 0–5 / Morning 5–12 / Afternoon 12–17 / Evening 17–21 / Night 21–24, `FeedCard`
+    (blocks as whole percents on the server), `FeedHeader`, `FriendCard`, `FeedUpload`, `FeedStatus`), `repository/FeedRepository.kt`
+    (`FeedRepository` + `FeedLocalRepository`), `usecase/Feed.kt`: `FeedRules` (`releaseAt` = the end of the part of the day the
+    session ENDED in; `released`; shared by choice else end ≥ since; SAVED/INTERRUPTED, ≥60 s, start day in the last 30 days; card
+    = start day + start's part, title, category, focus, pauses, break minutes, 12 blocks), `ShareSessions` (publish: one
+    transaction per change, card IDs random 20 characters kept per session in `feed_uploads`, a re-shared session gets a new ID;
+    sharing off: one header read a run, the feed deleted only when one exists; `deleteAll`/`reopen` for Delete account),
+    `FriendsFeed` (refresh: 1 header read per person followed, only new/changed cards fetched (`whereIn` IDs, 30 a batch), cards
+    gone from the header deleted, NOT_ALLOWED or no header = all of theirs dropped, unfollowed = dropped without a read; at most
+    every 5 min except people never read; `status` refreshing / last success / offline).
+  - Data: Room **v6** (AutoMigration 5→6, `schemas/6.json`, MigrationTest): `feed_choices` (FK sessions CASCADE),
+    `feed_uploads` (uid + sessionId), `friend_feeds` / `friend_cards` (per viewer); `FeedDao`, `RoomFeedLocalRepository`,
+    `FirestoreFeedRepository` (server reads, log `KeepupFeed`), `FeedPublisher` (started by `KeepupApplication`; while Stoic is
+    visible and signed in: 2 s settle, publish, retry 30 s doubling to 15 min, then waits for the next release or midnight + 5 s;
+    clears friends' copies of any other account). `FollowPublisher`'s numbers count only released sessions (checked each minute).
+    Delete account: groups → the feed → follows → the account.
+  - Ranks Friends: `friendsUi(...)` from the kept cards (only people followed now, last 30 days, newest first), refresh when the
+    chip shows (`LifecycleStartEffect`) and on a pull down (Material3 `PullToRefreshBox`, indicator Raised/Accent); a card opens
+    the person's page (TalkBack "Open Maya's page").
+  - Rules (`firestore.rules` "Feed"): `feeds/{uid}` get by the owner and accepted followers, never listed, written by the owner
+    (hasOnly/hasAll name/rev/cards, rev ≥ 1 and rising, ≤300 cards); `cards/{id}` read by the same, written by the owner with the
+    ID pattern, every field bounded, a 12-int chart of 0–100, and `getAfter(header).cards[id] == rev`; deletes by the owner.
+    `firestore-tests/test/feeds.test.js` (16) → 170 rules tests; weakened copies: 24 of 26 caught (the 2 `hasAll` lines are backed
+    by the field checks). `friends.mjs`: share, unshare, feeds.
+  - Docs: privacy policy "Sharing your sessions" + the short version, the numbers' delay, deletion, network (dated 26 Dec 2026,
+    deployed 26 Dec with the owner's OK: /privacy, privacy.css and /follow/ byte-identical to the repo, all pages 200, headers present); `docs/firebase-setup.md` §15 (publish the rules; reads ≈110 a day for 15 friends) + what Firebase stores;
+    `docs/rules-tests.md`; `docs/release-guide.md` Data safety (App activity → Other actions; title = Other user-generated content).
+  - Checks: build + 469 unit tests (`FeedTest.kt`: FeedRulesTest, ShareSessionsTest (+ one read and no writes with sharing never
+    on), FriendsFeedTest; `FeedTextTest`; MigrationTest 5→6) + 170 rules tests. Android 9 emulator with the Firebase emulators
+    (made-up Sam = the app, Maya, Leo; the B11 data, migrated to v6): follow links (Maya open, Leo approves) → Ranks opened on
+    Friends, 5 cards, "Today · Morning", no times; People → See their sessions → Friends; Settings → Share on; a 1m 15s session at
+    1:53 pm → studio "Followers see it after this afternoon, without the time" → only an empty header uploaded, Maya (accepted)
+    got the numbers without it (2 min); clock moved to 17:01 → "1 written", card with a random ID and only the 9 fields, numbers
+    3 min / streak 1; studio switch off → 0 cards, on → a new ID; Maya took one back and Leo removed Sam → after 5 min the
+    Friends chip showed Maya's 2 and none of Leo's (local table too); Share off → the feed deleted; Approve off + Share on → "Anyone
+    can see your sessions" (Cancel). Restored: Approve followers on, emulator mode off, automatic clock; the 1-min test session
+    stays on the emulator.
+  - The owner published the rules and checked Friends, the Settings switch and the studio switch on the F62 (26 Dec). The F62
+    then still had an 11:49 debug build (database v5): the current debug build was installed over it (backup
+    `C:\Users\ayank\stoic-db-backups\2026-12-26-before-S2-install\app-data.tar`), database v5 → v6, 6 sessions kept; signed in by
+    the owner, "card made", sharing on → the first (empty) feed write accepted (no failure line, no PERMISSION_DENIED in the log).
+    Reads untestable there (the account follows nobody); covered on the emulator. **S2 approved by the owner (26 Dec).**
+  - Version **0.7.0 / versionCode 700** (the owner, for friends). 469 unit tests + 170 rules tests, release with R8 (10.2 MB,
+    debug key SHA-256 1fa89143…397b as before). F62 (backup `C:\Users\ayank\stoic-db-backups\2026-12-26-before-0.7.0-release\app-data.tar`):
+    the release build installed over debug (data kept; not debuggable, so `run-as` stops until a debug build is back): opens on
+    Progress, Ranks → Friends (empty state + "Your own sessions aren't shared"), Profile → People, Settings, a studio (no share
+    row: the session has 11 s, under the minute), no crash, no refusal. Sharing was found off before this install (only the
+    Settings switch writes it), so it was turned on again as the owner asked; left **on**, Approve followers on. Not uploaded.
 - S3. Kudos + comments + notifications (Part C's 15-min background check, no FCM).
 - S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.
 - S5. Monthly challenges ("100 hours in January", "Consistency: 20 days"): join, progress, badge.

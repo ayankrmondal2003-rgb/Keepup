@@ -54,7 +54,18 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class RanksTab { GROUPS, GLOBAL }
+/** Ranks' chips, in their order on screen: Friends (S2's feed), My groups, Global. */
+enum class RanksTab { FRIENDS, GROUPS, GLOBAL }
+
+/**
+ * The chip Ranks shows (S2, the owner): the one picked on this visit; else, once the user follows
+ * someone, the last one they picked ([stored] is saved only while following someone), or Friends;
+ * else My groups.
+ */
+internal fun ranksTabShown(picked: String?, stored: String?, followsSomeone: Boolean): RanksTab {
+    fun of(name: String?) = RanksTab.entries.firstOrNull { it.name == name }
+    return of(picked) ?: of(stored) ?: if (followsSomeone) RanksTab.FRIENDS else RanksTab.GROUPS
+}
 
 /** What happens on the page right now, apart from the lists: one action at a time. */
 data class RanksActivity(
@@ -87,6 +98,8 @@ data class GroupLive(
 data class RanksUiState(
     val account: Account? = null,
     val tab: RanksTab = RanksTab.GROUPS,
+    /** The Friends chip's feed (S2); null until it is wired (the debug stills fill it). */
+    val friends: com.ayan.keepup.feature.feed.FriendsUi? = null,
     /** Null while signed out. */
     val groups: Live<List<Group>>? = null,
     val selected: Group? = null,
@@ -134,10 +147,13 @@ class RanksViewModel @Inject constructor(
     private val time: TimeSource,
     private val saved: SavedStateHandle,
     private val following: com.ayan.keepup.domain.usecase.Following,
+    private val pendingFriends: com.ayan.keepup.domain.usecase.PendingFriendsOpen,
+    private val friendsFeed: com.ayan.keepup.domain.usecase.FriendsFeed,
 ) : ViewModel() {
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
-    private val tab = saved.getStateFlow(KEY_TAB, RanksTab.GROUPS.name)
+    /** The chip picked on this visit (or by a link or notification); null = Ranks decides (ranksTabShown). */
+    private val tab = saved.getStateFlow<String?>(KEY_TAB, null)
     private val selectedId = saved.getStateFlow<String?>(KEY_GROUP, null)
     private val activity = MutableStateFlow(RanksActivity())
 
@@ -192,18 +208,44 @@ class RanksViewModel @Inject constructor(
     private val people: Flow<com.ayan.keepup.domain.model.People?> =
         following.people.map { (it as? Live.Ready)?.value }.onStart { emit(null) }
 
+    /** Whether the user follows someone (S2's chip rule); false while unknown. */
+    private val followsSomeone: StateFlow<Boolean> = people.map { it?.following?.isNotEmpty() == true }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** The Friends chip (S2): the cards kept on this phone of people the user follows, newest first. */
+    private val friends: Flow<com.ayan.keepup.feature.feed.FriendsUi?> = combine(
+        people,
+        friendsFeed.cards,
+        friendsFeed.status,
+        settings.settings.map { it.shareSessions }.distinctUntilChanged(),
+        clock,
+    ) { mine, cards, status, sharing, now ->
+        if (mine == null) return@combine null
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        com.ayan.keepup.feature.feed.friendsUi(mine, cards, status, sharing, today, now)
+    }
+
+    fun refreshFriends() {
+        val mine = (following.people.replayCache.firstOrNull() as? Live.Ready)?.value ?: return
+        viewModelScope.launch { friendsFeed.refresh(mine) }
+    }
+
+    private val shownTab: Flow<RanksTab> = combine(tab, settings.settings.map { it.ranksChip }.distinctUntilChanged(), followsSomeone) { picked, stored, follows ->
+        ranksTabShown(picked, stored, follows)
+    }.distinctUntilChanged()
+
     val state: StateFlow<RanksUiState> = combine(
-        combine(names, tab, myGroups, selected) { (account, name, isPrivate), t, list, group -> Head(account, name, isPrivate, t, list, group) },
+        combine(names, shownTab, myGroups, selected) { (account, name, isPrivate), t, list, group -> Head(account, name, isPrivate, t, list, group) },
         live,
         today,
         combine(groups.inbox.onStart { emit(emptyList()) }, pendingInvite.code, askNotifications.onStart { emit(false) }) { inbox, invite, ask ->
             Triple(inbox, invite != null, ask)
         },
-        combine(activity, people) { a, p -> a to p },
-    ) { head, groupLive, day, (inbox, invite, ask), (now, followPeople) ->
+        combine(activity, people, friends.onStart { emit(null) }) { a, p, f -> Triple(a, p, f) },
+    ) { head, groupLive, day, (inbox, invite, ask), (now, followPeople, friendsUi) ->
         RanksUiState(
             account = head.account,
-            tab = RanksTab.valueOf(head.tab),
+            tab = head.tab,
             groups = if (head.account == null) null else head.list,
             selected = head.group,
             live = groupLive,
@@ -215,6 +257,7 @@ class RanksViewModel @Inject constructor(
             askNotifications = ask,
             activity = now,
             people = followPeople,
+            friends = friendsUi,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RanksUiState(account = accounts.account.value))
 
@@ -230,6 +273,15 @@ class RanksViewModel @Inject constructor(
                         findCode(code)
                     }
                 }
+        }
+        // People's "See their sessions" (S2): the Friends chip.
+        viewModelScope.launch {
+            pendingFriends.requests.collect { open ->
+                if (open) {
+                    pendingFriends.take()
+                    saved[KEY_TAB] = RanksTab.FRIENDS.name
+                }
+            }
         }
         // A tapped notification or banner (step 16): its group on the My groups tab.
         viewModelScope.launch {
@@ -278,6 +330,8 @@ class RanksViewModel @Inject constructor(
 
     fun selectTab(tab: RanksTab) {
         saved[KEY_TAB] = tab.name
+        // Remembered for the next time Ranks opens, once the user follows someone (the owner's rule).
+        if (followsSomeone.value) viewModelScope.launch { settings.setRanksChip(tab.name) }
     }
 
     fun selectGroup(id: String) {
@@ -388,7 +442,7 @@ class RanksViewModel @Inject constructor(
         val account: Account?,
         val name: String,
         val isPrivate: Boolean,
-        val tab: String,
+        val tab: RanksTab,
         val list: Live<List<Group>>?,
         val group: Group?,
     )

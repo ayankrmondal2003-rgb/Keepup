@@ -286,3 +286,44 @@ export function followStats(overrides = {}) {
 }
 
 export { deleteDoc };
+
+// ---- Feed (Tier 2 S2): what FirestoreFeedRepository writes ----
+
+/** A card ID as the app makes them: 20 letters and digits. */
+export function cardId(n) {
+  return `card${String(n).padStart(16, '0')}`;
+}
+
+/** One shared session as the app stores it (no clock time, the focus chart in whole percents). */
+export function feedCard(rev, overrides = {}) {
+  return {
+    rev,
+    day: today(),
+    part: 'evening',
+    title: 'Evening Study',
+    category: 'Study',
+    focusSeconds: 2400,
+    pauses: 1,
+    breakMinutes: 5,
+    blocks: [100, 100, 90, 100, 0, 40, 100, 100, 100, 85, 100, 100],
+    ...overrides,
+  };
+}
+
+/**
+ * FirestoreFeedRepository.publish: one transaction that reads the header, writes the changed cards
+ * at the new revision, deletes the ones gone and writes the header listing them.
+ */
+export function publishFeed(db, uid, name, { write = [], remove = [], cardOverrides = {} } = {}) {
+  return runTransaction(db, async (tx) => {
+    const headerRef = doc(db, 'feeds', uid);
+    const old = (await tx.get(headerRef)).data();
+    const rev = (old?.rev ?? 0) + 1;
+    const cards = { ...(old?.cards ?? {}) };
+    remove.forEach((id) => delete cards[id]);
+    write.forEach((id) => (cards[id] = rev));
+    tx.set(headerRef, { name, rev, cards });
+    write.forEach((id) => tx.set(doc(db, 'feeds', uid, 'cards', id), feedCard(rev, cardOverrides)));
+    remove.forEach((id) => tx.delete(doc(db, 'feeds', uid, 'cards', id)));
+  });
+}

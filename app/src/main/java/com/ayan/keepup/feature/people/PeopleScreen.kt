@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ayan.keepup.core.designsystem.component.stoic.LinkCard
 import com.ayan.keepup.core.designsystem.component.stoic.PillBadge
 import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.HeadingNote
@@ -65,6 +66,7 @@ fun PeopleScreen(
     onBack: () -> Unit,
     onOpenPerson: (uid: String, name: String) -> Unit,
     onSignIn: () -> Unit,
+    onOpenFriends: () -> Unit = {},
     viewModel: PeopleViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
@@ -94,6 +96,7 @@ fun PeopleScreen(
             onDecline = viewModel::decline,
             onShareLink = viewModel::shareLink,
             onSignIn = onSignIn,
+            onOpenFriends = onOpenFriends,
         ),
     )
     link?.let { FollowLinkDialog(it.card.uid, it.card.name, it.card.approvesFollowers, viewModel::followFromLink, viewModel::dismissLink) }
@@ -146,6 +149,8 @@ internal class PeopleActions(
     val onDecline: (String) -> Unit = {},
     val onShareLink: () -> Unit = {},
     val onSignIn: () -> Unit = {},
+    /** S2: Ranks on the Friends chip (the sessions people the user follows share). */
+    val onOpenFriends: () -> Unit = {},
 )
 
 /**
@@ -169,7 +174,7 @@ internal fun PeopleContent(ui: PeopleUi, actions: PeopleActions) {
             return@StoicPushedPage
         }
         Text(
-            "People who follow you see your name, this week's focus time, your streak and your total hours. Never your videos or photos.",
+            "People who follow you see your name, this week's focus time, your streak and your total hours, and your sessions if you share them (Settings → Privacy). Never your videos or photos.",
             style = StoicType.BodySmall,
             color = StoicColors.Soft,
         )
@@ -209,6 +214,15 @@ internal fun PeopleContent(ui: PeopleUi, actions: PeopleActions) {
                     PersonRow(person) { actions.onOpenPerson(person.uid) }
                 }
             }
+        }
+        if (ui.following.isNotEmpty()) {
+            LinkCard(
+                "See their sessions",
+                "What the people you follow shared in the last 30 days",
+                onClick = actions.onOpenFriends,
+                modifier = Modifier.padding(top = 10.dp),
+                icon = StoicIcons.kit(KitIcon.People, 22f, 1.7f),
+            )
         }
         StoicCard(Modifier.padding(top = 10.dp), tinted = true, rim = true) {
             Text("Your follow link", style = StoicType.SectionTitleSmall, color = StoicColors.Ink, modifier = Modifier.semantics { heading() })
@@ -371,9 +385,9 @@ internal fun FollowLinkDialog(uid: String, name: String, approves: Boolean, onFo
             Spacer(Modifier.height(6.dp))
             Text(
                 if (approves) {
-                    "$name approves each follower. Once they accept, you'll see their weekly focus time, streak and total hours."
+                    "$name approves each follower. Once they accept, you'll see their weekly focus time, streak and total hours, and the sessions they share."
                 } else {
-                    "You'll see $name's weekly focus time, streak and total hours."
+                    "You'll see $name's weekly focus time, streak and total hours, and the sessions they share."
                 },
                 style = StoicType.Body,
                 color = StoicColors.Soft,

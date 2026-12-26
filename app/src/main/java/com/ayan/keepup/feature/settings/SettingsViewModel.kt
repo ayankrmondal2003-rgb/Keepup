@@ -80,6 +80,8 @@ data class SettingsUiState(
     val privateProfile: Boolean = false,
     /** Tier 2 S1: each new follower waits for approval (the default); null hides the row (until it is wired). */
     val approveFollowers: Boolean? = null,
+    /** Tier 2 S2: share my sessions with followers (off until the user turns it on); null hides the row (until it is wired). */
+    val shareSessions: Boolean? = null,
     /** The user's study groups, to leave from Privacy; null while signed out. */
     val groups: Live<List<Group>>? = null,
     /** "You left Night Owls." or why leaving didn't work. */
@@ -105,6 +107,7 @@ class SettingsViewModel @Inject constructor(
     private val accountDeletion: DeleteAccount,
     private val picker: GoogleAccountPicker,
     private val following: com.ayan.keepup.domain.usecase.Following,
+    private val time: com.ayan.keepup.core.util.TimeSource,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -138,6 +141,7 @@ class SettingsViewModel @Inject constructor(
             privateProfile = s.privateProfile,
             // Tier 2 S1: only signed in, in a build that can follow.
             approveFollowers = s.approveFollowers.takeIf { account != null && following.available },
+            shareSessions = s.shareSessions.takeIf { account != null && following.available },
             account = account,
         )
     }.combine(studyGroups.mine) { state, groups -> state.copy(groups = groups) }
@@ -189,6 +193,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** FollowPublisher writes it into the user's card: off, new followers follow at once (S1). */
+    /** S2: turning it on shares sessions that end from now on (the studio can add or keep back any). */
+    fun setShareSessions(enabled: Boolean) {
+        viewModelScope.launch { settings.setShareSessions(enabled, time.currentTimeMillis()) }
+    }
+
     fun setApproveFollowers(enabled: Boolean) {
         viewModelScope.launch { settings.setApproveFollowers(enabled) }
     }

@@ -44,6 +44,7 @@ import com.ayan.keepup.domain.model.VideoTemplate
 import com.ayan.keepup.domain.usecase.FocusSpan
 import com.ayan.keepup.domain.usecase.SpanKind
 import com.ayan.keepup.feature.studio.CelebrationDialog
+import com.ayan.keepup.feature.studio.StudioSharingUi
 import com.ayan.keepup.feature.studio.ClipState
 import com.ayan.keepup.feature.studio.CreatingPage
 import com.ayan.keepup.feature.studio.CreatingTimelapse
@@ -77,6 +78,7 @@ class StudioStillActivity : ComponentActivity() {
         applyStillWindow()
         super.onCreate(savedInstanceState)
         val show = intent.getStringExtra("show") ?: "grid"
+        stillSharing = intent.getStringExtra("sharing")
         val dir = File(cacheDir, "studiostill").apply { mkdirs() }
         val photos = (0 until 6).map { i -> madeUpPhoto(i).also { save(it, File(dir, "photo_$i.jpg")) } }
         val paths = (0 until 6).map { File(dir, "photo_$it.jpg").path }
@@ -131,6 +133,9 @@ private val STICKER = run {
         spans = listOf(FocusSpan(0, 50 * m, SpanKind.FOCUS), FocusSpan(50 * m, 55 * m, SpanKind.BREAK), FocusSpan(55 * m, 115 * m, SpanKind.FOCUS)),
     )
 }
+
+/** Tier 2 S2's `--es sharing on|off` (debug stills only). */
+private var stillSharing: String? = null
 
 private fun ready(photo: String, tab: StudioTab, warning: String? = null, timelapse: TimelapseUi = TimelapseUi.Done(MISSING_VIDEO)) =
     TimelapseStudioUiState.Ready(
@@ -236,6 +241,14 @@ private fun Studio(show: String, paths: List<String>, photos: List<ImageBitmap>)
     }
     val milestones = if (show == "milestones" || show == "warning") listOf(RECORD, HOURS) else emptyList()
     val state = ready(paths[0], tab, warning = if (show == "warning") "This session was cut short when the phone ran low on storage. The time you recorded still counts." else null)
+        .let { ready ->
+            // Tier 2 S2: --es sharing on|off adds the "Shared with followers" row (scroll down to it).
+            when (stillSharing) {
+                "on" -> ready.copy(sharing = StudioSharingUi(true, "Followers see it after this evening, without the time"), note = "Finished the circuits worksheet")
+                "off" -> ready.copy(sharing = StudioSharingUi(false, "Only you see this session"), note = "Finished the circuits worksheet")
+                else -> ready
+            }
+        }
     Box(Modifier.fillMaxSize().stoicPage()) {
         StudioContent(
             state = state,

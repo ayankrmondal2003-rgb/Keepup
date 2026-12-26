@@ -27,6 +27,11 @@
 //   node friends.mjs numbers Maya 380 5 84         what Maya's followers see: 380 min this week, 5-day streak, 84 h
 //   node friends.mjs follows                       every card, follow and set of numbers (no names of real people)
 //
+// The feed (Tier 2 S2):
+//   node friends.mjs share Maya 3 [daysAgo]        Maya shares 3 made-up sessions (the newest [daysAgo] days ago)
+//   node friends.mjs unshare Maya [1]              Maya keeps her newest card back (or with no number turns sharing off)
+//   node friends.mjs feeds                         every feed: header revision, cards (day, part, title), no times
+//
 // Every write goes through the real firestore.rules (loaded into the emulator on each run) and
 // has the app's own shape (the helpers in test/setup.js), so this also exercises the rules.
 // A friend's user ID is "friend-<name>"; the app's user is the member whose ID isn't.
@@ -34,7 +39,7 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { Timestamp, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
-import { accept, follow, followRef, followStats, joinGroup, leaveGroup, makeCard, makeGroup, note, noteId, noteRef, thisMonday, today } from './test/setup.js';
+import { DAY, accept, cardId, dayNumber, follow, followRef, followStats, joinGroup, leaveGroup, makeCard, makeGroup, note, noteId, noteRef, publishFeed, thisMonday, today } from './test/setup.js';
 
 const PROJECT = 'stoic-9a515'; // the app's project ID (the emulators never touch the real one)
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -238,8 +243,63 @@ async function run(command, args) {
       });
       break;
     }
+    case 'share': {
+      const [name, count = '1', daysAgo = '0'] = args;
+      const { db, uid } = friend(name);
+      const parts = ['morning', 'afternoon', 'evening', 'night', 'latenight'];
+      const titles = { morning: 'Morning Study', afternoon: 'Afternoon Reading', evening: 'Evening Deep Work', night: 'Night Study', latenight: 'Late Night Study' };
+      const header = (await getDoc(doc(db, 'feeds', uid))).data();
+      const start = Object.keys(header?.cards ?? {}).length;
+      for (let i = 0; i < Number(count); i++) {
+        const part = parts[(start + i) % parts.length];
+        const id = cardId(`${uid.length}${start + i}${Date.now() % 100000}`.slice(-16));
+        await publishFeed(db, uid, name, {
+          write: [id],
+          cardOverrides: {
+            day: dayNumber(Date.now() - (Number(daysAgo) + i) * DAY, 330),
+            part,
+            title: titles[part],
+            category: part === 'afternoon' ? 'Reading' : 'Study',
+            focusSeconds: 1800 + 600 * ((start + i) % 5),
+            pauses: (start + i) % 3,
+            breakMinutes: 5 * ((start + i) % 2),
+          },
+        });
+      }
+      console.log(`${name} shared ${count} sessions`);
+      break;
+    }
+    case 'unshare': {
+      const [name, n] = args;
+      const { db, uid } = friend(name);
+      const header = (await getDoc(doc(db, 'feeds', uid))).data();
+      const ids = Object.entries(header?.cards ?? {}).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+      if (n) {
+        await publishFeed(db, uid, name, { remove: ids.slice(0, Number(n)) });
+        console.log(`${name} kept ${Math.min(Number(n), ids.length)} sessions back`);
+      } else {
+        for (const id of ids) await deleteDoc(doc(db, 'feeds', uid, 'cards', id));
+        await deleteDoc(doc(db, 'feeds', uid));
+        console.log(`${name} turned sharing off`);
+      }
+      break;
+    }
+    case 'feeds': {
+      await env.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        for (const f of (await getDocs(collection(db, 'feeds'))).docs) {
+          const d = f.data();
+          console.log(`feed ${f.id}: rev ${d.rev}, ${Object.keys(d.cards).length} cards`);
+          for (const c of (await getDocs(collection(db, 'feeds', f.id, 'cards'))).docs) {
+            const x = c.data();
+            console.log(`  ${c.id}: rev ${x.rev}, ${x.day} ${x.part}, ${x.title}, ${Math.round(x.focusSeconds / 60)} min, keys ${Object.keys(x).sort().join(',')}`);
+          }
+        }
+      });
+      break;
+    }
     default:
-      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days, card, follow, accept, unfollow, remove, numbers, follows (see the top of friends.mjs)');
+      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days, card, follow, accept, unfollow, remove, numbers, follows, share, unshare, feeds (see the top of friends.mjs)');
   }
 }
 

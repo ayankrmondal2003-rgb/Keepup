@@ -1,5 +1,7 @@
 package com.ayan.keepup.feature.studio
 
+import com.ayan.keepup.core.designsystem.component.stoic.StoicToggle
+import androidx.compose.foundation.selection.toggleable
 import android.Manifest
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
@@ -166,6 +168,7 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, onOpenJourney: () -> Unit, viewMo
                     onOpenEditor = viewModel::openEditor,
                     onSetTitle = viewModel::setTitle,
                     onSetNote = viewModel::setNote,
+                    onShareWithFollowers = viewModel::setShareWithFollowers,
                     milestones = milestones,
                     onMilestoneSticker = viewModel::useMilestoneSticker,
                     onOpenJourney = onOpenJourney,
@@ -350,6 +353,7 @@ internal fun StudioContent(
     onShare: () -> Unit,
     onDiscard: () -> Unit,
     onBack: () -> Unit,
+    onShareWithFollowers: (Boolean) -> Unit = {},
 ) {
     var addingCategory by rememberSaveable { mutableStateOf(false) }
     var editingTitle by rememberSaveable { mutableStateOf(false) }
@@ -431,7 +435,7 @@ internal fun StudioContent(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                TitleNoteCard(state, onEditTitle = { editingTitle = true }, onEditNote = { editingNote = true }, onEditJourney = onOpenJourney)
+                TitleNoteCard(state, onEditTitle = { editingTitle = true }, onEditNote = { editingNote = true }, onEditJourney = onOpenJourney, onShare = onShareWithFollowers)
                 state.warning?.let { warning ->
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -624,7 +628,13 @@ private fun StickerChoices(
  * opens the journey page.
  */
 @Composable
-private fun TitleNoteCard(state: TimelapseStudioUiState.Ready, onEditTitle: () -> Unit, onEditNote: () -> Unit, onEditJourney: () -> Unit) {
+private fun TitleNoteCard(
+    state: TimelapseStudioUiState.Ready,
+    onEditTitle: () -> Unit,
+    onEditNote: () -> Unit,
+    onEditJourney: () -> Unit,
+    onShare: (Boolean) -> Unit,
+) {
     Column(Modifier.fillMaxWidth().stoicCard(StoicShapes.Card).padding(horizontal = 16.dp)) {
         EditRow(
             label = if (state.ownTitle) "Title" else "Title · automatic",
@@ -635,7 +645,8 @@ private fun TitleNoteCard(state: TimelapseStudioUiState.Ready, onEditTitle: () -
         )
         StoicDivider()
         EditRow(
-            label = "Note",
+            // S2: the note never goes to followers; say so while the session is shared.
+            label = if (state.sharing?.shared == true) "Note · only you see it" else "Note",
             value = state.note ?: "What did you get done?",
             placeholder = state.note == null,
             action = if (state.note == null) "Add" else "Edit",
@@ -649,6 +660,30 @@ private fun TitleNoteCard(state: TimelapseStudioUiState.Ready, onEditTitle: () -
             action = if (state.journeyName == null) "Set up" else "Edit",
             onClick = onEditJourney,
         )
+        state.sharing?.let { sharing ->
+            StoicDivider()
+            ShareRow(sharing, onShare)
+        }
+    }
+}
+
+/** S2: "Shared with followers" + when they see it; the whole row is the switch. */
+@Composable
+private fun ShareRow(sharing: StudioSharingUi, onShare: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 66.dp)
+            .toggleable(value = sharing.shared, role = Role.Switch, onValueChange = onShare)
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Shared with followers", style = StoicType.ListValue, color = StoicColors.Ink)
+            Text(sharing.line, style = StoicType.Label, color = StoicColors.Soft, modifier = Modifier.padding(top = 2.dp))
+        }
+        StoicToggle(checked = sharing.shared, onCheckedChange = null)
     }
 }
 

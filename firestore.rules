@@ -466,5 +466,77 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid);
     }
+
+    // ---- Feed (Tier 2 step S2) ----
+    //   feeds/{uid}               = { name, rev, cards }  the sessions the user shares with followers: the
+    //                               name they see, a revision raised on every change, and every card's ID →
+    //                               the revision it was written at (followers read this one document to learn
+    //                               what is new, changed or gone).
+    //   feeds/{uid}/cards/{id}    = { rev, day, part, title, category, focusSeconds, pauses, breakMinutes,
+    //                               blocks }  one shared session: its day (yyyymmdd) and part of the day, never
+    //                               a clock time; the focus chart as 12 whole percents. Random IDs. No note, no
+    //                               picture. The app writes a card only after that part of the day is over.
+    // Only the owner and people following them (accepted) read either; only the owner writes. A card is
+    // written together with the header, which must list it at the card's revision.
+
+    function feedPath(uid) {
+      return /databases/$(database)/documents/feeds/$(uid);
+    }
+
+    function readsFeed(uid) {
+      return isOwner(uid) || (signedIn() && follows(request.auth.uid, uid));
+    }
+
+    function validFeed(d) {
+      return d.keys().hasOnly(['name', 'rev', 'cards'])
+        && d.keys().hasAll(['name', 'rev', 'cards'])
+        && validName(d.name)
+        && d.rev is int && d.rev >= 1
+        && d.cards is map && d.cards.size() <= 300;
+    }
+
+    function validText(t) {
+      return t is string && t.size() >= 1 && t.size() <= 40;
+    }
+
+    function validBlock(b) {
+      return b is int && b >= 0 && b <= 100;
+    }
+
+    function validFeedCard(uid, cardId, c) {
+      return c.keys().hasOnly(['rev', 'day', 'part', 'title', 'category', 'focusSeconds', 'pauses', 'breakMinutes', 'blocks'])
+        && c.keys().hasAll(['rev', 'day', 'part', 'title', 'category', 'focusSeconds', 'pauses', 'breakMinutes', 'blocks'])
+        && cardId.matches('^[A-Za-z0-9]{20}$')
+        && c.rev is int && c.rev >= 1
+        && c.day is int && c.day >= 20240101 && c.day <= 99991231
+        && c.part in ['latenight', 'morning', 'afternoon', 'evening', 'night']
+        && validText(c.title)
+        && validText(c.category)
+        && c.focusSeconds is int && c.focusSeconds >= 60 && c.focusSeconds <= 86400
+        && c.pauses is int && c.pauses >= 0 && c.pauses <= 999
+        && c.breakMinutes is int && c.breakMinutes >= 0 && c.breakMinutes <= 1440
+        && c.blocks is list && c.blocks.size() == 12
+        && validBlock(c.blocks[0]) && validBlock(c.blocks[1]) && validBlock(c.blocks[2]) && validBlock(c.blocks[3])
+        && validBlock(c.blocks[4]) && validBlock(c.blocks[5]) && validBlock(c.blocks[6]) && validBlock(c.blocks[7])
+        && validBlock(c.blocks[8]) && validBlock(c.blocks[9]) && validBlock(c.blocks[10]) && validBlock(c.blocks[11])
+        // The header, as it is after this write, lists the card at its revision.
+        && getAfter(feedPath(uid)).data.cards.get(cardId, 0) == c.rev;
+    }
+
+    match /feeds/{uid} {
+      allow get: if readsFeed(uid);
+      allow list: if false;
+      // Every change raises the revision, so a follower's copy can tell.
+      allow create: if isOwner(uid) && validFeed(request.resource.data);
+      allow update: if isOwner(uid) && validFeed(request.resource.data) && request.resource.data.rev > resource.data.rev;
+      allow delete: if isOwner(uid);
+
+      match /cards/{cardId} {
+        // get and list: the app reads cards by their IDs (a query), the owner lists them to delete them all.
+        allow read: if readsFeed(uid);
+        allow create, update: if isOwner(uid) && validFeedCard(uid, cardId, request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
   }
 }

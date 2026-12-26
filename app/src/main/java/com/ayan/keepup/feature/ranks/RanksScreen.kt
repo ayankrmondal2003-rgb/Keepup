@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -100,6 +101,10 @@ import com.ayan.keepup.domain.usecase.LeaderRow
 import com.ayan.keepup.domain.usecase.Nudges
 import com.ayan.keepup.feature.alerts.NotificationsSheet
 import com.ayan.keepup.feature.alerts.SheetDialog
+import com.ayan.keepup.feature.feed.FEED_SUBTITLE
+import com.ayan.keepup.feature.feed.FriendsActions
+import com.ayan.keepup.feature.feed.FriendsPart
+import com.ayan.keepup.feature.feed.FriendsUi
 import com.ayan.keepup.feature.people.FollowState
 
 private enum class RanksDialog { NONE, GROUPS, CREATE, JOIN, LEAVE, GOAL }
@@ -117,6 +122,9 @@ internal class RanksActions(
     val onNudge: (GroupMember) -> Unit = {},
     val onEditGoal: () -> Unit = {},
     val onCloseInbox: () -> Unit = {},
+    val friends: FriendsActions = FriendsActions(),
+    /** S2: a pull down on the Friends chip. */
+    val onRefreshFriends: () -> Unit = {},
 )
 
 /**
@@ -127,8 +135,22 @@ internal class RanksActions(
  * cheer or nudge them); the group goal; a nudge suggestion. Global waits for App Check.
  */
 @Composable
-fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: RanksViewModel = hiltViewModel()) {
+fun RanksScreen(
+    onSignIn: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenPeople: () -> Unit = {},
+    onOpenPerson: (uid: String, name: String) -> Unit = { _, _ -> },
+    viewModel: RanksViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // S2: friends' cards are read when the Friends chip is shown (at most every 5 minutes; the view
+    // model's feed decides), and on a pull down.
+    val onFriends = state.account != null && state.tab == RanksTab.FRIENDS
+    val followsKnown = state.people != null
+    androidx.lifecycle.compose.LifecycleStartEffect(onFriends, followsKnown) {
+        if (onFriends) viewModel.refreshFriends()
+        onStopOrDispose { }
+    }
     val context = LocalContext.current
     var dialog by rememberSaveable { mutableStateOf(RanksDialog.NONE) }
     var memberUid by rememberSaveable { mutableStateOf<String?>(null) }
@@ -155,6 +177,8 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
             onNudge = { member -> state.selected?.let { viewModel.nudge(it.id, member) } },
             onEditGoal = { dialog = RanksDialog.GOAL },
             onCloseInbox = viewModel::closeInbox,
+            friends = FriendsActions(onOpenPeople = onOpenPeople, onOpenPerson = onOpenPerson),
+            onRefreshFriends = viewModel::refreshFriends,
         ),
         modifier,
     )
@@ -255,16 +279,44 @@ fun RanksScreen(onSignIn: () -> Unit, modifier: Modifier = Modifier, viewModel: 
 
 @Composable
 internal fun RanksContent(state: RanksUiState, actions: RanksActions, modifier: Modifier = Modifier) {
+    // S2: on the Friends chip a pull down reads what's new (Material's pull-to-refresh, in Stoic's colours).
+    val friendsShown = state.account != null && state.tab == RanksTab.FRIENDS
+    val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    val refreshing = friendsShown && state.friends?.loading == true
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = actions.onRefreshFriends,
+        modifier = modifier,
+        state = pull,
+        enabled = friendsShown,
+        indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = pull,
+                isRefreshing = refreshing,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+                containerColor = StoicColors.Raised,
+                color = StoicColors.Accent,
+            )
+        },
+    ) {
+        RanksPage(state, actions)
+    }
+}
+
+@Composable
+private fun RanksPage(state: RanksUiState, actions: RanksActions) {
     // The drawing's gaps differ from part to part, so each part sets its own top space.
-    StoicTabPage(modifier, spacing = 0.dp) {
-        ScreenHeader("Leaderboard", subtitle = "Compare focus time with your group.")
+    StoicTabPage(Modifier, spacing = 0.dp) {
+        // S2: the Friends chip is about people, not the ranking: its own line under the title.
+        val subtitle = if (state.account != null && state.tab == RanksTab.FRIENDS) FEED_SUBTITLE else "Compare focus time with your group."
+        ScreenHeader("Leaderboard", subtitle = subtitle)
         if (state.account == null) {
             SignInCard(state.invitePending, actions.onSignIn, Modifier.padding(top = 18.dp))
             Footer(RANKED_NOTE)
             return@StoicTabPage
         }
         SegmentedChips(
-            listOf("My groups", "Global"),
+            listOf("Friends", "My groups", "Global"),
             state.tab.ordinal,
             { actions.onTab(RanksTab.entries[it]) },
             modifier = Modifier.padding(top = 18.dp),
@@ -272,6 +324,7 @@ internal fun RanksContent(state: RanksUiState, actions: RanksActions, modifier: 
         val note = if (state.activity.busy) "One moment…" else state.activity.message
         if (note != null) MessageCard(note, onDismiss = actions.onDismissMessage.takeUnless { state.activity.busy })
         when (state.tab) {
+            RanksTab.FRIENDS -> FriendsPart(state.friends ?: FriendsUi(loading = true), actions.friends)
             RanksTab.GLOBAL -> GlobalCard()
             RanksTab.GROUPS -> GroupsPart(state, actions)
         }
@@ -798,7 +851,7 @@ private fun SignInCard(invitePending: Boolean, onSignIn: () -> Unit, modifier: M
             if (invitePending) {
                 "Your invite is waiting. Groups need an account; recording, time-lapses and your own stats work without one."
             } else {
-                "Groups and the weekly leaderboard need an account. Recording, time-lapses and your own stats work without one."
+                "Friends' sessions, groups and the weekly leaderboard need an account. Recording, time-lapses and your own stats work without one."
             },
             style = StoicType.Body,
             color = StoicColors.Soft,

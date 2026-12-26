@@ -173,6 +173,41 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun `version 5 to 6 keeps sessions and adds the feed tables`() {
+        helper.createDatabase(5).apply {
+            execSQL(
+                """
+                INSERT INTO sessions (id, subject, startTimeMillis, endTimeMillis, status, interruptionReason, creditedSeconds,
+                    intention, note, timelapseStatus, timelapseLengthSeconds, recapStyle, recapFrame, title)
+                VALUES (18, 'physics', 1000, 18000, 'SAVED', NULL, 17, NULL, 'mine', 'DONE', 15, 'Halo', 'Ledger', NULL)
+                """,
+            )
+            execSQL(
+                "INSERT INTO synced_sessions (uid, sessionKey, day, category, creditedSeconds, refused) " +
+                    "VALUES ('u1', '1000', 20261213, 'physics', 17, NULL)",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(6)
+        try {
+            assertEquals(1L, db.count("sessions"))
+            assertEquals(1L, db.count("synced_sessions"))
+            db.execSQL("INSERT INTO feed_choices (sessionId, shared) VALUES (18, 0)")
+            db.execSQL("INSERT INTO feed_uploads (uid, sessionId, cardId, contentKey) VALUES ('u1', 18, 'abc', 'k')")
+            db.execSQL("INSERT INTO friend_feeds (viewerUid, ownerUid, name, rev) VALUES ('u1', 'u2', 'Ana', 3)")
+            db.execSQL(
+                "INSERT INTO friend_cards (viewerUid, ownerUid, cardId, rev, day, part, title, category, focusSeconds, pauses, " +
+                    "breakMinutes, blocks) VALUES ('u1', 'u2', 'c1', 3, 20261226, 'evening', 'Evening Study', 'Study', 3600, 1, 5, '100')",
+            )
+            assertEquals(1L, db.count("feed_choices"))
+            assertEquals(1L, db.count("friend_cards"))
+        } finally {
+            db.close()
+        }
+    }
+
     private fun SQLiteConnection.count(table: String): Long =
         prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
 

@@ -14,6 +14,9 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import com.ayan.keepup.core.designsystem.theme.StoicShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,6 +144,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
         onShowFocusing = viewModel::setShowFocusing,
         onLeave = viewModel::leave,
         onApproveFollowers = viewModel::setApproveFollowers,
+        onShareSessions = viewModel::setShareSessions,
         // Google's account sheet needs the activity (it confirms it's the signed-in person).
         onDeleteAccount = { activity?.let(viewModel::deleteAccount) },
     )
@@ -167,6 +171,7 @@ internal class PrivacyActions(
     val onLeave: (Group) -> Unit = {},
     val onDeleteAccount: () -> Unit = {},
     val onApproveFollowers: (Boolean) -> Unit = {},
+    val onShareSessions: (Boolean) -> Unit = {},
 )
 
 /** What the Notifications card's rows do (step 16). [onPickTime] opens Android's time picker. */
@@ -367,6 +372,21 @@ private fun NotificationsCard(state: SettingsUiState, actions: NotificationActio
 @Composable
 private fun PrivacyCard(state: SettingsUiState, actions: PrivacyActions) {
     var leaving by remember { mutableStateOf<Group?>(null) }
+    // S2: opening the sessions to anyone asks first (sharing on without approval, or approval off while sharing).
+    var openWarning by remember { mutableStateOf<OpenWarning?>(null) }
+    openWarning?.let { warning ->
+        ShareOpenDialog(
+            warning,
+            onConfirm = {
+                openWarning = null
+                when (warning) {
+                    OpenWarning.SHARING_ON -> actions.onShareSessions(true)
+                    OpenWarning.APPROVAL_OFF -> actions.onApproveFollowers(false)
+                }
+            },
+            onDismiss = { openWarning = null },
+        )
+    }
     leaving?.let { group ->
         StoicConfirmDialog(
             title = "Leave ${group.name}?",
@@ -396,8 +416,21 @@ private fun PrivacyCard(state: SettingsUiState, actions: PrivacyActions) {
                     "Anyone with your follow link or your study group card can follow you at once."
                 },
                 checked = approve,
-                onChange = actions.onApproveFollowers,
+                onChange = { on ->
+                    if (!on && state.shareSessions == true) openWarning = OpenWarning.APPROVAL_OFF else actions.onApproveFollowers(on)
+                },
             )
+        }
+        state.shareSessions?.let { share ->
+            SwitchRow(
+                SHARE_SESSIONS_TITLE,
+                SHARE_SESSIONS_BODY,
+                checked = share,
+                onChange = { on ->
+                    if (on && state.approveFollowers == false) openWarning = OpenWarning.SHARING_ON else actions.onShareSessions(on)
+                },
+            )
+            if (share && state.approveFollowers == false) WarningNote(SHARE_OPEN_WARNING)
         }
         StoicDivider()
         Text("Your study groups", style = StoicType.RowTitleStrong, color = StoicColors.Ink)
@@ -406,6 +439,38 @@ private fun PrivacyCard(state: SettingsUiState, actions: PrivacyActions) {
             GroupRow(group, enabled = !state.leaving && !state.deleting) { leaving = group }
         }
         state.groupMessage?.let { Text(it, style = StoicType.Label, color = StoicColors.Muted) }
+    }
+}
+
+internal enum class OpenWarning { SHARING_ON, APPROVAL_OFF }
+
+/** "Anyone can see your sessions" (S2), before sharing is opened to anyone with the link. */
+@Composable
+internal fun ShareOpenDialog(warning: OpenWarning, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    StoicConfirmDialog(
+        title = SHARE_OPEN_TITLE,
+        message = if (warning == OpenWarning.SHARING_ON) SHARE_OPEN_ON_MESSAGE else SHARE_OPEN_OFF_MESSAGE,
+        confirmText = if (warning == OpenWarning.SHARING_ON) "Share anyway" else "Turn off approval",
+        dismissText = "Cancel",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+/** A warning under a switch: a sage-edged note in Ink (S2's "anyone can follow you"). */
+@Composable
+private fun WarningNote(text: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(StoicShapes.SmallTile)
+            .background(StoicColors.Tint)
+            .border(1.dp, StoicColors.BorderSelected, StoicShapes.SmallTile)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(StoicColors.Accent))
+        Text(text, style = StoicType.BodySmallMedium, color = StoicColors.Ink, modifier = Modifier.weight(1f))
     }
 }
 

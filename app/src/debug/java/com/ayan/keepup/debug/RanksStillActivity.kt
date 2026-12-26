@@ -32,6 +32,10 @@ import com.ayan.keepup.domain.usecase.GroupLeaderboard
 import com.ayan.keepup.domain.usecase.GroupPresence
 import com.ayan.keepup.domain.usecase.GroupWeeks
 import com.ayan.keepup.domain.usecase.Nudges
+import com.ayan.keepup.feature.feed.FeedCardUi
+import com.ayan.keepup.feature.feed.FriendsUi
+import com.ayan.keepup.feature.feed.feedOfflineText
+import com.ayan.keepup.feature.feed.feedWhenLine
 import com.ayan.keepup.feature.people.FollowState
 import com.ayan.keepup.feature.ranks.FocusingFace
 import com.ayan.keepup.feature.ranks.GoalDialog
@@ -51,7 +55,8 @@ import java.time.temporal.ChronoUnit
  * show (M3: 1, 2, 3 and 6 members; others focusing, cheers, nudges, the member card). The people
  * exist only on this debug screen, never in the app, and none come from the designs.
  *   adb shell am start -n com.ayan.keepup/.debug.RanksStillActivity [--ei members 1|2|3|6]
- *     [--es show board|member|goal|groups|nogoal|reached|quiet|signedout|invite|nogroups|global|loading|failed|message]
+ *     [--es show board|member|goal|groups|nogoal|reached|quiet|signedout|invite|nogroups|global|loading|failed|message
+ *      |friends|friendsempty|friendsnothing|friendsoffline]
  */
 class RanksStillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +74,15 @@ class RanksStillActivity : ComponentActivity() {
             "loading" -> sample.copy(groups = Live.Loading, selected = null, live = null, inbox = emptyList())
             "failed" -> sample.copy(groups = Live.Failed(GroupProblem.OFFLINE), selected = null, live = null, inbox = emptyList())
             "message" -> sample.copy(activity = RanksActivity(message = "You cheered Ana on."), inbox = emptyList())
+            // Tier 2 S2: the Friends chip with made-up shared sessions.
+            "friends" -> sample.copy(tab = RanksTab.FRIENDS, inbox = emptyList(), friends = FriendsUi(sampleFeed(), followingCount = 4))
+            "friendsempty" -> sample.copy(tab = RanksTab.FRIENDS, inbox = emptyList(), friends = FriendsUi(followingCount = 0, sharingOff = true))
+            "friendsnothing" -> sample.copy(tab = RanksTab.FRIENDS, inbox = emptyList(), friends = FriendsUi(followingCount = 3))
+            "friendsoffline" -> sample.copy(
+                tab = RanksTab.FRIENDS,
+                inbox = emptyList(),
+                friends = FriendsUi(sampleFeed().take(2), followingCount = 4, offlineLine = feedOfflineText(12)),
+            )
             else -> sample
         }
         val actions = RanksActions({}, {}, {}, {}, {}, {}, {})
@@ -118,6 +132,23 @@ class RanksStillActivity : ComponentActivity() {
             Person("p3", "Cleo", 2_020, 210, true),
             Person("p4", "Dev", 860, 45, false),
             Person("p5", "Eli", 0, 0, false),
+        )
+    }
+
+    /** Made-up shared sessions (Ana, Ben, Cleo, Dev), newest first; no clock times. */
+    private fun sampleFeed(): List<FeedCardUi> {
+        val today = LocalDate.now()
+        fun card(id: String, uid: String, name: String, daysAgo: Long, part: String, title: String, category: String, focus: String, pauses: Int, breaks: Int, blocks: List<Float>) =
+            FeedCardUi(id, uid, name, feedWhenLine(today.minusDays(daysAgo), part, today), title, category, focus, pauses, breaks, blocks)
+        return listOf(
+            card("c1", "p1", "Ana", 0, "Afternoon", "Chapter 7 revision", "Study", "2h 05m", 1, 10,
+                listOf(1f, 1f, 1f, 0.9f, 1f, 0f, 0.4f, 1f, 1f, 1f, 0.85f, 1f)),
+            card("c2", "p3", "Cleo", 0, "Morning", "Morning Deep Work", "Deep work", "1h 20m", 0, 0,
+                listOf(1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f)),
+            card("c3", "p2", "Ben", 1, "Late Night", "Late Night Reading", "Reading", "45m", 2, 0,
+                listOf(1f, 0.7f, 1f, 1f, 0.5f, 1f, 1f, 1f, 0.6f, 1f, 1f, 1f)),
+            card("c4", "p4", "Dev", 3, "Evening", "Evening Study", "Study", "3h 10m", 1, 25,
+                listOf(1f, 1f, 1f, 1f, 0.2f, 0f, 0f, 0.6f, 1f, 1f, 1f, 0.9f)),
         )
     }
 

@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var pendingInvite: PendingInvite
     @Inject lateinit var pendingFollow: com.ayan.keepup.domain.usecase.PendingFollow
     @Inject lateinit var pendingGroup: PendingGroupOpen
+    @Inject lateinit var pendingFriends: com.ayan.keepup.domain.usecase.PendingFriendsOpen
     @Inject lateinit var visibility: AppVisibility
     @Inject lateinit var alertNotifier: AlertNotifier
 
@@ -193,7 +194,7 @@ class MainActivity : ComponentActivity() {
                     if (appReady) {
                         when (onboardingDone == true || finishedOnboarding) {
                             // Under the splash all four tab pages are built at once, while nothing moves.
-                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap, openPeople = openPeople)
+                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap, openPeople = openPeople, onOpenFriends = pendingFriends::offer)
                             false -> when {
                                 onboardingDone != false -> Unit
                                 showingSignIn -> SignInScreen(

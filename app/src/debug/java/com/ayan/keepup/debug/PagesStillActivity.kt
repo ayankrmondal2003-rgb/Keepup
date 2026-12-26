@@ -64,7 +64,9 @@ import com.ayan.keepup.feature.ranks.GoalDialog
 import com.ayan.keepup.feature.recap.RecapEntryUi
 import com.ayan.keepup.feature.recap.RecapsContent
 import com.ayan.keepup.feature.recap.RecapsUi
+import com.ayan.keepup.feature.settings.OpenWarning
 import com.ayan.keepup.feature.settings.PrivacyActions
+import com.ayan.keepup.feature.settings.ShareOpenDialog
 import com.ayan.keepup.feature.settings.SettingsContent
 import com.ayan.keepup.feature.settings.SettingsUiState
 import com.ayan.keepup.feature.studio.ClipState
@@ -118,13 +120,26 @@ class PagesStillActivity : ComponentActivity() {
                         var appearance by remember {
                             mutableStateOf(Appearance.entries.firstOrNull { it.name == intent.getStringExtra("appearance") } ?: Appearance.DEFAULT)
                         }
-                        var approve by remember { mutableStateOf(true) }
-                        val people = intent.getBooleanExtra("people", false)
+                        // Tier 2 S2: --es share off|on shows the sharing switch (with S1's rows), --ez approve false
+                        // turns approval off, --es dialog on|off opens "Anyone can see your sessions".
+                        val shareExtra = intent.getStringExtra("share")
+                        var approve by remember { mutableStateOf(intent.getBooleanExtra("approve", true)) }
+                        var share by remember { mutableStateOf(shareExtra == "on") }
+                        val people = intent.getBooleanExtra("people", false) || shareExtra != null
                         SettingsContent(
-                            signedIn().copy(appearance = appearance, approveFollowers = if (people) approve else null), {}, {}, {}, {}, {}, {}, {}, {}, {},
+                            signedIn().copy(
+                                appearance = appearance,
+                                approveFollowers = if (people) approve else null,
+                                shareSessions = if (shareExtra != null) share else null,
+                            ),
+                            {}, {}, {}, {}, {}, {}, {}, {}, {},
                             onPickAppearance = { appearance = it },
-                            privacy = PrivacyActions(onApproveFollowers = { approve = it }),
+                            privacy = PrivacyActions(onApproveFollowers = { approve = it }, onShareSessions = { share = it }),
                         )
+                        when (intent.getStringExtra("dialog")) {
+                            "on" -> ShareOpenDialog(OpenWarning.SHARING_ON, {}, {})
+                            "off" -> ShareOpenDialog(OpenWarning.APPROVAL_OFF, {}, {})
+                        }
                     }
                     "settingsout" -> SettingsContent(
                         SettingsUiState(keep = KeepFullRecordings.THREE_DAYS, usage = USAGE, notificationAccess = NotificationAccess.NOT_ASKED, crashReportsAvailable = false),

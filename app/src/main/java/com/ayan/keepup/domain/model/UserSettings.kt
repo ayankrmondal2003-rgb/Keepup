@@ -48,6 +48,13 @@ data class UserSettings(
      * OK; off, anyone with their follow link or a shared group's card follows at once.
      */
     val approveFollowers: Boolean = true,
+    /**
+     * Settings → Privacy → Share my sessions with followers (Tier 2 S2), off by default: the epoch ms it
+     * was turned on (0 = off). Only sessions that ended from then on are shared by default.
+     */
+    val shareSessionsSince: Long = 0L,
+    /** The Ranks chip last picked (S2: Ranks opens on it once the user follows someone); null = none yet. */
+    val ranksChip: String? = null,
     /** Cheers and nudges sent up to this server time (epoch ms) were closed on Ranks (step 15b). */
     val notesSeenAt: Long = 0L,
     /** Settings → Notifications (Part C step 16): which kinds notify, each on by default. */
@@ -65,6 +72,8 @@ data class UserSettings(
     /** The week (its Monday, yyyymmdd) whose wrap was last opened; 0 = none yet. Progress stops offering it then. */
     val wrapSeenWeek: Int = 0,
 ) {
+    val shareSessions: Boolean get() = shareSessionsSince > 0L
+
     companion object {
         const val DEFAULT_DAILY_GOAL_MINUTES = 6 * 60
         const val MAX_DISPLAY_NAME_LENGTH = 30

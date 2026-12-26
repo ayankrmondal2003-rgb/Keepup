@@ -35,6 +35,10 @@ interface SettingsRepository {
     suspend fun setPrivateProfile(enabled: Boolean)
     /** Settings → Privacy → Approve followers (Tier 2 S1). */
     suspend fun setApproveFollowers(enabled: Boolean)
+    /** Settings → Privacy → Share my sessions with followers (Tier 2 S2); turning it on stores [nowMillis]. */
+    suspend fun setShareSessions(enabled: Boolean, nowMillis: Long)
+    /** The Ranks chip last picked (S2). */
+    suspend fun setRanksChip(name: String)
     suspend fun setNotesSeenAt(millis: Long)
 
     /** Settings → Notifications (Part C step 16). */

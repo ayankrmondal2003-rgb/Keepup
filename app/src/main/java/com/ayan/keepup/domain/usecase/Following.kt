@@ -65,6 +65,21 @@ class PendingFollow @Inject constructor() {
     fun take(): String? = pending.getAndUpdate { null }
 }
 
+/** People's "See their sessions" (S2): Ranks opens on the Friends chip. */
+@Singleton
+class PendingFriendsOpen @Inject constructor() {
+    private val pending = MutableStateFlow(false)
+    val requests: StateFlow<Boolean> = pending.asStateFlow()
+
+    fun offer() {
+        pending.value = true
+    }
+
+    fun take() {
+        pending.value = false
+    }
+}
+
 /**
  * What followers see, worked out on the user's phone and read on their followers' phones. The
  * numbers are as fresh as the person's last visit to Stoic, so a reader counts a week that has

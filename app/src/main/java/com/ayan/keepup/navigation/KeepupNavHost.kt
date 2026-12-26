@@ -86,6 +86,8 @@ fun KeepupNavHost(
     openRanks: Flow<Unit> = emptyFlow(),
     openWrap: Flow<Int> = emptyFlow(),
     openPeople: Flow<Unit> = emptyFlow(),
+    /** S2: tells Ranks to show the Friends chip (People's "See their sessions"). */
+    onOpenFriends: () -> Unit = {},
 ) {
     val tabs = rememberTabState()
     val onSelectTab: (StoicTab) -> Unit = { tab -> navController.openTab(tab, tabs) }
@@ -136,7 +138,11 @@ fun KeepupNavHost(
                                 onOpenProfile = { onSelectTab(StoicTab.Profile) },
                                 onOpenRecord = { onSelectTab(StoicTab.Record) },
                             )
-                            StoicTab.Ranks -> RanksScreen(onSignIn = { navController.navigate(SignInRoute) })
+                            StoicTab.Ranks -> RanksScreen(
+                                onSignIn = { navController.navigate(SignInRoute) },
+                                onOpenPeople = { navController.navigate(PeopleRoute) },
+                                onOpenPerson = { uid, name -> navController.navigate(PersonRoute(uid, name)) },
+                            )
                             StoicTab.Studio -> StudioScreen(onOpenSession = { id -> navController.navigate(TimelapseStudioRoute(id)) })
                             StoicTab.Profile -> ProfileScreen(
                                 onOpenSettings = { navController.navigate(SettingsRoute) },
@@ -182,6 +188,10 @@ fun KeepupNavHost(
                     onBack = { navController.popBackStackSafely() },
                     onOpenPerson = { uid, name -> navController.navigate(PersonRoute(uid, name)) },
                     onSignIn = { navController.navigate(SignInRoute) },
+                    onOpenFriends = {
+                        onOpenFriends()
+                        navController.openTab(StoicTab.Ranks, tabs)
+                    },
                 )
             }
             composable<PersonRoute> {

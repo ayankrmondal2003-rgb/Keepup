@@ -249,6 +249,15 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
         state.value = state.value.copy(approveFollowers = enabled)
     }
 
+    override suspend fun setShareSessions(enabled: Boolean, nowMillis: Long) {
+        val since = state.value.shareSessionsSince
+        state.value = state.value.copy(shareSessionsSince = if (!enabled) 0L else if (since > 0L) since else nowMillis.coerceAtLeast(1L))
+    }
+
+    override suspend fun setRanksChip(name: String) {
+        state.value = state.value.copy(ranksChip = name)
+    }
+
     override suspend fun setNotesSeenAt(millis: Long) {
         state.value = state.value.copy(notesSeenAt = maxOf(state.value.notesSeenAt, millis))
     }

@@ -79,7 +79,7 @@ fun deleteAccountMessage(groupCount: Int?): String {
         1 -> ", and your place in your study group, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
         else -> ", and your place in your $groupCount study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
     }
-    return "This deletes your Stoic account and what it keeps online: your synced sessions, your followers and the people you follow$groups. " +
+    return "This deletes your Stoic account and what it keeps online: your synced sessions, the sessions you shared with followers, your followers and the people you follow$groups. " +
         "Sessions and videos on this phone stay. You can't undo this.\n\nNext, pick your Google account to confirm it's you."
 }
 
@@ -168,3 +168,28 @@ fun storageShare(usage: com.ayan.keepup.domain.model.StorageUsage?): Float {
     val room = usage.totalBytes + usage.freeBytes
     return if (room <= 0L) 0f else (usage.totalBytes.toDouble() / room).toFloat().coerceIn(0f, 1f)
 }
+
+// ---- Tier 2 S2: sharing sessions with followers ----
+
+const val SHARE_SESSIONS_TITLE = "Share my sessions with followers"
+
+/** Says exactly what a follower sees, before anything is shared (the owner, 26 Dec 2026). */
+const val SHARE_SESSIONS_BODY =
+    "Followers see each session you save from now on, for 30 days: its title, category, focus time, pauses, breaks, " +
+        "the day and part of the day (like \"Today · Evening\") and its focus chart. Never the exact time, your note, " +
+        "photos or videos. A session shows once that part of the day is over. You can keep any session back in the studio."
+
+/** Under the switch while sharing is on and anyone can follow. */
+const val SHARE_OPEN_WARNING =
+    "Approve followers is off: anyone with your follow link or your study group card can follow you at once and see your sessions."
+
+/** Turning sharing on while Approve followers is off. */
+const val SHARE_OPEN_TITLE = "Anyone can see your sessions"
+const val SHARE_OPEN_ON_MESSAGE =
+    "Approve followers is off, so anyone with your follow link or your study group card can follow you at once and see " +
+        "your sessions. Turn on Approve followers to choose who sees them."
+
+/** Turning Approve followers off while sharing is on. */
+const val SHARE_OPEN_OFF_MESSAGE =
+    "You share your sessions with followers. Without approval, anyone with your follow link or your study group card can " +
+        "follow you at once and see your sessions."

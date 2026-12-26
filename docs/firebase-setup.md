@@ -248,6 +248,30 @@ per person followed; Profile and Ranks share the same live lists. The publisher 
 name or Approve followers changes, and the numbers (at most once a minute, only when they change and only
 while someone follows the user) while Stoic is open.
 
+## 15. Shared sessions: rules again (Tier 2 step S2)
+
+S2 adds `feeds/{uid}` (the name followers see, a revision, and every shared card's ID with the
+revision it was written at) and `feeds/{uid}/cards/{id}` (one shared session: day, part of the day,
+title, category, focus time, pauses, break minutes, a 12-bar focus chart; random IDs; no clock time,
+note or picture). Only the owner writes; only the owner and accepted followers read. A card must be
+written together with the header listing it at its revision, and every header change raises the
+revision. The rules tests pass with them (170 tests; `test/feeds.test.js`). No index is needed (cards
+are read by their IDs).
+
+1. Firebase console → **Firestore Database → Rules**: replace everything with the new
+   `firestore.rules` from the repo, then **Publish**.
+2. Until then the old rules refuse the new collection: sharing on keeps trying (every 30 s, doubling to
+   15 minutes) and the Friends chip shows nobody's sessions. Everything else works as before.
+3. The privacy policy gained "Sharing your sessions"; it goes live with
+   `firebase deploy --only hosting --project stoic-9a515` (ask the owner first).
+
+Reads: a follower's refresh (opening Friends or a pull down, at most every 5 minutes) reads one header
+per person followed, then only the cards that are new or changed (whole batches of up to 30 IDs);
+removed cards cost nothing. 15 friends, 6 looks a day and 20 new cards ≈ 110 reads a day. Writes: one
+transaction per change (the header + the changed cards), only while Stoic is open and only once the
+part of the day the session ended in is over (so Firestore's own update time can't give the end time
+away). The follower numbers (section 14) now wait for the same moment.
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
@@ -279,6 +303,11 @@ anyone signed in who knows the user ID or the code, never listable), each follow
 (requested / following) and time (readable only by the two), and the numbers followers see (this week's
 focus time with its Monday, the current streak with its last day, the total; readable by the owner and
 accepted followers). Delete account removes every follow both ways, the numbers, the code and the card.
+Shared sessions (Tier 2 S2, only after the user turns sharing on): the feed header (name, revision, card
+IDs) and one card per shared session of the last 30 days (day, part of the day, title, category, focus
+time, pauses, break minutes, 12 percentages; no time, note or picture), readable by the owner and accepted
+followers. Turning sharing off and Delete account delete all of it; a session's switch or Discard deletes
+its card.
 Invite link pages (Hosting) have no cookies
 or trackers; Hosting keeps the usual web request logs.
 

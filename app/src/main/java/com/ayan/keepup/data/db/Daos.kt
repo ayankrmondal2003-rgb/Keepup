@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Upsert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -185,4 +186,80 @@ interface SyncDao {
 
     @Query("DELETE FROM synced_sessions WHERE uid = :uid")
     suspend fun deleteAccount(uid: String)
+}
+
+/** The feed (Tier 2 S2): the studio's choices, this phone's uploads and friends' cards. */
+@Dao
+interface FeedDao {
+    @Query("SELECT * FROM feed_choices")
+    fun observeChoices(): Flow<List<FeedChoiceEntity>>
+
+    @Upsert suspend fun upsertChoice(row: FeedChoiceEntity)
+
+    @Query("SELECT * FROM feed_uploads WHERE uid = :uid")
+    suspend fun uploads(uid: String): List<FeedUploadEntity>
+
+    @Upsert suspend fun upsertUploads(rows: List<FeedUploadEntity>)
+
+    @Query("DELETE FROM feed_uploads WHERE uid = :uid AND sessionId IN (:sessionIds)")
+    suspend fun deleteUploads(uid: String, sessionIds: List<Long>)
+
+    @Query("DELETE FROM feed_uploads WHERE uid = :uid")
+    suspend fun clearUploads(uid: String)
+
+    @Transaction
+    suspend fun saveUploads(uid: String, saved: List<FeedUploadEntity>, removed: List<Long>) {
+        if (saved.isNotEmpty()) upsertUploads(saved)
+        removed.chunked(500).forEach { deleteUploads(uid, it) }
+    }
+
+    @Query("SELECT * FROM friend_cards WHERE viewerUid = :viewer")
+    fun observeFriendCards(viewer: String): Flow<List<FriendCardEntity>>
+
+    @Query("SELECT * FROM friend_feeds WHERE viewerUid = :viewer")
+    fun observeFriendFeeds(viewer: String): Flow<List<FriendFeedEntity>>
+
+    @Query("SELECT * FROM friend_feeds WHERE viewerUid = :viewer")
+    suspend fun friendFeeds(viewer: String): List<FriendFeedEntity>
+
+    @Query("SELECT * FROM friend_cards WHERE viewerUid = :viewer AND ownerUid = :owner")
+    suspend fun friendCards(viewer: String, owner: String): List<FriendCardEntity>
+
+    @Upsert suspend fun upsertFriendFeed(row: FriendFeedEntity)
+
+    @Upsert suspend fun upsertFriendCards(rows: List<FriendCardEntity>)
+
+    @Query("DELETE FROM friend_cards WHERE viewerUid = :viewer AND ownerUid = :owner AND cardId IN (:ids)")
+    suspend fun deleteFriendCards(viewer: String, owner: String, ids: List<String>)
+
+    @Transaction
+    suspend fun applyFriend(feed: FriendFeedEntity, upserts: List<FriendCardEntity>, deleted: List<String>) {
+        deleted.chunked(500).forEach { deleteFriendCards(feed.viewerUid, feed.ownerUid, it) }
+        if (upserts.isNotEmpty()) upsertFriendCards(upserts)
+        upsertFriendFeed(feed)
+    }
+
+    @Query("DELETE FROM friend_cards WHERE viewerUid = :viewer AND ownerUid = :owner")
+    suspend fun deleteOwnerCards(viewer: String, owner: String)
+
+    @Query("DELETE FROM friend_feeds WHERE viewerUid = :viewer AND ownerUid = :owner")
+    suspend fun deleteOwnerFeed(viewer: String, owner: String)
+
+    @Transaction
+    suspend fun dropFriend(viewer: String, owner: String) {
+        deleteOwnerCards(viewer, owner)
+        deleteOwnerFeed(viewer, owner)
+    }
+
+    @Query("DELETE FROM friend_cards WHERE viewerUid != :viewer")
+    suspend fun deleteCardsExcept(viewer: String)
+
+    @Query("DELETE FROM friend_feeds WHERE viewerUid != :viewer")
+    suspend fun deleteFeedsExcept(viewer: String)
+
+    @Query("DELETE FROM friend_cards")
+    suspend fun deleteAllCards()
+
+    @Query("DELETE FROM friend_feeds")
+    suspend fun deleteAllFeeds()
 }

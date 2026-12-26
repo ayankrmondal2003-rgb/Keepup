@@ -159,6 +159,10 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
     numbers followers see are **App activity → Other actions**. Shared stays **No** (a follower sees them
     only after the user shares a link or a group and, unless they turned Approve followers off, accepts
     them). Follow links use the same `assetlinks.json` as invite links.
+  - **From the shared-sessions build (Tier 2 S2):** still no new data type: a shared session (day, part
+    of the day, title, category, focus time, pauses, breaks, a focus chart) is **App activity → Other
+    actions** (and **Other user-generated content** for the title, which the user can write). It's
+    optional (off until the user turns it on) and seen only by the user's accepted followers.
   These answers were checked against Play's Data safety help and Firebase's data disclosure page on
   23 Dec 2026; Play changes the form's wording now and then, so match by meaning.
 - **App category:** Productivity. **Contact details:** the email above.

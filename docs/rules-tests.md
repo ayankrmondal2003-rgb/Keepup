@@ -27,7 +27,7 @@ npm test
 ```
 
 `npm test` starts the emulator, runs every `test/*.test.js` file and stops it again. The end of the
-output should say `ℹ fail 0` (26 Dec 2026: 154 tests since Tier 2 S1, about 25 seconds). The first run downloads the
+output should say `ℹ fail 0` (26 Dec 2026: 170 tests since Tier 2 S2, about 30 seconds). The first run downloads the
 emulator (about 60 MB, into Firebase's own cache).
 
 **Run them whenever `firestore.rules` changes, before pasting the rules into the Firebase console**
@@ -44,6 +44,7 @@ leaves them out on purpose.
 | `test/goals.test.js` | The weekly goal (any member, 0–500 h, signed with their own user ID) and its "reached" mark. |
 | `test/notes.test.js` | Cheers and nudges: one of each a day per pair, signed with the sender's ID and name, nudges only to someone with under a minute today, private to sender and receiver, closed by either, gone when someone leaves. |
 | `test/follows.test.js` | Tier 2 S1: a card and its follow code are made together and can't take another person's code; cards hold only name / approve / a valid code / server time, are read but never listed, and keep their code; a follow is a request when the card approves followers and following at once otherwise (never skipping the request), signed by its own ID and the server time, needs both cards, can't be overwritten; only the person asked accepts and changes nothing else; either of the two ends it; only the two read or list it; the numbers are bounded, readable by the owner and accepted followers only (not a pending request, not after removal); "Delete account" the app's way leaves nothing of that person. |
+| `test/feeds.test.js` | Tier 2 S2: the app's publish, edit and removal (one transaction: header + cards) are allowed; a card needs the header listing it at its revision; every header change raises the revision; a card holds no clock time, note or anything else, and its values stay in bounds (part of the day, texts 1–40, focus 1 min–24 h, a 12-bar chart of 0–100); nobody writes someone else's feed; at most 300 cards; the owner and accepted followers read the header and the cards by ID, a pending request, a stranger, nobody signed in or a removed follower read nothing; feeds can't be listed; the owner deletes everything, a follower nothing. |
 | `test/privacy.test.js` | Step 18: a private line holds only the name and week (no today, no "focusing now", with them it's refused), turned on and off the app's way, a true/false flag only its member sets; nobody nudges a private member, cheers still go, a private member can nudge others; only the owner deletes synced days; "Delete account" the app's way (leave each group, then delete the days) leaves nothing of that person behind while the others' groups and notes stay. |
 | `test/setup.js` | Helpers that write exactly what the Android app writes (`FirestoreGroupRepository`, `DayDocumentMapper`). |
 
@@ -63,7 +64,11 @@ signed with someone else's `from`, a user ID holding "_", accepting twice, a bad
 `hasAll` lines (a missing field fails where the next line reads it), the card's and the code's
 pattern (a card's code must be its code document's ID), the code's owner and "no card yet" (the
 card's own checks and its fixed code), `to is string` (the follow ID is built from it), and the
-target's card (its `approve` is read for the state). The tests found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
+target's card (its `approve` is read for the state). Tier 2 S2 (26 Dec 2026): 26 copies of the Feed
+rules (each without one `&&` line, or with one `allow` made `true`); the first run left 6 uncaught, 4 of
+them real gaps (a revision that isn't a number or is 0, a 13-bar chart, a bar below 0), now tested, so 24
+are caught. The other 2 are the `hasAll` lines (a missing field fails where the next line reads it). The
+tests found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
 `$env:RULES_FILE = "C:\path\to\copy.rules"` before `npm test` (remove it afterwards with
 `Remove-Item Env:RULES_FILE`).
 
@@ -137,6 +142,9 @@ join your group, appear as "focusing now", and cheer or nudge you. It uses the *
    node friends.mjs accept Maya             # S1: Maya accepts your request to follow her
    node friends.mjs numbers Maya 380 5 84   # S1: what Maya's followers see (380 min, 5-day streak, 84 h)
    node friends.mjs follows                 # S1: every card, follow and set of numbers
+   node friends.mjs share Maya 3            # S2: Maya shares 3 made-up sessions (today, yesterday, …)
+   node friends.mjs unshare Maya 1          # S2: Maya keeps her newest one back (no number: sharing off)
+   node friends.mjs feeds                   # S2: every feed's revision and cards (no times)
    ```
 
    **Sunday wrap on the emulator** (step 19): only on the Android emulator, never on a real phone,

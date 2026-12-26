@@ -14,13 +14,13 @@ import com.ayan.keepup.domain.repository.FollowRepository
 import com.ayan.keepup.domain.repository.SessionRepository
 import com.ayan.keepup.domain.repository.SettingsRepository
 import com.ayan.keepup.domain.repository.StreakFreezeRepository
+import com.ayan.keepup.domain.usecase.FeedRules
 import com.ayan.keepup.domain.usecase.FollowNumbersRules
 import com.ayan.keepup.domain.usecase.Following
 import com.ayan.keepup.domain.usecase.ProductivityCalculator
 import com.ayan.keepup.domain.usecase.ProductivityRange
 import com.ayan.keepup.domain.usecase.StreakCalculator
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -98,13 +98,19 @@ class FollowPublisher @Inject constructor(
         }
     }
 
-    /** The user's numbers from the sessions on this phone, as Profile works them out. */
+    /**
+     * The user's numbers from the sessions on this phone, as Profile works them out, but only from
+     * sessions whose part of the day is over (S2, the owner: like the feed's cards, so the numbers'
+     * write time never tells followers when a session ended).
+     */
     private fun numbers(account: Account): Flow<Pair<Account, FollowNumbers>> = combine(
         sessions.observeSessionsStartedBetween(0, Long.MAX_VALUE, CountedSessionStatuses),
         freezes.observeFrozenDays(),
-        days(),
-    ) { list, frozen, today ->
+        minutes(),
+    ) { every, frozen, now ->
         val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val list = every.filter { FeedRules.released(it, now, zone) }
         val all = calculator.summarize(list, ProductivityRange.ALL_TIME, today, zone, frozen)
         val week = calculator.summarize(list, ProductivityRange.WEEK, today, zone, frozen)
         account to FollowNumbersRules.of(
@@ -116,13 +122,13 @@ class FollowPublisher @Inject constructor(
         )
     }.distinctUntilChanged()
 
-    /** Today, checked every minute (a new day or week changes the numbers). */
-    private fun days(): Flow<LocalDate> = flow {
+    /** The time, every minute (a part of the day ending, a new day or week changes the numbers). */
+    private fun minutes(): Flow<Long> = flow {
         while (true) {
-            emit(Instant.ofEpochMilli(time.currentTimeMillis()).atZone(ZoneId.systemDefault()).toLocalDate())
+            emit(time.currentTimeMillis())
             delay(60_000)
         }
-    }.distinctUntilChanged()
+    }
 
     private companion object {
         const val TAG = "KeepupFollows"

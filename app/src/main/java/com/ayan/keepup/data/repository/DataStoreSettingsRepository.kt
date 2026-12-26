@@ -50,6 +50,8 @@ class DataStoreSettingsRepository @Inject constructor(
         val ShowFocusing = booleanPreferencesKey("show_focusing")
         val PrivateProfile = booleanPreferencesKey("private_profile")
         val ApproveFollowers = booleanPreferencesKey("approve_followers")
+        val ShareSessionsSince = longPreferencesKey("share_sessions_since")
+        val RanksChip = stringPreferencesKey("ranks_chip")
         val NotesSeenAt = longPreferencesKey("notes_seen_at")
 
         // Notifications (Part C step 16). The channels turned *off* are stored, so a new kind starts on.
@@ -99,6 +101,8 @@ class DataStoreSettingsRepository @Inject constructor(
             showFocusing = prefs[Keys.ShowFocusing] ?: true,
             privateProfile = prefs[Keys.PrivateProfile] ?: false,
             approveFollowers = prefs[Keys.ApproveFollowers] ?: true,
+            shareSessionsSince = (prefs[Keys.ShareSessionsSince] ?: 0L).coerceAtLeast(0L),
+            ranksChip = prefs[Keys.RanksChip],
             notesSeenAt = prefs[Keys.NotesSeenAt] ?: 0L,
             alertChannels = prefs[Keys.AlertChannelsOff].orEmpty()
                 .let { off -> AlertChannel.entries.filterNot { it.name in off }.toSet() },
@@ -188,6 +192,20 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setApproveFollowers(enabled: Boolean) {
         dataStore.edit { it[Keys.ApproveFollowers] = enabled }
+    }
+
+    override suspend fun setShareSessions(enabled: Boolean, nowMillis: Long) {
+        dataStore.edit { prefs ->
+            when {
+                !enabled -> prefs.remove(Keys.ShareSessionsSince)
+                // Already on: keep the moment it was first turned on.
+                (prefs[Keys.ShareSessionsSince] ?: 0L) <= 0L -> prefs[Keys.ShareSessionsSince] = nowMillis.coerceAtLeast(1L)
+            }
+        }
+    }
+
+    override suspend fun setRanksChip(name: String) {
+        dataStore.edit { it[Keys.RanksChip] = name }
     }
 
     override suspend fun setNotesSeenAt(millis: Long) {

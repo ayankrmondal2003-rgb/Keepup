@@ -71,6 +71,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.delay
+import com.ayan.keepup.domain.usecase.FeedRules
+import com.ayan.keepup.feature.feed.studioShareLine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -130,8 +134,16 @@ sealed interface TimelapseStudioUiState {
         val journeyLine: String?,
         /** The focus quality card (T8); null for sessions under a minute. */
         val quality: FocusQualityUi? = null,
+        /** S2: the "Shared with followers" row; null while sharing is off in Settings (or signed out). */
+        val sharing: StudioSharingUi? = null,
     ) : TimelapseStudioUiState
 }
+
+/**
+ * The studio's "Shared with followers" row (S2): on by default once sharing is on in Settings;
+ * [line] says when followers see it ("After this evening") or that only the user sees it.
+ */
+data class StudioSharingUi(val shared: Boolean, val line: String)
 
 /** The studio's two tabs: the 9:16 video, or the 4:5 photo post (Figma 03 / 03b). */
 enum class StudioTab { Video, Post, Sticker }
@@ -177,6 +189,9 @@ class TimelapseStudioViewModel @Inject constructor(
     journeys: JourneyRepository,
     private val freezes: StreakFreezeRepository,
     private val settings: SettingsRepository,
+    private val accounts: com.ayan.keepup.domain.repository.AccountRepository,
+    private val feedLocal: com.ayan.keepup.domain.repository.FeedLocalRepository,
+    private val time: com.ayan.keepup.core.util.TimeSource,
     @param:ApplicationContext private val context: Context,
     @param:ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -216,11 +231,54 @@ class TimelapseStudioViewModel @Inject constructor(
 
     private val journey = journeys.observeCurrent()
 
+    /** The time, every minute. */
+    private val minutes: Flow<Long> = flow {
+        while (true) {
+            emit(time.currentTimeMillis())
+            delay(60_000)
+        }
+    }
+
     /** The session's day in the running journey ("Day 47 of JEE prep"), or null (T4). */
     private fun journeyStamp(journey: Journey?, startMillis: Long): JourneyStamp? =
         journey?.stampOn(Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate())
 
-    val state: StateFlow<TimelapseStudioUiState> = combine(
+    /**
+     * S2's "Shared with followers" row: shown while signed in with sharing on (Settings → Privacy),
+     * for sessions of a minute or more from the last 30 days. Checked every minute (when it goes up).
+     */
+    private val sharing: Flow<StudioSharingUi?> = combine(
+        sessions.observeSession(sessionId),
+        accounts.account,
+        settings.settings.map { it.shareSessionsSince }.distinctUntilChanged(),
+        feedLocal.observeChoices().map { it[sessionId] }.distinctUntilChanged(),
+        minutes,
+    ) { session, account, since, choice, now ->
+        val end = session?.endTimeMillis
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        when {
+            session == null || end == null || account == null || since <= 0L -> null
+            session.creditedSeconds < FeedRules.MIN_SECONDS -> null
+            Instant.ofEpochMilli(session.startTimeMillis).atZone(zone).toLocalDate().isBefore(FeedRules.firstDay(today)) -> null
+            else -> {
+                val shared = FeedRules.sharedByChoice(session, choice, since)
+                StudioSharingUi(shared, studioShareLine(shared, FeedRules.releaseAt(end, zone), now, Instant.ofEpochMilli(end).atZone(zone).hour))
+            }
+        }
+    }.distinctUntilChanged()
+
+    fun setShareWithFollowers(shared: Boolean) {
+        appScope.launch { feedLocal.setChoice(sessionId, shared) }
+    }
+
+    // Lazy: baseState is declared below.
+    val state: StateFlow<TimelapseStudioUiState> by lazy {
+        combine(baseState, sharing.onStart { emit(null) }) { base, share ->
+            if (base is TimelapseStudioUiState.Ready) base.copy(sharing = share) else base
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelapseStudioUiState.Loading)
+    }
+
+    private val baseState: Flow<TimelapseStudioUiState> = combine(
         sessions.observeSession(sessionId),
         segments,
         stats,
@@ -264,7 +322,7 @@ class TimelapseStudioViewModel @Inject constructor(
                 FocusQualityUi(q.score.toString(), q.words, qualityDetail(q.cameraPercent, stats.pauses, session.wasInterrupted))
             },
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelapseStudioUiState.Loading)
+    }
 
     fun pickTemplate(template: VideoTemplate) {
         savedState[KEY_TEMPLATE] = template.name

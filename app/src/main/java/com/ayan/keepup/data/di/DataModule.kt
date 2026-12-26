@@ -81,6 +81,7 @@ object DatabaseModule {
     @Provides fun provideTodoDao(db: FocusDatabase): TodoDao = db.todoDao()
     @Provides fun provideProgressDao(db: FocusDatabase): ProgressDao = db.progressDao()
     @Provides fun provideSyncDao(db: FocusDatabase): com.ayan.keepup.data.db.SyncDao = db.syncDao()
+    @Provides fun provideFeedDao(db: FocusDatabase): com.ayan.keepup.data.db.FeedDao = db.feedDao()
 
     /** Only one DataStore may exist per file, hence @Singleton. */
     @Provides
@@ -179,6 +180,13 @@ abstract class BindingsModule {
     abstract fun bindFollowRepository(
         impl: com.ayan.keepup.data.follows.FirestoreFollowRepository,
     ): com.ayan.keepup.domain.repository.FollowRepository
+
+    // The feed (Tier 2 S2).
+    @Binds @Singleton
+    abstract fun bindFeedRepository(impl: com.ayan.keepup.data.feed.FirestoreFeedRepository): com.ayan.keepup.domain.repository.FeedRepository
+
+    @Binds @Singleton
+    abstract fun bindFeedLocalRepository(impl: com.ayan.keepup.data.feed.RoomFeedLocalRepository): com.ayan.keepup.domain.repository.FeedLocalRepository
 
     // Notifications (Part C step 16).
     @Binds @Singleton
