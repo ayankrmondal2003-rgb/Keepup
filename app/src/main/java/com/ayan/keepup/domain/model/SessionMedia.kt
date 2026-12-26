@@ -9,7 +9,8 @@ package com.ayan.keepup.domain.model
  * finishing and, say, the studio saving the session can never overwrite each other.
  *
  * @property thumbnailPath a small JPEG of one frame (template thumbnails, the Studio list).
- * @property timelapseError a short reason, shown with "Try again" when [timelapseStatus] is FAILED.
+ * @property timelapseError a short reason, shown with "Try again" when [timelapseStatus] is FAILED; when DONE,
+ *   why a 1080p session's time-lapse was made in 720p (`MakeTimelapse.MADE_720_*`), else null.
  * @property timelapseSeconds the length the time-lapse is made at ([TimelapseLength.forFocus]).
  * @property fullVideoDeletedAtMillis set when the storage setting removed the original
  *   segments. From then on the time-lapse is the session's only video.

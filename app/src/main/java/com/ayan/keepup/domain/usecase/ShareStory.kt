@@ -4,6 +4,7 @@ import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.StoryRequest
 import com.ayan.keepup.domain.repository.RecordingFiles
+import com.ayan.keepup.domain.repository.StoryMade
 import com.ayan.keepup.domain.repository.StoryMaker
 import java.time.ZoneId
 import javax.inject.Inject
@@ -11,8 +12,11 @@ import kotlinx.coroutines.CancellationException
 
 /** How making a video to share went. */
 sealed interface ShareOutcome {
-    /** The story video is at [path], ready to hand to Instagram or the share sheet. */
-    data class Ready(val path: String) : ShareOutcome
+    /**
+     * The story video is at [path], ready to hand to Instagram or the share sheet. [in720] when a
+     * 1080p session's video had to be made in 720p on this phone.
+     */
+    data class Ready(val path: String, val in720: Boolean = false) : ShareOutcome
 
     data object Failed : ShareOutcome
 }
@@ -30,10 +34,13 @@ class ShareStory @Inject constructor(
     private val time: TimeSource,
     private val logger: AppLogger,
 ) {
-    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): ShareOutcome =
-        shareFile(request.sessionId, request.sessionStartMillis, request.format.extension, zone) { path ->
-            maker.make(request, path, onProgress)
+    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): ShareOutcome {
+        var made = StoryMade()
+        val outcome = shareFile(request.sessionId, request.sessionStartMillis, request.format.extension, zone) { path ->
+            made = maker.make(request, path, onProgress)
         }
+        return if (outcome is ShareOutcome.Ready && made.fellBackTo720) outcome.copy(in720 = true) else outcome
+    }
 
     /** The same for anything made for a session (stickers too): [make] writes the file at the path it is given. */
     suspend fun shareFile(

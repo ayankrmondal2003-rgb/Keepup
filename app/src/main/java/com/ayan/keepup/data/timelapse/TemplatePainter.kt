@@ -9,8 +9,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.res.ResourcesCompat
-import com.ayan.keepup.R
 import com.ayan.keepup.core.designsystem.theme.ShareColors
 import com.ayan.keepup.domain.model.PostTemplate
 import com.ayan.keepup.domain.model.TemplateContent
@@ -28,7 +26,10 @@ import java.util.Locale
  * Plain Android Canvas, so it works both on screen and in a Media3 overlay bitmap.
  */
 class TemplatePainter(context: Context) {
-    private val inter: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.inter))
+    private val appContext = context.applicationContext
+
+    /** Inter at [weight], made once for the app ([InterFaces]: a new weight on the paint each time leaked memory). */
+    private fun inter(weight: Int): Typeface = InterFaces.at(appContext, weight)
 
     /** Draws [template] over a canvas [width] px wide (height = width × 334 / 188). */
     fun draw(canvas: Canvas, template: VideoTemplate, content: TemplateContent, width: Float) {
@@ -259,7 +260,7 @@ class TemplatePainter(context: Context) {
     ) {
         val paint = textPaint
         paint.textSize = size
-        paint.fontVariationSettings = "'wght' $weight, 'opsz' 14"
+        paint.typeface = inter(weight)
         paint.letterSpacing = tracking / size // Android measures letter spacing in ems
         paint.color = color
         paint.textAlign = align
@@ -285,7 +286,7 @@ class TemplatePainter(context: Context) {
         var top = bottom
         if (!t.note.isNullOrBlank()) {
             paint.textSize = NOTE_SIZE
-            paint.fontVariationSettings = "'wght' $MEDIUM, 'opsz' 14"
+            paint.typeface = inter(MEDIUM)
             paint.letterSpacing = 0f
             paint.color = WHITE
             paint.textAlign = align
@@ -301,7 +302,7 @@ class TemplatePainter(context: Context) {
         }
         val journey = t.journey ?: return
         paint.textSize = JOURNEY_SIZE
-        paint.fontVariationSettings = "'wght' $BOLD, 'opsz' 14"
+        paint.typeface = inter(BOLD)
         paint.letterSpacing = JOURNEY_TRACKING / JOURNEY_SIZE
         paint.color = CAPS
         paint.textAlign = align
@@ -314,7 +315,7 @@ class TemplatePainter(context: Context) {
         paint.clearShadowLayer()
     }
 
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter(400) }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 

@@ -132,12 +132,15 @@ class MakeTimelapse @Inject constructor(
             .sortedWith(compareBy({ it.startElapsedMs }, { it.id }))
             .map { it.filePath }
         if (paths.isEmpty()) return fail(sessionId, NO_VIDEO)
-        if (files.freeBytes() < MIN_FREE_BYTES) return fail(sessionId, LOW_STORAGE)
+        val free = files.freeBytes()
+        if (free < MIN_FREE_BYTES) return fail(sessionId, LOW_STORAGE)
+        // A 1080p time-lapse needs more room; with less, it's made in 720p (the owner, 26 Dec 2026).
+        val allowFhd = free >= MIN_FREE_BYTES_FHD
 
         _progress.update { it + (sessionId to 0f) }
         val out = files.timelapsePath(sessionId)
-        try {
-            engine.render(paths, length, out) { p -> _progress.update { it + (sessionId to p) } }
+        val made = try {
+            engine.render(paths, length, out, allowFhd) { p -> _progress.update { it + (sessionId to p) } }
         } catch (e: CancellationException) {
             throw e // left the app or picked another length: stays MAKING
         } catch (e: Exception) {
@@ -152,8 +155,13 @@ class MakeTimelapse @Inject constructor(
             return
         }
         if (fresh.media.timelapseStatus != TimelapseStatus.MAKING || fresh.media.timelapseSeconds != length) return
-        sessions.updateMedia(sessionId, fresh.media.copy(timelapseStatus = TimelapseStatus.DONE, timelapsePath = out, timelapseError = null))
-        logger.info(TAG, "time-lapse for session $sessionId done (${length}s)")
+        val note = when {
+            made.source == made.made -> null
+            !allowFhd -> MADE_720_FOR_SPACE
+            else -> MADE_720_AFTER_FAILURE
+        }
+        sessions.updateMedia(sessionId, fresh.media.copy(timelapseStatus = TimelapseStatus.DONE, timelapsePath = out, timelapseError = note))
+        logger.info(TAG, "time-lapse for session $sessionId done (${length}s, ${made.made.label} from ${made.source.label})")
     }
 
     private suspend fun fail(sessionId: Long, error: String) {
@@ -166,6 +174,16 @@ class MakeTimelapse @Inject constructor(
 
         /** Room for the temporary keyframe file (up to ~110 MB for an hour) plus the result. */
         const val MIN_FREE_BYTES = 300L * 1024 * 1024
+
+        /** The same for a 1080p time-lapse (about twice the keyframes and the result). */
+        const val MIN_FREE_BYTES_FHD = 600L * 1024 * 1024
+
+        /**
+         * Kept in `timelapseError` of a DONE time-lapse (nothing else reads it then), so the studio
+         * can say why a 1080p session's time-lapse is 720p. No database change.
+         */
+        const val MADE_720_FOR_SPACE = "made in 720p: space"
+        const val MADE_720_AFTER_FAILURE = "made in 720p: failed"
 
         /** Stored in `timelapseError` so the studio can say something more helpful. */
         const val LOW_STORAGE = "low storage"

@@ -16,6 +16,7 @@ interface SettingsRepository {
     suspend fun setKeepFullRecordings(keep: KeepFullRecordings)
     suspend fun setTimer(timer: TimerSettings)
     suspend fun setAmbientSound(sound: AmbientSound)
+    suspend fun setVideoQuality(quality: com.ayan.keepup.domain.model.VideoQuality)
     /** Blank clears the name. */
     suspend fun setDisplayName(name: String)
     suspend fun setOnboardingDone()

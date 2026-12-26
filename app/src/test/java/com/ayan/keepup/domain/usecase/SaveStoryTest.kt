@@ -6,6 +6,7 @@ import com.ayan.keepup.domain.model.StoryFormat
 import com.ayan.keepup.domain.model.VideoTemplate
 import com.ayan.keepup.domain.model.StoryRequest
 import com.ayan.keepup.domain.repository.Gallery
+import com.ayan.keepup.domain.repository.StoryMade
 import com.ayan.keepup.domain.repository.StoryMaker
 import com.ayan.keepup.testing.FakeRecordingFiles
 import com.ayan.keepup.testing.SilentLogger
@@ -23,10 +24,12 @@ class SaveStoryTest {
     private class FakeMaker : StoryMaker {
         val made = mutableListOf<String>()
         var failWith: Exception? = null
-        override suspend fun make(request: StoryRequest, outPath: String, onProgress: (Float) -> Unit) {
+        var fellBack = false
+        override suspend fun make(request: StoryRequest, outPath: String, onProgress: (Float) -> Unit): StoryMade {
             failWith?.let { throw it }
             onProgress(1f)
             made += outPath
+            return StoryMade(fellBackTo720 = fellBack)
         }
     }
 
@@ -63,6 +66,13 @@ class SaveStoryTest {
         assertEquals(listOf("/cache/stories/session_7.mp4"), maker.made)
         assertEquals(listOf("/cache/stories/session_7.mp4" to "stoic_20261212_1410.mp4"), gallery.saved)
         assertEquals(listOf("/cache/stories/session_7.mp4"), files.deletedFiles)
+    }
+
+    @Test
+    fun `a 1080p video made in 720p on this phone is saved and says so`() = runTest {
+        maker.fellBack = true
+
+        assertEquals(SaveOutcome.Saved("Movies/Stoic", in720 = true), save(request, zone))
     }
 
     @Test

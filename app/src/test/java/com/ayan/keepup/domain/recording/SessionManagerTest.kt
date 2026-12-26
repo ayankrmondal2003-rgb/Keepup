@@ -4,6 +4,7 @@ import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.InterruptionReason
 import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.model.SessionEventType
 import com.ayan.keepup.domain.model.SessionStatus
 import com.ayan.keepup.domain.model.TimerPlan
@@ -177,6 +178,35 @@ class SessionManagerTest {
         assertEquals(RecordingState.Idle, state)
         assertTrue(repo.getSessionsWithStatus(SessionStatus.entries.toSet()).isEmpty())
         assertTrue(recorder.startedPaths.isEmpty())
+    }
+
+    @Test
+    fun `1080p needs 1_1 GB to start, while 720p starts with the same space`() = runHarness {
+        files.freeBytes = 800L * 1024 * 1024
+
+        assertTrue(manager.start("chem", null, quality = VideoQuality.FHD) is StartResult.LowStorage)
+        assertEquals(RecordingState.Idle, state)
+
+        assertTrue(manager.start("chem", null, quality = VideoQuality.HD) is StartResult.Started)
+        settle()
+        assertEquals(VideoQuality.HD, active.quality)
+    }
+
+    @Test
+    fun `a 1080p session stops safely below 450 MB, where 720p would keep going`() = runHarness {
+        files.freeBytes = 2L * 1024 * 1024 * 1024
+        manager.start("chem", null, quality = VideoQuality.FHD)
+        settle()
+        assertEquals(VideoQuality.FHD, active.quality)
+        test.advanceTimeBy(50_000)
+        files.freeBytes = 400L * 1024 * 1024 // plenty for 720p (200 MB), too little for 1080p
+        test.advanceTimeBy(10_001)
+        assertEquals(RecordingPhase.STOPPING, active.phase)
+
+        recorder.finish(minute)
+        settle()
+        assertEquals(InterruptionReason.LOW_STORAGE, (state as RecordingState.Finished).interruption)
+        assertEquals(60L, (state as RecordingState.Finished).creditedSeconds)
     }
 
     @Test

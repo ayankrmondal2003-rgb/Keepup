@@ -7,8 +7,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.res.ResourcesCompat
-import com.ayan.keepup.R
 import com.ayan.keepup.core.designsystem.theme.ShareColors
 import com.ayan.keepup.domain.model.MilestoneCard
 import com.ayan.keepup.domain.model.StickerContent
@@ -25,7 +23,10 @@ import java.util.Locale
  * line and the Stoic logo are drawn; everything else stays see-through.
  */
 class StickerPainter(context: Context) {
-    private val inter: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.inter))
+    private val appContext = context.applicationContext
+
+    /** Inter at [weight], made once for the app ([InterFaces]: a new weight on the paint each time leaked memory). */
+    private fun inter(weight: Int): Typeface = InterFaces.at(appContext, weight)
 
     /** Design size (width, height) of [layout] with [content] (the Line layout grows with its note). */
     fun size(layout: StickerLayout, content: StickerContent): Pair<Float, Float> = STICKER_WIDTH to when (layout) {
@@ -401,7 +402,7 @@ class StickerPainter(context: Context) {
 
     private fun setUp(size: Float, weight: Int, tracking: Float) {
         textPaint.textSize = size
-        textPaint.fontVariationSettings = "'wght' $weight, 'opsz' 14"
+        textPaint.typeface = inter(weight)
         textPaint.letterSpacing = tracking / size
     }
 
@@ -417,7 +418,7 @@ class StickerPainter(context: Context) {
         }
     }
 
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter(400) }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

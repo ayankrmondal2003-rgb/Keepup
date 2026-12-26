@@ -5,7 +5,9 @@ import com.ayan.keepup.domain.model.RecordingSegment
 import com.ayan.keepup.domain.model.SessionStatus
 import com.ayan.keepup.domain.model.TimelapseLength
 import com.ayan.keepup.domain.model.TimelapseStatus
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.repository.TimelapseEngine
+import com.ayan.keepup.domain.repository.TimelapseMade
 import com.ayan.keepup.testing.FakeRecordingFiles
 import com.ayan.keepup.testing.FakeSessionRepository
 import com.ayan.keepup.testing.SilentLogger
@@ -26,13 +28,26 @@ class MakeTimelapseTest {
     /** Records calls; [gate] (if set) holds the export until completed; [failWith] makes it throw. */
     private class FakeEngine : TimelapseEngine {
         val calls = mutableListOf<Pair<List<String>, Int>>()
+        val allowed = mutableListOf<Boolean>()
         var gate: CompletableDeferred<Unit>? = null
         var failWith: Exception? = null
-        override suspend fun render(videoPaths: List<String>, targetSeconds: Int, outPath: String, onProgress: (Float) -> Unit) {
+        /** The recordings' quality; a 1080p one is made in 720p when 1080p isn't allowed or [fhdFails]. */
+        var source = VideoQuality.HD
+        var fhdFails = false
+        override suspend fun render(
+            videoPaths: List<String>,
+            targetSeconds: Int,
+            outPath: String,
+            allowFhd: Boolean,
+            onProgress: (Float) -> Unit,
+        ): TimelapseMade {
             calls += videoPaths to targetSeconds
+            allowed += allowFhd
             onProgress(0.5f)
             gate?.await()
             failWith?.let { throw it }
+            val made = if (source == VideoQuality.FHD && allowFhd && !fhdFails) VideoQuality.FHD else VideoQuality.HD
+            return TimelapseMade(source, made)
         }
     }
 
@@ -145,6 +160,55 @@ class MakeTimelapseTest {
         assertEquals(listOf(18, 25), engine.calls.map { it.second })
         assertEquals(25, media(id).timelapseSeconds)
         assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
+    }
+
+    @Test
+    fun `a 1080p session gets a 1080p time-lapse with nothing to explain`() = runTest {
+        engine.source = VideoQuality.FHD
+        val make = maker().apply { onAppVisible() }
+        val id = sessionWithVideo()
+
+        make.ensure(id)
+        runCurrent()
+
+        assertEquals(listOf(true), engine.allowed)
+        assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
+        assertNull(media(id).timelapseError)
+    }
+
+    @Test
+    fun `with under 600 MB free a 1080p session's time-lapse is made in 720p and says why`() = runTest {
+        engine.source = VideoQuality.FHD
+        files.freeBytes = MakeTimelapse.MIN_FREE_BYTES_FHD - 1
+        val make = maker().apply { onAppVisible() }
+        val id = sessionWithVideo()
+
+        make.ensure(id)
+        runCurrent()
+
+        assertEquals(listOf(false), engine.allowed)
+        assertEquals(TimelapseStatus.DONE, media(id).timelapseStatus)
+        assertEquals(MakeTimelapse.MADE_720_FOR_SPACE, media(id).timelapseError)
+    }
+
+    @Test
+    fun `a 1080p time-lapse that falls back to 720p says so, and a 720p session says nothing`() = runTest {
+        engine.source = VideoQuality.FHD
+        engine.fhdFails = true
+        val make = maker().apply { onAppVisible() }
+        val id = sessionWithVideo()
+        make.ensure(id)
+        runCurrent()
+        assertEquals(MakeTimelapse.MADE_720_AFTER_FAILURE, media(id).timelapseError)
+
+        // 720p recordings with little space: 720p as always, no note.
+        engine.source = VideoQuality.HD
+        files.freeBytes = MakeTimelapse.MIN_FREE_BYTES
+        val other = sessionWithVideo()
+        make.ensure(other)
+        runCurrent()
+        assertEquals(TimelapseStatus.DONE, media(other).timelapseStatus)
+        assertNull(media(other).timelapseError)
     }
 
     @Test

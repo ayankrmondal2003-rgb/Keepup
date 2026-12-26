@@ -204,6 +204,10 @@ class FakeSettingsRepository(initial: com.ayan.keepup.domain.model.UserSettings 
     override suspend fun setAmbientSound(sound: com.ayan.keepup.domain.model.AmbientSound) {
         state.value = state.value.copy(ambientSound = sound)
     }
+
+    override suspend fun setVideoQuality(quality: com.ayan.keepup.domain.model.VideoQuality) {
+        state.value = state.value.copy(videoQuality = quality)
+    }
     override suspend fun setDisplayName(name: String) { state.value = state.value.copy(displayName = name.trim().ifEmpty { null }) }
     override suspend fun setTimer(timer: com.ayan.keepup.domain.model.TimerSettings) {
         state.value = state.value.copy(timer = timer)

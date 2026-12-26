@@ -72,7 +72,7 @@ Rules:
 
 ## Recording engine (the most important part)
 - Record in **segments** to app-specific storage: a new file every 5 minutes, and a
-  new segment on every pause/resume. 720p by default. **No audio** (never request
+  new segment on every pause/resume. 720p by default (1080p as a choice since 26 Dec 2026, see "Video quality"). **No audio** (never request
   the microphone permission in this phase).
 - Room entities:
   - `ProductivitySession(id, subject, startTime, endTime, status, interruptionReason, creditedSeconds, note)`
@@ -95,7 +95,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). The new sign-in page (06c) done (phone check good, committed by the owner as 2c02ebb). S2 (friends' sessions) done (26 Dec; rules published by the owner, F62 check good, approved; committed by the owner as c34bcaa; version 0.7.0 (700) uploaded to App Distribution's "friends" the same day). Now: S3, kudos only (the owner, 26 Dec: comments wait until block and report exist in S8): stills approved (dark and light, thumbs-up kept), Firebase part built and checked on the emulators (26 Dec); waiting for the owner to publish the rules, approve the index and hosting deploys and check the F62.**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). The new sign-in page (06c) done (phone check good, committed by the owner as 2c02ebb). S2 (friends' sessions) done (26 Dec; rules published by the owner, F62 check good, approved; committed by the owner as c34bcaa; version 0.7.0 (700) uploaded to App Distribution's "friends" the same day). S3 (kudos only; comments wait until block and report exist in S8) done (26 Dec; rules published by the owner, index and hosting deployed with the owner's OK, F62 check good, approved; committed and pushed by the owner as 66b0b89; giving and getting kudos with a real friend not tested yet). Now: video quality 720p / 1080p (the owner, 26 Dec; replaces redesign decision 5): stills and questions first, build only after the OK.**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -1670,6 +1670,9 @@ dependency). Full guide: `docs/app-distribution.md`.
       commit c34bcaa (S2) → unit tests (up to date: the same 469 that passed on that code) + release pass → 0.7.0 (700), 9.7 MB
       (10,185,212 bytes), debug key (SHA-256 1fa89143…397b) → "uploaded new release 0.7.0 (700)", Claude's release notes ("→"
       written as ">") added, distributed to 'friends'. No project file was touched while it built.
+    - Fourth upload (26 Dec 2026, the owner: "Upload 0.8.0 to the friends group"): version **0.8.0 / versionCode 800** set (S3
+      kudos, video quality, the studio font fix, the Start check); waiting for the owner's commit, as the script refuses
+      uncommitted changes.
     - Signing: still this PC's debug key (`C:\Users\ayank\.android\debug.keystore`, never copied into the repo); the guide
       says how to back it up and what breaks without it (updates, Google sign-in SHA-1, invite links).
     - F62 release check (24 Dec; backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-AD\`; the settings file there
@@ -1915,7 +1918,8 @@ Bottom nav: Progress · Ranks · Record · Studio · Profile. Frames 390×846, b
 4. Breaks: both. Figma's manual breaks (5/10/15 min picker → countdown → "Break complete", tap Resume;
    soft vibration when the time is up) and A1's Countdown/Pomodoro (their breaks use the same countdown
    screen and resume by themselves).
-5. Video stays 720p; the Record screen says "Rear camera · 720p".
+5. Video stays 720p; the Record screen says "Rear camera · 720p". **Replaced (26 Dec 2026):** the user picks 720p (default) or
+   1080p in Record's options; see "Video quality" under Tier 2.
 6. New features wanted: photo posts (4:5 PNG templates), Profile + Week/Month/All time stats, a Global
    leaderboard (needs opt-in and anti-cheat checks in Part C), Instagram Reel/Post + WhatsApp Status
    share targets (share intents, still no Meta app ID).
@@ -2280,7 +2284,7 @@ emulator) done (approved 24 Dec with "next", committed as 916750b); banners now 
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
 banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
 cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Then the Momentum look (M1–M9) and the
-light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) done (committed by the owner as 2c02ebb). S2 (feed) done 26 Dec (committed by the owner as c34bcaa; 0.7.0 (700) uploaded to "friends"). Now: S3, kudos only (built 26 Dec; rules, index and phone check waiting).** Goal: Strava's features that make sense for focus/study
+light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) done (committed by the owner as 2c02ebb). S2 (feed) done 26 Dec (committed by the owner as c34bcaa; 0.7.0 (700) uploaded to "friends"). S3 (kudos) done 26 Dec (committed as 66b0b89). Now: video quality 720p / 1080p.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -2869,6 +2873,22 @@ reused for leaderboards), `reports/{id}` (write-only).
   - `friends.mjs`: kudos, unkudos, tally. Docs: privacy policy "Kudos" + short version, notifications, deletion (still dated 26
     Dec 2026; **not deployed**), `docs/firebase-setup.md` §16, `docs/rules-tests.md`, `docs/release-guide.md` Data safety.
   - Version still 0.7.0 (700): bump before the next upload.
+  - Done (26 Dec 2026): the owner published the rules (a first publish didn't reach the project: the live rules were still S2's,
+    read back through the Rules API; the second publish matched `firestore.rules` byte for byte), the kudos index deployed and
+    READY (19:47; the notes index kept), hosting deployed (live /privacy and every page byte-identical to the repo). F62: the
+    debug build installed over 0.7.0 (data kept), backup before its first start
+    `C:\Users\ayank\stoic-db-backups\2026-12-26-before-S3-install\app-data.tar` (database v6, 6 sessions); after it, v7 with every
+    table identical (+ the empty `friend_kudos`), same thumbnails and time-lapses, no refused reads or writes once the rules were
+    live. The owner's phone check good; S3 approved, committed and pushed as 66b0b89. Not tested yet: kudos with a real friend.
+
+## Video quality: 720p or 1080p (the owner, 26 Dec 2026; replaces redesign decision 5 "video stays 720p")
+The owner's list: a "Video quality" choice in Record's options sheet, 720p (default) and 1080p, remembered, not changeable in a
+session, with roughly how much space an hour takes; 1080p only when the selected camera supports it, else 720p with a plain
+note; Record shows the quality in use ("Rear camera · 1080p"); a 1080p session gets a 1080p time-lapse and 1080×1920 shared or
+saved videos; 720p sessions and every older session exactly as now; a 1080p bitrate and free-space checks that follow the choice;
+a failed 1080p time-lapse or export falls back to 720p, the recording is never lost; no 4K, no audio, no new dependency or
+permission. Stills (dark and light) and questions first; F62 numbers afterwards (size per hour, sharpness, dropped frames,
+battery and heat over ≥20 minutes, time-lapse and export times, 720p exports unchanged).
 - S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.
 - S5. Monthly challenges ("100 hours in January", "Consistency: 20 days"): join, progress, badge.
 - S6. Category leaderboards + "Library Legend" (most active days in a category over 90 days); only
@@ -2999,3 +3019,89 @@ Never (Phase 4, owner): GPS, maps, routes, safety beacon, gear tracking.
 
 ## TODO (later, owner asked)
 - Journal thumbnails (Phase 2 kept thumbnails to Home and Recap).
+Stills (26 Dec, made-up states over the placeholder, F62): `C:\Users\ayank\stoic-db-backups\2026-12-26-video-quality-stills\`
+(`vq-sheet.png`: 720p, 1080p, a camera without 1080p, Ready "Rear camera · 1080p"; the light ones are pixel-identical: Record
+always stays dark). Section "Video quality" between Timer and Sound, chips 720p / 1080p (44), a Soft line ("About 1.1 GB an
+hour. Clear enough for time-lapses and stories." / "About 2.5 GB an hour. Sharper time-lapses and videos to share." / "This
+camera can't record in 1080p, so Stoic records in 720p.", no chips). Measured: the F62's 720p segments run 2.48 Mbit/s at 24 fps
+(target 2 Mbit/s) ≈ 1.1 GB an hour. Code so far: `domain/model/VideoQuality` (HD "720p", FHD "1080p"), `VideoQualityUi` +
+`qualityLine` + `RecordPreferencesUi.quality` (null = hidden; the real app passes null until built), Record still states
+`prefsquality`, `prefsquality720`, `prefsnofhd`, `readyfhd`.
+The owner's answers (26 Dec): 1080p records at **4.5 Mbit/s** (time-lapse and exports at 8 Mbit/s; correct the sheet's "2.5 GB"
+after measuring); the section is **hidden during a session** (like Timer); a 1080p time-lapse or export that falls back to 720p
+**says so in the studio** ("Made in 720p: this phone couldn't make it in 1080p."); free space **scales with the bitrate** (1080p:
+1.1 GB to start, stop below 450 MB, 600 MB for a time-lapse; 720p unchanged). Claude's choices kept unless the owner objects: no
+database change (time-lapse and exports follow the recording files' size), a camera without 1080p records 720p and keeps the
+stored 1080p choice for the other camera, thumbnails and sticker videos over the user's own media unchanged.
+The owner (26 Dec): "The stills are OK, with the studio line under the clip." Addition: a 1080p session can stop at 450 MB free,
+but its time-lapse needs 600 MB: with less than 600 MB but at least 300 MB, make the time-lapse **in 720p** instead of failing and
+show a short line ("Made in 720p to save space."); the same for shared and saved videos if they have a similar limit; the
+recording must always be kept. Build now, run all the tests, then **stop before the F62 recordings** (the owner charges the
+phone, places it on the desk and unplugs it). Never commit.
+Built (26 Dec 2026, not committed, not installed on the F62 yet):
+- `domain/model/VideoQuality` HD "720p" (500 / 200 MB) / FHD "1080p" (1100 / 450 MB): `minFreeBytesToStart` / `…ToContinue`;
+  `UserSettings.videoQuality` (DataStore `video_quality`, by name, default HD). `SessionManager.start(…, quality)` uses the
+  quality's limits (start, each new segment, the 30-s watch), logs `quality=1080p` in SESSION_STARTED; `RecordingState.Active.quality`.
+- Camera: `CameraLenses.frontFhd/backFhd` (`Recorder.getVideoCapabilities(cameraInfo).isQualitySupported(FHD, SDR)`, logged
+  "Cameras: …"), `fhd(front)` (same lens rule as bind); `bind(…, quality)`: FHD = `QualitySelector.from(FHD,
+  lowerQualityOrHigherThan(FHD))` at 4.5 Mbit/s, HD exactly as before (2 Mbit/s). Record: `qualityInUse(chosen, lenses, front)`
+  (1080p only where the lens can; lenses unknown = 720p); a session re-binds at its own quality; the bind follows
+  `settings.videoQuality`; label "Rear camera · 1080p" = the quality in use; the sheet's section only before Start and once the
+  lenses are known; low space for 1080p but enough for 720p: "Only N MB free: not enough for 1080p. Pick 720p in Options, or free
+  up some space."
+- Time-lapse: `TimelapseEngine.render(…, allowFhd, …): TimelapseMade(source, made)`; `TimelapseRenderer.qualityOf(path)` (shorter
+  side ≥1080 = 1080p), `sizeFor` (1080×1920), `bitrateFor` (8 Mbit/s); the engine tries 1080p (with its keyframe → decode-all
+  fallback), then 720p once. `MakeTimelapse`: <300 MB fails as before, <600 MB (`MIN_FREE_BYTES_FHD`) = 720p; the reason goes into
+  `timelapseError` of the DONE row (`MADE_720_FOR_SPACE` / `MADE_720_AFTER_FAILURE`; no database change), shown under the clip on
+  the Video and Photo post tabs (`timelapseNote`: "Made in 720p to save space." / "Made in 720p: this phone couldn't make it in
+  1080p.").
+- Saved / shared videos: `StoryMaker.make(): StoryMade(fellBackTo720)`; `AndroidStoryMaker` makes 1080×1920 at 8 Mbit/s from a
+  1080p time-lapse (`StoryExporter(…, quality)`, overlay drawn at 1080 wide), else 720×1280 exactly as before; a failed 1080p
+  export is made again in 720p. `SaveOutcome.Saved.in720`, `ShareOutcome.Ready.in720` → studio line "Saved to Movies/Stoic ✓" +
+  "Made in 720p: …" / `ShareUi.SharedIn720`. Exports have no free-space limit of their own (a 30-s 1080p video ≈ 30 MB), so
+  there is no space rule to scale; photo posts, stickers over the user's own media, thumbnails and the export check's 720 stills
+  are unchanged.
+- Checks: build + 495 unit tests (new: `VideoQualityTest` 3, `TimelapseNoteTest`, MakeTimelapse 3, SessionManager 2, Save/Share
+  fallbacks 2, a DataStore round trip) + release with R8 (10.2 MB) + 192 rules tests (rules unchanged).
+- Next: the F62 test (the owner places the phone; ≥20-min recordings in each quality, size per hour, sharpness, dropped frames,
+  battery and heat, time-lapse and export times, 720p exports unchanged), then correct the sheet's "2.5 GB" from the measurement.
+F62 test (26 Dec 2026; wireless adb, unplugged, rear camera, Stopwatch, dimmed to 0.01; backup
+`C:\Users\ayank\stoic-db-backups\2026-12-26-before-video-quality\app-data.tar`). Battery from Android's own history (charge
+counter, the same 20 minutes from Start in each run); the 1080p run started 2 °C warmer (cooled ~25 min, the owner said start).
+| | 720p (session 933) | 1080p (session 934) |
+|---|---|---|
+| Recorded | 24.3 min, 1280×720 | 20.2 min, 1920×1080 |
+| Bitrate (target) | 2.46 Mbit/s (2) | 5.33 Mbit/s (4.5) |
+| Size per hour | 1.11 GB | 2.40 GB (the sheet now says "About 2.4 GB an hour") |
+| Frames | 23.99 fps, 10 missing (0.03%), longest gap 167 ms | 23.99 fps, 10 missing (0.03%), longest gap 125 ms |
+| Battery, 20 min | 263 mAh (100 → 95%) | 238 mAh (91 → 87%) |
+| Battery / skin / processor °C, start → end (max) | 29.4 → 31.4 / 32 → 36 / 34 → 40 (42) | 31.4 → 32.4 / 34 → 36 (37) / 36 → 40 (43) |
+| Time-lapse (Stop tap → done) | 8.5 s, 720×1280, 15 s, 360 frames, 3.9 Mbit/s, 7.8 MB | 9.7 s, 1080×1920, 15 s, 360 frames, 7.9 Mbit/s, 15.2 MB |
+| Save MP4 (tap → in the gallery) | 5.3 s, 720×1280, 7.8 MB (as before) | 7.3 s, 1080×1920, 15.2 MB |
+- Sharpness not settled: the camera showed the owner at the desk (not only a desk and a page), who moved between the runs, so the
+  Laplacian numbers disagree (1080p sharper at 2 of 3 moments when both are shown at 1080×1920, equal at one). Only one shrunk
+  side-by-side overview was looked at; every frame and video copy was deleted. A fair check needs a still scene with nobody in view.
+- 720p unchanged: export check 103 of 103 identical to the M8 baseline (folder deleted); the 720p time-lapse and saved MP4 have
+  the sizes, frame counts and lengths of B10/M5's.
+- **Found and fixed (older than this feature, since M5): the studio leaked native memory and crashed Stoic.** The painters set
+  `paint.fontVariationSettings` with a different weight several times per drawn frame (`TemplatePainter.text()` / `story()`,
+  `StickerPainter` and `RecapPainter` too); on Android 13 each change builds a new native typeface that is never given back. With
+  the live preview open, native heap grew ~5 MB/s (326 → 851 MB in 100 s on a 720p session's studio) and Stoic crashed after ~3½
+  min on the 1080p studio (`malloc failed` in FreeType's `ft_var_load_hvvar`, SIGABRT). Fix (the owner's OK, 26 Dec):
+  `data/timelapse/InterFaces.kt` makes Inter once per weight for the app (the same `fontVariationSettings` call, done once); the
+  three painters set `paint.typeface = inter(weight)`. Only `InterFaces` sets variation settings now. Checks: build + 495 unit
+  tests; export check 103 of 103 identical to the M8 baseline (folder deleted); F62, the Afternoon Physics studio open 10 min with
+  the screen on (timeout 10 min): native heap 50–55 MB throughout, no crash.
+- Seen once: the first time Options closed after picking 1080p, the camera bound at 720p and 0.6 s later at 1080p. Not
+  reproduced afterwards (the owner asked for a fix, 26 Dec): three tries with a temporary probe log (front and rear camera, Record
+  opened through the RECORD intent from Progress, 720p → 1080p → Done) each gave one bind per change and none on Done; the only
+  caller is Record's `LaunchedEffect`, one settings store, nothing writes an old copy back, so the cause is unknown. Made safe
+  instead: `RecordViewModel` keeps the bound quality as a flow (null while unbound), and Start records at the quality the screen
+  shows: `awaitBoundQuality` waits up to 2 s (`BIND_WAIT_MS`) for a bind at it, else uses what the camera is bound at (720p when
+  unbound) and logs "start: camera bound at …". Every bind logs one line (`KeepupRecord` "bind: stored 1080p, rear, lenses …,
+  session none -> 1080p"), so a repeat shows its cause. Test in `VideoQualityTest` (496 in all).
+- Cleanup: both test sessions discarded in the studio (account back to 6 sessions, the feed card removed), the two gallery
+  videos deleted, settings file put back byte-identical (3-h Countdown, front camera, 720p), every table identical (only
+  `sqlite_sequence` moved), the same thumbnails, time-lapses and recording; the on-phone battery logger stopped, its logs
+  deleted. Build + 495 unit tests after the "2.4 GB" change, installed on the F62. After the font fix and the Start check:
+  496 unit tests, installed on the F62, settings file put back byte-identical again.

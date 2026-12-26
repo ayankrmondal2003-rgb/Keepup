@@ -13,6 +13,7 @@ import androidx.media3.effect.Presentation
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportResult
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.usecase.TimelapseMethod
 import com.ayan.keepup.domain.usecase.TimelapsePlan
 import com.ayan.keepup.domain.usecase.TimelapsePlanner
@@ -25,7 +26,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * Makes a time-lapse MP4 (portrait 720×1280, 24 fps, no audio) from a session's segments,
+ * Makes a time-lapse MP4 (portrait 720×1280, or 1080×1920 for a 1080p session; 24 fps, no audio) from a session's segments,
  * using the method [TimelapsePlanner] picks (or [forceMethod], for testing).
  * Reads the segments only; writes [outPath] and, for KEYFRAMES, a temporary file in [workDir].
  */
@@ -49,15 +50,18 @@ class TimelapseRenderer @Inject constructor(
         outPath: String,
         workDir: File,
         forceMethod: TimelapseMethod? = null,
+        /** 720p (as always) or 1080p, for a session recorded in 1080p. */
+        quality: VideoQuality = VideoQuality.HD,
         onProgress: (Float) -> Unit = {},
     ): Report {
         val plan = requireNotNull(TimelapsePlanner.plan(inputs.sumOf { it.durationMs }, targetSeconds)) { "no video" }
         val method = forceMethod ?: plan.method
         // A session is all one orientation (fixed when recording starts), so the first segment decides.
-        val frame = frameFor(withContext(Dispatchers.IO) { isLandscape(inputs.first().path) })
+        val frame = frameFor(withContext(Dispatchers.IO) { isLandscape(inputs.first().path) }, quality)
+        val bitrate = bitrateFor(quality)
         return when (method) {
-            TimelapseMethod.KEYFRAMES -> keyframes(inputs, plan, outPath, workDir, frame, onProgress)
-            TimelapseMethod.REENCODE_ALL -> reencodeAll(inputs, plan, outPath, frame, onProgress)
+            TimelapseMethod.KEYFRAMES -> keyframes(inputs, plan, outPath, workDir, frame, bitrate, onProgress)
+            TimelapseMethod.REENCODE_ALL -> reencodeAll(inputs, plan, outPath, frame, bitrate, onProgress)
         }
     }
 
@@ -67,6 +71,7 @@ class TimelapseRenderer @Inject constructor(
         outPath: String,
         workDir: File,
         frame: Presentation,
+        bitrate: Int,
         onProgress: (Float) -> Unit,
     ): Report {
         workDir.mkdirs()
@@ -86,7 +91,7 @@ class TimelapseRenderer @Inject constructor(
                 .setRemoveAudio(true)
                 .setEffects(Effects(emptyList(), listOf(frame)))
                 .build()
-            val result = exporter.export(listOf(item), outPath, OUTPUT_BITRATE) { onProgress(SAMPLE_SHARE + it * (1 - SAMPLE_SHARE)) }
+            val result = exporter.export(listOf(item), outPath, bitrate) { onProgress(SAMPLE_SHARE + it * (1 - SAMPLE_SHARE)) }
             return Report(plan, TimelapseMethod.KEYFRAMES, t1 - t0, SystemClock.elapsedRealtime() - t1, temp.length(), result)
         } finally {
             temp.delete()
@@ -98,6 +103,7 @@ class TimelapseRenderer @Inject constructor(
         plan: TimelapsePlan,
         outPath: String,
         frame: Presentation,
+        bitrate: Int,
         onProgress: (Float) -> Unit,
     ): Report {
         // Leave out the first seconds (placing the phone): drop the segments inside the skip
@@ -124,18 +130,20 @@ class TimelapseRenderer @Inject constructor(
             builder.setEffects(Effects(emptyList(), effects)).build()
         }
         val t0 = SystemClock.elapsedRealtime()
-        val result = exporter.export(items, outPath, OUTPUT_BITRATE, onProgress)
+        val result = exporter.export(items, outPath, bitrate, onProgress)
         return Report(plan, TimelapseMethod.REENCODE_ALL, 0, SystemClock.elapsedRealtime() - t0, 0, result)
     }
 
     /**
-     * 720p in the recording's own shape: portrait 720×1280, or 1280×720 for a recording made
+     * 720p (or 1080p) in the recording's own shape: portrait 720×1280, or 1280×720 for a recording made
      * with the phone sideways (the story then crops its square photo from the full width).
      * Anything with another shape is cropped, never stretched.
      */
-    private fun frameFor(landscape: Boolean): Presentation =
-        if (landscape) Presentation.createForWidthAndHeight(HEIGHT, WIDTH, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-        else Presentation.createForWidthAndHeight(WIDTH, HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+    private fun frameFor(landscape: Boolean, quality: VideoQuality): Presentation {
+        val (w, h) = sizeFor(quality)
+        return if (landscape) Presentation.createForWidthAndHeight(h, w, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+        else Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+    }
 
     /** Whether the video shows wider than tall once its "rotate by" tag is applied. */
     private fun isLandscape(path: String): Boolean {
@@ -167,6 +175,33 @@ class TimelapseRenderer @Inject constructor(
          * same on the spike footage but made 22.5 / 45 MB files.
          */
         const val OUTPUT_BITRATE = 4_000_000
+
+        /** 1080×1920 (a 1080p session): 8 Mbit/s, about 30 MB per 30 s (the owner, 26 Dec 2026). */
+        const val OUTPUT_BITRATE_FHD = 8_000_000
+
+        /** Portrait width × height of a time-lapse or story in [quality]. */
+        fun sizeFor(quality: VideoQuality): Pair<Int, Int> =
+            if (quality == VideoQuality.FHD) 1080 to 1920 else WIDTH to HEIGHT
+
+        fun bitrateFor(quality: VideoQuality): Int = if (quality == VideoQuality.FHD) OUTPUT_BITRATE_FHD else OUTPUT_BITRATE
+
+        /**
+         * A video's quality from its size: 1080p when its shorter side is at least 1080 pixels
+         * (older recordings and time-lapses are all 720p). Unreadable = 720p.
+         */
+        fun qualityOf(path: String): VideoQuality {
+            val r = MediaMetadataRetriever()
+            return try {
+                r.setDataSource(path)
+                val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                if (minOf(w, h) >= 1080) VideoQuality.FHD else VideoQuality.HD
+            } catch (e: Exception) {
+                VideoQuality.HD
+            } finally {
+                r.release()
+            }
+        }
         /** Share of the progress bar for copying keyframes (fast) vs. encoding. */
         private const val SAMPLE_SHARE = 0.15f
     }

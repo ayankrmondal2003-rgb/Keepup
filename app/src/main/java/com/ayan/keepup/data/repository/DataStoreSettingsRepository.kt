@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.ayan.keepup.domain.model.AlertChannel
 import com.ayan.keepup.domain.model.QuietHours
 import com.ayan.keepup.domain.model.AmbientSound
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.model.KeepFullRecordings
 import com.ayan.keepup.domain.model.TimerMode
 import com.ayan.keepup.domain.model.TimerSettings
@@ -38,6 +39,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val RestMinutes = intPreferencesKey("timer_rest_minutes")
         val Rounds = intPreferencesKey("timer_rounds")
         val AmbientSound = stringPreferencesKey("ambient_sound")
+        val VideoQuality = stringPreferencesKey("video_quality")
         val DisplayName = stringPreferencesKey("display_name")
         val OnboardingDone = booleanPreferencesKey("onboarding_done")
         val StickerLayout = stringPreferencesKey("sticker_layout")
@@ -87,6 +89,9 @@ class DataStoreSettingsRepository @Inject constructor(
             ambientSound = prefs[Keys.AmbientSound]
                 ?.let { name -> AmbientSound.entries.firstOrNull { it.name == name } }
                 ?: AmbientSound.Silence,
+            videoQuality = prefs[Keys.VideoQuality]
+                ?.let { name -> VideoQuality.entries.firstOrNull { it.name == name } }
+                ?: VideoQuality.HD,
             displayName = prefs[Keys.DisplayName],
             onboardingDone = prefs[Keys.OnboardingDone] ?: false,
             stickerLayout = prefs[Keys.StickerLayout]?.let { n -> com.ayan.keepup.domain.model.StickerLayout.entries.firstOrNull { it.name == n } }
@@ -222,6 +227,10 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setAmbientSound(sound: AmbientSound) {
         dataStore.edit { it[Keys.AmbientSound] = sound.name }
+    }
+
+    override suspend fun setVideoQuality(quality: VideoQuality) {
+        dataStore.edit { it[Keys.VideoQuality] = quality.name }
     }
 
     override suspend fun setTimer(timer: TimerSettings) {

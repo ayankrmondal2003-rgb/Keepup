@@ -16,6 +16,8 @@ data class UserSettings(
     val timer: TimerSettings = TimerSettings(),
     /** The background sound picked on Setup last time. */
     val ambientSound: AmbientSound = AmbientSound.Silence,
+    /** Video quality picked in Record's options (720p by default; 1080p only where the camera can). */
+    val videoQuality: VideoQuality = VideoQuality.HD,
     /** The name on Profile ("Edit profile"); null until the user sets one. Only on this phone until accounts (Part C). */
     val displayName: String? = null,
     /** The 4 onboarding pages were finished or skipped (shown once, at the first launch). */

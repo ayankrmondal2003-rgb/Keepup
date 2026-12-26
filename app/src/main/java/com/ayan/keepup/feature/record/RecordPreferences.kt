@@ -48,6 +48,7 @@ import com.ayan.keepup.core.designsystem.theme.StoicType
 import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.TimerMode
 import com.ayan.keepup.domain.model.TimerSettings
+import com.ayan.keepup.domain.model.VideoQuality
 
 /** What the preferences sheet shows. */
 data class RecordPreferencesUi(
@@ -58,7 +59,25 @@ data class RecordPreferencesUi(
     val sound: AmbientSound,
     /** The timer can only be chosen before recording starts; during a session it's hidden. */
     val timerEditable: Boolean,
+    /** Video quality, only before recording starts (null = hidden: during a session). */
+    val quality: VideoQualityUi? = null,
 )
+
+/** The stored choice, and whether the camera picked now can record 1080p at all. */
+data class VideoQualityUi(val chosen: VideoQuality, val fhdOnThisCamera: Boolean) {
+    /** What this session will really use: 1080p only where the camera can. */
+    val inUse: VideoQuality get() = if (fhdOnThisCamera) chosen else VideoQuality.HD
+}
+
+/** Roughly how much an hour takes, measured on the F62 (720p: 2.5 Mbit/s actual at 24 fps). */
+fun qualityLine(ui: VideoQualityUi): String = when {
+    !ui.fhdOnThisCamera -> QUALITY_NO_FHD
+    ui.chosen == VideoQuality.FHD -> "About 2.4 GB an hour. Sharper time-lapses and videos to share."
+    else -> "About 1.1 GB an hour. Clear enough for time-lapses and stories."
+}
+
+const val QUALITY_NO_FHD = "This camera can't record in 1080p, so Stoic records in 720p."
+
 
 class RecordPreferencesActions(
     val onDoNotDisturb: (Boolean) -> Unit = {},
@@ -67,12 +86,13 @@ class RecordPreferencesActions(
     val onTimerMode: (TimerMode) -> Unit = {},
     val onTimerField: (TimerField) -> Unit = {},
     val onSound: (AmbientSound) -> Unit = {},
+    val onQuality: (VideoQuality) -> Unit = {},
     val onDone: () -> Unit = {},
 )
 
 /**
- * "Recording preferences" (drawing 03b): Timer (tabs + steppers, only before recording),
- * Sound (four tiles), a card with Do Not Disturb, Lock mode and Dim screen, then Done.
+ * "Recording preferences" (drawing 03b): Timer (tabs + steppers, only before recording), Video
+ * quality (720p / 1080p, only before recording; not drawn), Sound (four tiles), a card with Do Not Disturb, Lock mode and Dim screen, then Done.
  */
 @Composable
 fun RecordPreferencesSheet(
@@ -101,6 +121,25 @@ fun RecordPreferencesSheet(
                         }
                     }
                 }
+                Spacer(Modifier.height(20.dp))
+            }
+
+            ui.quality?.let { quality ->
+                SubHeading("Video quality")
+                if (quality.fhdOnThisCamera) {
+                    SegmentedChips(
+                        options = VideoQuality.entries.map { it.label },
+                        selectedIndex = quality.chosen.ordinal,
+                        onSelect = { actions.onQuality(VideoQuality.entries[it]) },
+                        height = 44.dp,
+                    )
+                }
+                Text(
+                    qualityLine(quality),
+                    style = StoicType.Body,
+                    color = StoicColors.Soft,
+                    modifier = Modifier.padding(top = if (quality.fhdOnThisCamera) 12.dp else 0.dp),
+                )
                 Spacer(Modifier.height(20.dp))
             }
 

@@ -14,6 +14,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportResult
 import com.ayan.keepup.domain.model.TemplateContent
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.model.VideoTemplate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -21,7 +22,7 @@ import javax.inject.Inject
 
 /**
  * Makes the shareable video from a finished time-lapse: the time-lapse fills a 720×1280
- * (9:16) frame and the chosen template ([TemplatePainter]) is laid over it. The time-lapse
+ * (9:16) frame (1080×1920 for a 1080p time-lapse) and the chosen template ([TemplatePainter]) is laid over it. The time-lapse
  * file is only read.
  *
  * Two Media3 effects run on each frame:
@@ -40,32 +41,41 @@ class StoryExporter @Inject constructor(
         template: VideoTemplate,
         content: TemplateContent,
         outPath: String,
+        /** 720p (every 720p time-lapse, exactly as before) or 1080p. */
+        quality: VideoQuality = VideoQuality.HD,
         onProgress: (Float) -> Unit = {},
     ): ExportResult {
-        val overlay = BitmapOverlay.createStaticBitmapOverlay(overlayBitmap(context, template, content))
+        val (width, height) = TimelapseRenderer.sizeFor(quality)
+        val overlay = BitmapOverlay.createStaticBitmapOverlay(overlayBitmap(context, template, content, quality))
         val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(timelapsePath))))
             .setRemoveAudio(true)
             .setEffects(
                 Effects(
                     emptyList(),
                     listOf(
-                        Presentation.createForWidthAndHeight(WIDTH, HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
+                        Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
                         OverlayEffect(listOf(overlay)),
                     ),
                 ),
             )
             .build()
-        return exporter.export(listOf(item), outPath, TimelapseRenderer.OUTPUT_BITRATE, onProgress)
+        return exporter.export(listOf(item), outPath, TimelapseRenderer.bitrateFor(quality), onProgress)
     }
 
     companion object {
         const val WIDTH = 720
         const val HEIGHT = 1280
 
-        /** The template alone (transparent where the video shows), 720×1280. */
-        fun overlayBitmap(context: Context, template: VideoTemplate, content: TemplateContent): Bitmap {
-            val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-            TemplatePainter(context).draw(Canvas(bitmap), template, content, WIDTH.toFloat())
+        /** The template alone (transparent where the video shows), 720×1280 (or 1080×1920). */
+        fun overlayBitmap(
+            context: Context,
+            template: VideoTemplate,
+            content: TemplateContent,
+            quality: VideoQuality = VideoQuality.HD,
+        ): Bitmap {
+            val (width, height) = TimelapseRenderer.sizeFor(quality)
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            TemplatePainter(context).draw(Canvas(bitmap), template, content, width.toFloat())
             return bitmap
         }
     }

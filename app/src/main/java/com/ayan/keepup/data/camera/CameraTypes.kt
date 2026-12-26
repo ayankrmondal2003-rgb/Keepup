@@ -1,8 +1,20 @@
 package com.ayan.keepup.data.camera
 
-/** Which cameras this phone has. */
-data class CameraLenses(val hasFront: Boolean, val hasBack: Boolean) {
+/** Which cameras this phone has, and which of them can record 1080p. */
+data class CameraLenses(
+    val hasFront: Boolean,
+    val hasBack: Boolean,
+    val frontFhd: Boolean = false,
+    val backFhd: Boolean = false,
+) {
     val canSwitch: Boolean get() = hasFront && hasBack
+
+    /** Whether the camera that [front] picks records 1080p (the same lens [CameraSegmentRecorder.bind] uses). */
+    fun fhd(front: Boolean): Boolean = when {
+        front && hasFront -> frontFhd
+        !front && hasBack -> backFhd
+        else -> if (hasFront) frontFhd else backFhd
+    }
 }
 
 /** Why the camera can't be used, in terms the UI can explain to the user. */

@@ -35,6 +35,17 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `video quality starts at 720p and is remembered`() = runTest {
+        val file = File(folder.root, "settings.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }
+        val repo = DataStoreSettingsRepository(dataStore)
+
+        assertEquals(com.ayan.keepup.domain.model.VideoQuality.HD, repo.settings.first().videoQuality)
+        repo.setVideoQuality(com.ayan.keepup.domain.model.VideoQuality.FHD)
+        assertEquals(com.ayan.keepup.domain.model.VideoQuality.FHD, repo.settings.first().videoQuality)
+    }
+
+    @Test
     fun `the appearance starts dark and is remembered (light L1)`() = runTest {
         val file = File(folder.root, "settings.preferences_pb")
         val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope) { file }

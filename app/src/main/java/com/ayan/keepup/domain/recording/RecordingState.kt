@@ -2,6 +2,7 @@ package com.ayan.keepup.domain.recording
 
 import com.ayan.keepup.domain.model.InterruptionReason
 import com.ayan.keepup.domain.model.TimerPlan
+import com.ayan.keepup.domain.model.VideoQuality
 
 /** What the recording engine is doing right now. Screens observe this. */
 sealed interface RecordingState {
@@ -27,6 +28,8 @@ sealed interface RecordingState {
         val segmentCount: Int,
         /** The timer (Stopwatch, Countdown or Pomodoro) and where it is. */
         val timer: TimerStatus = TimerStatus(TimerPlan.Stopwatch),
+        /** The quality this session records at (fixed at Start, so every segment matches). */
+        val quality: VideoQuality = VideoQuality.HD,
     ) : RecordingState {
         /**
          * The live study timer: closed segments plus the one being written. When the

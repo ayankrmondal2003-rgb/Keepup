@@ -8,6 +8,7 @@ import android.util.Range
 import android.view.Surface
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
@@ -22,6 +23,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LiveData
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.recording.RecorderProblem
 import com.ayan.keepup.domain.recording.SegmentEvent
 import com.ayan.keepup.domain.recording.SegmentOutcome
@@ -39,7 +41,7 @@ import javax.inject.Singleton
 
 /**
  * Records segments with CameraX: a [VideoCapture] use case whose [Recorder] writes
- * one MP4 file per segment. 720p, **no audio** (we never call `withAudioEnabled()`,
+ * one MP4 file per segment. 720p, or 1080p when picked and the camera can; **no audio** (we never call `withAudioEnabled()`,
  * so no microphone permission is involved).
  *
  * The Record screen calls [bind] with its lifecycle and its PreviewView: CameraX then
@@ -72,13 +74,25 @@ class CameraSegmentRecorder @Inject constructor(
     /** Problems reported by the camera itself (in use by another app…); null when it is fine. */
     val cameraProblem: StateFlow<CameraProblem?> = _cameraProblem.asStateFlow()
 
-    /** Which cameras this phone has (for the camera switch). */
+    /** Which cameras this phone has (for the camera switch), and which record 1080p (for Video quality). */
     suspend fun lenses(): CameraLenses {
         val p = provider ?: ProcessCameraProvider.awaitInstance(context).also { provider = it }
+        val hasFront = p.hasCameraSafely(CameraSelector.DEFAULT_FRONT_CAMERA)
+        val hasBack = p.hasCameraSafely(CameraSelector.DEFAULT_BACK_CAMERA)
         return CameraLenses(
-            hasFront = p.hasCameraSafely(CameraSelector.DEFAULT_FRONT_CAMERA),
-            hasBack = p.hasCameraSafely(CameraSelector.DEFAULT_BACK_CAMERA),
-        )
+            hasFront = hasFront,
+            hasBack = hasBack,
+            frontFhd = hasFront && p.recordsFhd(CameraSelector.DEFAULT_FRONT_CAMERA),
+            backFhd = hasBack && p.recordsFhd(CameraSelector.DEFAULT_BACK_CAMERA),
+        ).also { Log.i(TAG, "Cameras: $it") }
+    }
+
+    /** Whether this camera records 1080p in ordinary (SDR) video, as CameraX reports it. */
+    private fun ProcessCameraProvider.recordsFhd(selector: CameraSelector): Boolean = try {
+        Recorder.getVideoCapabilities(getCameraInfo(selector)).isQualitySupported(Quality.FHD, DynamicRange.SDR)
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read video qualities", e)
+        false
     }
 
     /**
@@ -86,7 +100,13 @@ class CameraSegmentRecorder @Inject constructor(
      * [surfaceProvider] (a PreviewView), and video capture is ready for [startSegment].
      * Returns a problem if the camera can't be used at all. Must run on the main thread.
      */
-    suspend fun bind(lifecycleOwner: LifecycleOwner, useFrontCamera: Boolean, surfaceProvider: Preview.SurfaceProvider): CameraProblem? {
+    suspend fun bind(
+        lifecycleOwner: LifecycleOwner,
+        useFrontCamera: Boolean,
+        surfaceProvider: Preview.SurfaceProvider,
+        /** The quality in use: 1080p only when this camera can (the screen checks with [lenses]). */
+        quality: VideoQuality = VideoQuality.HD,
+    ): CameraProblem? {
         val p = provider ?: ProcessCameraProvider.awaitInstance(context).also { provider = it }
         val hasFront = p.hasCameraSafely(CameraSelector.DEFAULT_FRONT_CAMERA)
         val hasBack = p.hasCameraSafely(CameraSelector.DEFAULT_BACK_CAMERA)
@@ -100,13 +120,19 @@ class CameraSegmentRecorder @Inject constructor(
         // Start reading the phone's tilt now, so a reading is ready when Start is tapped.
         tilt.start()
 
+        val fhd = quality == VideoQuality.FHD
         val recorder = Recorder.Builder()
-            // 720p, or the closest the camera offers.
-            .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.higherQualityOrLowerThan(Quality.HD)))
+            // 720p, or the closest the camera offers (unchanged); 1080p only on cameras that list it,
+            // with 720p's rule as the fallback should the camera refuse it after all.
+            .setQualitySelector(
+                if (fhd) QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.FHD))
+                else QualitySelector.from(Quality.HD, FallbackStrategy.higherQualityOrLowerThan(Quality.HD)),
+            )
             // A desk barely moves, so a modest bitrate looks fine and keeps files small
             // (see the decision log for the measured size per 5 minutes).
-            .setTargetVideoEncodingBitRate(TARGET_BITRATE)
+            .setTargetVideoEncodingBitRate(if (fhd) TARGET_BITRATE_FHD else TARGET_BITRATE)
             .build()
+        Log.i(TAG, "Binding ${if (front) "front" else "rear"} camera at ${quality.label}")
         val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val capture = VideoCapture.Builder(recorder).apply {
             // CameraX writes this into each file as a "rotate by" tag, so players show it upright.
@@ -253,5 +279,6 @@ class CameraSegmentRecorder @Inject constructor(
         const val TILT_WAIT_MS = 500L
         const val TAG = "KeepupRecorder"
         const val TARGET_BITRATE = 2_000_000 // 2 Mbit/s (1.7 looked too soft)
+        const val TARGET_BITRATE_FHD = 4_500_000 // 1080p (the owner, 26 Dec 2026)
     }
 }

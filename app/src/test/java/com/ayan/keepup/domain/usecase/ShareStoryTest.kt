@@ -4,6 +4,7 @@ import com.ayan.keepup.domain.model.TemplateContent
 import com.ayan.keepup.domain.model.StoryFormat
 import com.ayan.keepup.domain.model.VideoTemplate
 import com.ayan.keepup.domain.model.StoryRequest
+import com.ayan.keepup.domain.repository.StoryMade
 import com.ayan.keepup.domain.repository.StoryMaker
 import com.ayan.keepup.testing.FakeRecordingFiles
 import com.ayan.keepup.testing.FakeTimeSource
@@ -23,9 +24,11 @@ class ShareStoryTest {
     private class FakeMaker : StoryMaker {
         val made = mutableListOf<String>()
         var failWith: Exception? = null
-        override suspend fun make(request: StoryRequest, outPath: String, onProgress: (Float) -> Unit) {
+        var fellBack = false
+        override suspend fun make(request: StoryRequest, outPath: String, onProgress: (Float) -> Unit): StoryMade {
             failWith?.let { throw it }
             made += outPath
+            return StoryMade(fellBackTo720 = fellBack)
         }
     }
 
@@ -38,6 +41,13 @@ class ShareStoryTest {
         content = TemplateContent("Evening study", "Study", "24 May", "2h 00m", "02:00:00", "02", "00", pauses = 2, breakMinutes = 8),
         sessionStartMillis = start,
     )
+
+    @Test
+    fun `a 1080p video made in 720p on this phone is still shared and says so`() = runTest {
+        maker.fellBack = true
+
+        assertEquals(ShareOutcome.Ready("/cache/shared/stoic_20261212_1410.mp4", in720 = true), share(request, zone))
+    }
 
     @Test
     fun `the shared video is made with a readable name and is not deleted straight away`() = runTest {

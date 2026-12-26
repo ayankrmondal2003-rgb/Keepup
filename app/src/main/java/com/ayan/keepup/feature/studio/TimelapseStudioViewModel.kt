@@ -136,6 +136,8 @@ sealed interface TimelapseStudioUiState {
         val quality: FocusQualityUi? = null,
         /** S2: the "Shared with followers" row; null while sharing is off in Settings (or signed out). */
         val sharing: StudioSharingUi? = null,
+        /** Under the clip: why a 1080p session's time-lapse is 720p; null when nothing to say. */
+        val timelapseNote: String? = null,
     ) : TimelapseStudioUiState
 }
 
@@ -164,7 +166,11 @@ data class StickerEditorUi(
 sealed interface ShareUi {
     data object Idle : ShareUi
     data class Making(val progress: Float) : ShareUi
-    data class Saved(val location: String) : ShareUi
+    /** [in720]: a 1080p session's video was made in 720p on this phone. */
+    data class Saved(val location: String, val in720: Boolean = false) : ShareUi
+
+    /** Shared, but a 1080p session's video had to be made in 720p on this phone. */
+    data object SharedIn720 : ShareUi
     /** Android 8–9: the screen should ask for the storage permission. */
     data object NeedsPermission : ShareUi
     data object PermissionDenied : ShareUi
@@ -341,24 +347,25 @@ class TimelapseStudioViewModel @Inject constructor(
             quality = FocusQuality.score(session, stats)?.let { q ->
                 FocusQualityUi(q.score.toString(), q.words, qualityDetail(q.cameraPercent, stats.pauses, session.wasInterrupted))
             },
+            timelapseNote = timelapseNote(media.timelapseStatus, media.timelapseError),
         )
     }
 
     fun pickTemplate(template: VideoTemplate) {
         savedState[KEY_TEMPLATE] = template.name
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle // a new look isn't saved yet
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle // a new look isn't saved yet
         appScope.launch { sessions.getSession(sessionId)?.let { sessions.updateMedia(sessionId, it.media.copy(template = template)) } }
     }
 
     fun pickPostTemplate(template: PostTemplate) {
         savedState[KEY_POST_TEMPLATE] = template.name
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
         appScope.launch { sessions.getSession(sessionId)?.let { sessions.updateMedia(sessionId, it.media.copy(postTemplate = template)) } }
     }
 
     fun pickTab(tab: StudioTab) {
         savedState[KEY_TAB] = tab.name
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
     }
 
     /**
@@ -464,7 +471,7 @@ class TimelapseStudioViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, StickerLayout.DEFAULT to StickerInk.Light)
 
     fun pickStickerLayout(layout: StickerLayout) {
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
         if (layout == StickerLayout.Milestone) {
             savedState[KEY_MILESTONE] = milestonePick.value?.takeIf { key -> milestones.value.any { it.key == key } }
                 ?: milestones.value.firstOrNull()?.key
@@ -475,7 +482,7 @@ class TimelapseStudioViewModel @Inject constructor(
     }
 
     fun pickStickerInk(ink: StickerInk) {
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
         appScope.launch {
             val stored = settings.settings.first().stickerLayout.takeIf { it != StickerLayout.Milestone } ?: StickerLayout.DEFAULT
             settings.setSticker(stored, ink)
@@ -522,18 +529,18 @@ class TimelapseStudioViewModel @Inject constructor(
 
     /** The user's own title (T3); blank brings back the automatic one. */
     fun setTitle(title: String) {
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
         appScope.launch { review.setTitle(sessionId, title, zone) }
     }
 
     /** The session's note (T3); blank removes it. */
     fun setNote(note: String) {
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
         appScope.launch { review.setNote(sessionId, note) }
     }
 
     fun pickCategory(category: String) {
-        if (_share.value is ShareUi.Saved) _share.value = ShareUi.Idle
+        if (_share.value is ShareUi.Saved || _share.value == ShareUi.SharedIn720) _share.value = ShareUi.Idle
         appScope.launch { review.setCategory(sessionId, category) }
     }
 
@@ -574,7 +581,7 @@ class TimelapseStudioViewModel @Inject constructor(
             _share.value = ShareUi.Making(0f)
             when (val outcome = shareStory(request, zone) { p -> _share.value = ShareUi.Making(p) }) {
                 is ShareOutcome.Ready -> {
-                    _share.value = ShareUi.Idle
+                    _share.value = if (outcome.in720) ShareUi.SharedIn720 else ShareUi.Idle
                     _shareIntents.send(shareIntents.forFile(outcome.path, target))
                 }
                 ShareOutcome.Failed -> _share.value = ShareUi.Failed
@@ -607,7 +614,7 @@ class TimelapseStudioViewModel @Inject constructor(
         shareJob = viewModelScope.launch {
             _share.value = ShareUi.Making(0f)
             _share.value = when (val outcome = saveStory(request, zone) { p -> _share.value = ShareUi.Making(p) }) {
-                is SaveOutcome.Saved -> ShareUi.Saved(outcome.location)
+                is SaveOutcome.Saved -> ShareUi.Saved(outcome.location, outcome.in720)
                 SaveOutcome.NeedsPermission -> ShareUi.NeedsPermission
                 SaveOutcome.Failed -> ShareUi.Failed
             }

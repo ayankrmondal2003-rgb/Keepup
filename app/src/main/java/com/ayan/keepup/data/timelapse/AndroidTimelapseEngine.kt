@@ -3,7 +3,9 @@ package com.ayan.keepup.data.timelapse
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.util.Log
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.repository.TimelapseEngine
+import com.ayan.keepup.domain.repository.TimelapseMade
 import com.ayan.keepup.domain.usecase.TimelapseMethod
 import com.ayan.keepup.domain.usecase.TimelapsePlanner
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,27 +25,36 @@ class AndroidTimelapseEngine @Inject constructor(
     private val renderer: TimelapseRenderer,
 ) : TimelapseEngine {
 
-    override suspend fun render(videoPaths: List<String>, targetSeconds: Int, outPath: String, onProgress: (Float) -> Unit) {
+    override suspend fun render(
+        videoPaths: List<String>,
+        targetSeconds: Int,
+        outPath: String,
+        allowFhd: Boolean,
+        onProgress: (Float) -> Unit,
+    ): TimelapseMade {
         val inputs = withContext(Dispatchers.IO) {
             videoPaths.mapNotNull { path -> durationOf(path)?.let { KeyframeSampler.Input(path, it) } }
         }
         check(inputs.isNotEmpty()) { "no playable video" }
+        // A session records in one quality (fixed at Start), so the first segment tells.
+        val source = withContext(Dispatchers.IO) { TimelapseRenderer.qualityOf(inputs.first().path) }
+        val wanted = if (source == VideoQuality.FHD && allowFhd) VideoQuality.FHD else VideoQuality.HD
         val tmp = File("$outPath.tmp")
         val work = File(context.cacheDir, "timelapse")
         try {
             tmp.delete()
-            try {
-                renderer.render(inputs, targetSeconds, tmp.path, work, onProgress = onProgress)
+            val made = try {
+                attempt(inputs, targetSeconds, tmp, work, wanted, onProgress)
+                wanted
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The quick keyframe method can fail on odd files (e.g. segments encoded
-                // differently): fall back once to the slower decode-everything method.
-                val plan = TimelapsePlanner.plan(inputs.sumOf { it.durationMs }, targetSeconds)
-                if (plan?.method != TimelapseMethod.KEYFRAMES) throw e
-                Log.w(TAG, "keyframe method failed, decoding everything instead", e)
+                // A phone whose encoder can't make 1080p here: make it in 720p instead of failing.
+                if (wanted == VideoQuality.HD) throw e
+                Log.w(TAG, "1080p time-lapse failed, making it in 720p", e)
                 tmp.delete()
-                renderer.render(inputs, targetSeconds, tmp.path, work, TimelapseMethod.REENCODE_ALL, onProgress)
+                attempt(inputs, targetSeconds, tmp, work, VideoQuality.HD, onProgress)
+                VideoQuality.HD
             }
             withContext(Dispatchers.IO) {
                 check(tmp.length() > 0) { "the time-lapse came out empty" }
@@ -53,8 +64,33 @@ class AndroidTimelapseEngine @Inject constructor(
                     check(tmp.renameTo(out)) { "couldn't save the time-lapse" }
                 }
             }
+            return TimelapseMade(source, made)
         } finally {
             tmp.delete()
+        }
+    }
+
+    /** One quality: the planned method, and once more decoding everything if the quick keyframe method fails. */
+    private suspend fun attempt(
+        inputs: List<KeyframeSampler.Input>,
+        targetSeconds: Int,
+        tmp: File,
+        work: File,
+        quality: VideoQuality,
+        onProgress: (Float) -> Unit,
+    ) {
+        try {
+            renderer.render(inputs, targetSeconds, tmp.path, work, quality = quality, onProgress = onProgress)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The quick keyframe method can fail on odd files (e.g. segments encoded
+            // differently): fall back once to the slower decode-everything method.
+            val plan = TimelapsePlanner.plan(inputs.sumOf { it.durationMs }, targetSeconds)
+            if (plan?.method != TimelapseMethod.KEYFRAMES) throw e
+            Log.w(TAG, "keyframe method failed, decoding everything instead", e)
+            tmp.delete()
+            renderer.render(inputs, targetSeconds, tmp.path, work, TimelapseMethod.REENCODE_ALL, quality, onProgress)
         }
     }
 

@@ -5,6 +5,7 @@ import com.ayan.keepup.domain.model.JourneyStamp
 import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.TemplateContent
 import com.ayan.keepup.domain.model.TimelapseStatus
+import com.ayan.keepup.domain.usecase.MakeTimelapse
 import com.ayan.keepup.domain.usecase.TimelapsePlanner
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -135,6 +136,17 @@ fun templateContent(
 
 /** The pill next to the title: "18s clip" (the time-lapse's real length). */
 fun clipLabel(seconds: Int): String = "${seconds}s clip"
+
+/** Under the clip when a 1080p session's time-lapse was made in 720p (the reason is kept by MakeTimelapse). */
+fun timelapseNote(status: TimelapseStatus, note: String?): String? = when {
+    status != TimelapseStatus.DONE -> null
+    note == MakeTimelapse.MADE_720_FOR_SPACE -> "Made in 720p to save space."
+    note == MakeTimelapse.MADE_720_AFTER_FAILURE -> MADE_IN_720_LINE
+    else -> null
+}
+
+/** A 1080p session's video or time-lapse that this phone could only make in 720p. */
+const val MADE_IN_720_LINE = "Made in 720p: this phone couldn't make it in 1080p."
 
 /** Under the pauses in the studio's numbers: "Pause" for one (drawing 04c), else "Pauses". */
 fun pausesLabel(pauses: Int): String = if (pauses == 1) "Pause" else "Pauses"

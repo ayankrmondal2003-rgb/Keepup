@@ -4,6 +4,7 @@ import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.domain.model.StoryRequest
 import com.ayan.keepup.domain.repository.Gallery
 import com.ayan.keepup.domain.repository.RecordingFiles
+import com.ayan.keepup.domain.repository.StoryMade
 import com.ayan.keepup.domain.repository.StoryMaker
 import java.time.Instant
 import java.time.ZoneId
@@ -13,8 +14,11 @@ import kotlinx.coroutines.CancellationException
 
 /** How saving to the gallery went. */
 sealed interface SaveOutcome {
-    /** Saved; [location] is where to find it, e.g. "Movies/Stoic". */
-    data class Saved(val location: String) : SaveOutcome
+    /**
+     * Saved; [location] is where to find it, e.g. "Movies/Stoic". [in720] when a 1080p session's
+     * video had to be made in 720p on this phone.
+     */
+    data class Saved(val location: String, val in720: Boolean = false) : SaveOutcome
 
     /** Android 8–9 without the storage permission: ask for it first. */
     data object NeedsPermission : SaveOutcome
@@ -33,10 +37,13 @@ class SaveStory @Inject constructor(
     private val files: RecordingFiles,
     private val logger: AppLogger,
 ) {
-    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): SaveOutcome =
-        saveFile(request.sessionId, request.sessionStartMillis, request.format.extension, zone) { temp ->
-            maker.make(request, temp, onProgress)
+    suspend operator fun invoke(request: StoryRequest, zone: ZoneId, onProgress: (Float) -> Unit = {}): SaveOutcome {
+        var made = StoryMade()
+        val outcome = saveFile(request.sessionId, request.sessionStartMillis, request.format.extension, zone) { temp ->
+            made = maker.make(request, temp, onProgress)
         }
+        return if (outcome is SaveOutcome.Saved && made.fellBackTo720) outcome.copy(in720 = true) else outcome
+    }
 
     /**
      * The same for anything made for a session (stickers too): [make] writes the file at the path

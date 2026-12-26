@@ -124,7 +124,7 @@ private fun CameraSession(
     }
     var retries by remember { mutableIntStateOf(0) }
     // (Re-)bind when the screen opens, the camera is switched, or after "Try again".
-    LaunchedEffect(settings.useFrontCamera, retries) { viewModel.bindCamera(lifecycleOwner, previewView.surfaceProvider) }
+    LaunchedEffect(settings.useFrontCamera, settings.videoQuality, retries) { viewModel.bindCamera(lifecycleOwner, previewView.surfaceProvider) }
 
     // Leaving the app (home button, another app on top) pauses: the current segment is
     // closed cleanly and Resume is offered on return. No foreground service yet.
@@ -205,7 +205,9 @@ private fun CameraSession(
             active?.isPaused == true -> RecordPhase.Paused
             else -> RecordPhase.Recording
         },
-        cameraLabel = "${if (settings.useFrontCamera) "Front" else "Rear"} camera · 720p",
+        // The quality really in use: the session's own, else the choice where this camera can record it.
+        cameraLabel = "${if (settings.useFrontCamera) "Front" else "Rear"} camera · " +
+            (active?.quality ?: qualityInUse(settings.videoQuality, lenses, settings.useFrontCamera)).label,
         canSwitchCamera = lenses?.canSwitch == true,
         timer = settings.timer,
         soundChoice = settings.ambientSound,
@@ -308,6 +310,10 @@ private fun CameraSession(
                     timer = settings.timer,
                     sound = settings.ambientSound,
                     timerEditable = active == null,
+                    // Before recording only, and once the camera's abilities are known.
+                    quality = lenses?.takeIf { active == null }?.let {
+                        VideoQualityUi(settings.videoQuality, fhdOnThisCamera = it.fhd(settings.useFrontCamera))
+                    },
                 ),
                 RecordPreferencesActions(
                     onDoNotDisturb = viewModel::setDoNotDisturb,
@@ -316,6 +322,7 @@ private fun CameraSession(
                     onTimerMode = viewModel::selectTimer,
                     onTimerField = viewModel::cycleTimerValue,
                     onSound = viewModel::selectSound,
+                    onQuality = viewModel::selectVideoQuality,
                     onDone = { sheetOpen = false },
                 ),
             )
@@ -399,8 +406,11 @@ private fun startProblemText(problem: StartProblem): String = when (problem) {
         CameraProblem.DISABLED -> "The camera is turned off on this phone right now."
         CameraProblem.UNAVAILABLE -> "The camera couldn't be opened."
     }
-    is StartProblem.LowStorage ->
+    is StartProblem.LowStorage -> if (problem.forFhd) {
+        "Only ${problem.freeMb} MB free: not enough for 1080p. Pick 720p in Options, or free up some space."
+    } else {
         "Only ${problem.freeMb} MB free. Free up some space so the recording has room, then try again."
+    }
     StartProblem.SessionEnded -> "This session ended when the app closed. Its time is saved."
 }
 

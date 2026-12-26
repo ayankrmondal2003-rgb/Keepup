@@ -123,6 +123,20 @@ class StudioTextTest {
 }
 
 /** Phase 4 T8: the studio's focus quality card. */
+class TimelapseNoteTest {
+    @Test
+    fun `a 1080p session's 720p time-lapse says why, and only once it is done`() {
+        assertEquals("Made in 720p to save space.", timelapseNote(TimelapseStatus.DONE, com.ayan.keepup.domain.usecase.MakeTimelapse.MADE_720_FOR_SPACE))
+        assertEquals(
+            "Made in 720p: this phone couldn't make it in 1080p.",
+            timelapseNote(TimelapseStatus.DONE, com.ayan.keepup.domain.usecase.MakeTimelapse.MADE_720_AFTER_FAILURE),
+        )
+        assertEquals(null, timelapseNote(TimelapseStatus.DONE, null))
+        // A failure's reason is shown with "Try again", never here.
+        assertEquals(null, timelapseNote(TimelapseStatus.FAILED, "low storage"))
+    }
+}
+
 class FocusQualityTextTest {
     @Test
     fun `facts only, never blame`() {

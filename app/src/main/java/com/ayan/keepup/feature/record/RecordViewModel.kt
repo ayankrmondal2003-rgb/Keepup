@@ -39,12 +39,32 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import android.util.Log
 import javax.inject.Inject
+import com.ayan.keepup.domain.model.VideoQuality
+
+/**
+ * What a session would record at: the stored choice, but 1080p only when the picked camera can
+ * ([lenses] unknown yet = 720p, as before).
+ */
+fun qualityInUse(chosen: VideoQuality, lenses: CameraLenses?, front: Boolean): VideoQuality =
+    if (chosen == VideoQuality.FHD && lenses?.fhd(front) == true) VideoQuality.FHD else VideoQuality.HD
+
+/**
+ * The quality to record at when Start is tapped: [wanted] (what the screen shows) once the camera is
+ * bound at it, waiting up to [waitMs] for a re-bind on its way; else whatever the camera is bound at,
+ * so a session never asks for a quality the camera isn't set up for (720p when it isn't bound at all).
+ */
+suspend fun awaitBoundQuality(wanted: VideoQuality, bound: StateFlow<VideoQuality?>, waitMs: Long): VideoQuality =
+    if (bound.value == wanted) wanted
+    else withTimeoutOrNull(waitMs) { bound.first { it == wanted } } ?: bound.value ?: VideoQuality.HD
 
 /** Why the Record screen can't show the camera or start, explained on the screen. */
 sealed interface StartProblem {
     data class Camera(val problem: CameraProblem) : StartProblem
-    data class LowStorage(val freeMb: Long) : StartProblem
+    /** [forFhd]: there would be room in 720p, just not in 1080p. */
+    data class LowStorage(val freeMb: Long, val forFhd: Boolean = false) : StartProblem
 
     /** The app was closed during the session and Android reopened this screen. */
     data object SessionEnded : StartProblem
@@ -159,7 +179,14 @@ class RecordViewModel @Inject constructor(
         // after Stop) is kept as it is: its time already counts.
         if (manager.state.value is RecordingState.Finished) manager.handOffFinished()
 
-        val problem = camera.bind(lifecycleOwner, settings.settings.first().useFrontCamera, surfaceProvider)
+        val current = settings.settings.first()
+        // A running session keeps its own quality (fixed at Start), so every segment matches.
+        val quality = (manager.state.value as? RecordingState.Active)?.quality
+            ?: qualityInUse(current.videoQuality, _lenses.value, current.useFrontCamera)
+        // One line per bind, so a camera restart can be traced: what was stored, what the camera can, what it got.
+        Log.i(TAG, "bind: stored ${current.videoQuality.label}, ${if (current.useFrontCamera) "front" else "rear"}, lenses ${_lenses.value}, session ${(manager.state.value as? RecordingState.Active)?.quality?.label ?: "none"} -> ${quality.label}")
+        val problem = camera.bind(lifecycleOwner, current.useFrontCamera, surfaceProvider, quality)
+        _boundQuality.value = if (problem == null) quality else null
         _startProblem.value = problem?.let(StartProblem::Camera)
 
         // The app was closed while this screen was recording and Android brought it back
@@ -169,7 +196,10 @@ class RecordViewModel @Inject constructor(
         }
     }
 
-    fun releaseCamera() = camera.unbind()
+    fun releaseCamera() {
+        _boundQuality.value = null
+        camera.unbind()
+    }
 
     /** Front ↔ rear, before recording starts. The screen re-binds when the setting changes. */
     fun switchCamera() {
@@ -190,10 +220,18 @@ class RecordViewModel @Inject constructor(
                 // The category is picked after recording (Time-lapse studio, R5); until then
                 // the session gets the last-used one.
                 val subject = current.lastSubject ?: DEFAULT_SUBJECT
-                when (val result = manager.start(subject, intention = null, current.timer.toPlan())) {
+                // Record at the quality the screen shows. Should the camera be bound at another one
+                // just now (a re-bind on its way), wait a moment for the right one.
+                val wanted = qualityInUse(current.videoQuality, _lenses.value, current.useFrontCamera)
+                val quality = awaitBoundQuality(wanted, _boundQuality, BIND_WAIT_MS)
+                if (quality != wanted) Log.w(TAG, "start: camera bound at ${quality.label}, not ${wanted.label}")
+                when (val result = manager.start(subject, intention = null, current.timer.toPlan(), quality)) {
                     is StartResult.Started -> savedState[KEY_STARTED] = true
                     is StartResult.AlreadyRunning -> Unit
-                    is StartResult.LowStorage -> _startProblem.value = StartProblem.LowStorage(result.freeBytes / (1024 * 1024))
+                    is StartResult.LowStorage -> _startProblem.value = StartProblem.LowStorage(
+                        result.freeBytes / (1024 * 1024),
+                        forFhd = quality == VideoQuality.FHD && result.freeBytes >= VideoQuality.HD.minFreeBytesToStart,
+                    )
                 }
             } finally {
                 starting = false
@@ -299,6 +337,16 @@ class RecordViewModel @Inject constructor(
         viewModelScope.launch { settings.setTimer(change(userSettings.value.timer)) }
     }
 
+    /** The quality the camera is bound at now (what Start records). */
+    /** The quality the camera is bound at now; null while it isn't bound (or binding failed). */
+    private val _boundQuality = MutableStateFlow<VideoQuality?>(null)
+
+    /** 720p / 1080p, before recording only; the screen re-binds the camera when it changes. */
+    fun selectVideoQuality(quality: VideoQuality) {
+        if (manager.state.value is RecordingState.Active) return
+        viewModelScope.launch { settings.setVideoQuality(quality) }
+    }
+
     /** Can change during a session too: the sound follows the setting at once. */
     fun selectSound(sound: AmbientSound) {
         _soundMuted.value = false
@@ -311,5 +359,9 @@ class RecordViewModel @Inject constructor(
         const val KEY_DND_SHEET = "doNotDisturbSheet"
         const val KEY_LOCK_SHEET = "lockModeSheet"
         const val DEFAULT_SUBJECT = "Study"
+        const val TAG = "KeepupRecord"
+
+        /** How long Start waits for the camera to be bound at the quality the screen shows. */
+        const val BIND_WAIT_MS = 2_000L
     }
 }

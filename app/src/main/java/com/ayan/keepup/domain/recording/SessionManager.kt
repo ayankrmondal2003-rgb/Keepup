@@ -7,6 +7,7 @@ import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.InterruptionReason
 import com.ayan.keepup.domain.model.ProductivitySession
 import com.ayan.keepup.domain.model.RecordingSegment
+import com.ayan.keepup.domain.model.VideoQuality
 import com.ayan.keepup.domain.model.SessionEvent
 import com.ayan.keepup.domain.model.SessionEventType
 import com.ayan.keepup.domain.model.SessionStatus
@@ -81,7 +82,13 @@ class SessionManager @Inject constructor(
     /** Moments to mark with a soft vibration (break starts/ends, the session completes). */
     val cues: SharedFlow<TimerCue> = _cues.asSharedFlow()
 
-    private class LiveSession(val sessionId: Long, val subject: String, val intention: String?, val timer: TimerPlan) {
+    private class LiveSession(
+        val sessionId: Long,
+        val subject: String,
+        val intention: String?,
+        val timer: TimerPlan,
+        val quality: VideoQuality,
+    ) {
         var phase = RecordingPhase.STARTING
         var pauseReason: PauseReason? = null
         var problem: RecordingProblem? = null
@@ -146,7 +153,13 @@ class SessionManager @Inject constructor(
      * Starts a session with [timer] (Stopwatch if not given). The camera must already be
      * bound. Credited time works the same with every timer.
      */
-    suspend fun start(subject: String, intention: String?, timer: TimerPlan = TimerPlan.Stopwatch): StartResult {
+    suspend fun start(
+        subject: String,
+        intention: String?,
+        timer: TimerPlan = TimerPlan.Stopwatch,
+        /** The quality the camera is bound at; 1080p needs more free space ([VideoQuality]). */
+        quality: VideoQuality = VideoQuality.HD,
+    ): StartResult {
         // Recovery must finish first, or it could mistake this new session for a dead one.
         recovery.start()
         recovery.await()
@@ -154,7 +167,7 @@ class SessionManager @Inject constructor(
             live?.let { return@withLock StartResult.AlreadyRunning(it.sessionId) }
 
             val free = files.freeBytes()
-            if (free < MIN_FREE_BYTES_TO_START) {
+            if (free < quality.minFreeBytesToStart) {
                 log.warn(TAG, "Not starting: only ${free / MB} MB free")
                 return@withLock StartResult.LowStorage(free)
             }
@@ -162,8 +175,8 @@ class SessionManager @Inject constructor(
             val id = sessions.createSession(
                 ProductivitySession(subject = subject, startTimeMillis = time.currentTimeMillis(), intention = intention),
             )
-            logEvent(id, SessionEventType.SESSION_STARTED, "free=${free / MB}MB timer=$timer")
-            live = LiveSession(id, subject, intention, timer)
+            logEvent(id, SessionEventType.SESSION_STARTED, "free=${free / MB}MB timer=$timer quality=${quality.label}")
+            live = LiveSession(id, subject, intention, timer, quality)
             startStorageWatch(id)
             // Every session can have timed breaks (the break menu), so the timer always runs.
             startTimerWatch(id)
@@ -276,7 +289,7 @@ class SessionManager @Inject constructor(
     private suspend fun startSegmentLocked() {
         val s = live ?: return
         val free = files.freeBytes()
-        if (free < MIN_FREE_BYTES_TO_CONTINUE) {
+        if (free < s.quality.minFreeBytesToContinue) {
             logEvent(s.sessionId, SessionEventType.LOW_STORAGE, "free=${free / MB}MB")
             finishLocked(InterruptionReason.LOW_STORAGE)
             return
@@ -474,7 +487,7 @@ class SessionManager @Inject constructor(
                     val s = live ?: return@withLock
                     if (s.sessionId != sessionId) return@withLock
                     val free = files.freeBytes()
-                    if (free < MIN_FREE_BYTES_TO_CONTINUE) {
+                    if (free < s.quality.minFreeBytesToContinue) {
                         logEvent(sessionId, SessionEventType.LOW_STORAGE, "free=${free / MB}MB")
                         stopLocked(InterruptionReason.LOW_STORAGE)
                     }
@@ -581,6 +594,7 @@ class SessionManager @Inject constructor(
             problem = s.problem,
             segmentCount = s.segmentCount,
             timer = TimerStatus(s.timer, s.round, s.breakKind, s.breakEndsAt, s.breakComplete, s.allRoundsDone),
+            quality = s.quality,
         )
     }
 
@@ -599,11 +613,11 @@ class SessionManager @Inject constructor(
         /** A new file every 5 minutes (decision log). */
         const val SEGMENT_LENGTH_MS = 5 * 60 * 1000L
 
-        /** About 2 hours of 720p video at our bitrate. */
-        const val MIN_FREE_BYTES_TO_START = 500 * MB
+        /** About 2 hours of 720p video at our bitrate (1080p: [VideoQuality.FHD]'s limits). */
+        val MIN_FREE_BYTES_TO_START = VideoQuality.HD.minFreeBytesToStart
 
         /** Below this we stop safely rather than risk filling the phone. */
-        const val MIN_FREE_BYTES_TO_CONTINUE = 200 * MB
+        val MIN_FREE_BYTES_TO_CONTINUE = VideoQuality.HD.minFreeBytesToContinue
         const val STORAGE_CHECK_INTERVAL_MS = 30_000L
 
         /** After this many failed segments in a row, pause and tell the user instead of retrying. */

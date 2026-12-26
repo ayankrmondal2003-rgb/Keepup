@@ -5,8 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.res.ResourcesCompat
-import com.ayan.keepup.R
 import com.ayan.keepup.core.designsystem.theme.ShareColors
 import com.ayan.keepup.domain.model.DayGrid
 import com.ayan.keepup.domain.model.RecapCard
@@ -20,7 +18,10 @@ import kotlin.math.ceil
  * 520, clear of what Instagram draws over the top and bottom of a story.
  */
 class RecapPainter(context: Context) {
-    private val inter: Typeface = requireNotNull(ResourcesCompat.getFont(context, R.font.inter))
+    private val appContext = context.applicationContext
+
+    /** Inter at [weight], made once for the app ([InterFaces]: a new weight on the paint each time leaked memory). */
+    private fun inter(weight: Int): Typeface = InterFaces.at(appContext, weight)
 
     /** Draws [card] into a canvas [width] px wide (and 16/9 of that tall). */
     fun draw(canvas: Canvas, card: RecapCard, width: Float) {
@@ -352,7 +353,7 @@ class RecapPainter(context: Context) {
 
     private fun setUp(size: Float, weight: Int, tracking: Float) {
         textPaint.textSize = size
-        textPaint.fontVariationSettings = "'wght' $weight, 'opsz' 14"
+        textPaint.typeface = inter(weight)
         textPaint.letterSpacing = tracking / size
     }
 
@@ -376,7 +377,7 @@ class RecapPainter(context: Context) {
         val logo = (if (dark) ShareColors.White else ShareColors.Green).toArgb()
     }
 
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = inter(400) }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 

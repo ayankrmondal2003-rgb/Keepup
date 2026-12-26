@@ -413,6 +413,19 @@ internal fun StudioContent(
                     side = { i, m -> StickerStage(postPhoto, layouts[i], stickerInk, stickerContent, m) },
                 ) { m -> StickerStage(postPhoto, stickerLayout, stickerInk, stickerContent, m) }
             }
+            // Under the clip (video and photo post come from it): why a 1080p session's clip is 720p.
+            state.timelapseNote?.takeIf { state.tab != StudioTab.Sticker }?.let { note ->
+                Text(
+                    note,
+                    style = StoicType.Label,
+                    color = StoicColors.Soft,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = StoicSpacing.ScreenHorizontal)
+                        .padding(top = 10.dp),
+                )
+            }
             Column(Modifier.padding(horizontal = StoicSpacing.ScreenHorizontal)) {
                 // The chips sit in 48 dp touch areas, so the drawn gaps are 2 dp smaller here.
                 Spacer(Modifier.height(6.dp))
@@ -457,7 +470,9 @@ internal fun StudioContent(
                 Spacer(Modifier.height(12.dp))
                 DiscardLink(onDiscard, Modifier.align(Alignment.CenterHorizontally))
                 // Room for the Share row (and its message) at the bottom.
-                Spacer(Modifier.height(actionsBottom + 56.dp + 32.dp + if (message != null) 25.dp else 0.dp))
+                // Room for the line above the buttons: 25 dp, and 17 more for its second line.
+                val messageSpace = if (message == null) 0.dp else 25.dp + 17.dp * message.count { it == '\n' }
+                Spacer(Modifier.height(actionsBottom + 56.dp + 32.dp + messageSpace))
             }
         }
 
@@ -850,7 +865,8 @@ private fun DiscardLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
 internal fun shareMessage(share: ShareUi): String? = when (share) {
     ShareUi.Idle, ShareUi.NeedsPermission -> null
     is ShareUi.Making -> "Making it… ${(share.progress * 100).toInt()}% · keep Stoic open"
-    is ShareUi.Saved -> "Saved to ${share.location} ✓"
+    is ShareUi.Saved -> if (share.in720) "Saved to ${share.location} ✓\n$MADE_IN_720_LINE" else "Saved to ${share.location} ✓"
+    ShareUi.SharedIn720 -> MADE_IN_720_LINE
     ShareUi.PermissionDenied -> "Stoic needs storage access to save into your gallery."
     ShareUi.Failed -> "Couldn't make the video. Please try again."
 }

@@ -17,6 +17,8 @@ import com.ayan.keepup.domain.model.AmbientSound
 import com.ayan.keepup.domain.model.TimerMode
 import com.ayan.keepup.domain.model.TimerPlan
 import com.ayan.keepup.domain.model.TimerSettings
+import com.ayan.keepup.domain.model.VideoQuality
+import com.ayan.keepup.feature.record.VideoQualityUi
 import com.ayan.keepup.domain.recording.BreakKind
 import com.ayan.keepup.domain.recording.PauseReason
 import com.ayan.keepup.domain.recording.RecordingPhase
@@ -43,7 +45,7 @@ import com.ayan.keepup.feature.record.recordHeading
  * live camera, so stills never show the person in front of the phone. Made-up sessions, never
  * the app's own.
  *   adb shell am start -S -n com.ayan.keepup/.debug.RecordStillActivity --es show <state>
- * States: ready, readycountdown, readystopwatch, prefs, prefscountdown, prefsstopwatch, prefssession,
+ * States: ready, readycountdown, readystopwatch, readyfhd, prefs, prefscountdown, prefsstopwatch, prefssession, prefsquality, prefsquality720, prefsnofhd,
  * prefsold, session, stopwatch, countdown, paused, away, problem, soundoff, saving, resting,
  * restingbreak, breaksheet, break, shortbreak, longbreak, complete, dnd, dndpinned, lock,
  * permission, lowstorage.
@@ -117,6 +119,15 @@ private fun Still(show: String) {
         }
         "prefsstopwatch" -> Screen(ready) { Prefs(prefsUi.copy(timer = TimerSettings(), sound = AmbientSound.Silence)) }
         "prefssession" -> Screen(inSession(round2)) { Prefs(prefsUi.copy(timerEditable = false)) }
+        // Video quality (not drawn, for the owner's stills): 720p, 1080p, a camera without 1080p.
+        "prefsquality" -> Screen(ready.copy(cameraLabel = "Rear camera · 1080p")) {
+            Prefs(prefsUi.copy(quality = VideoQualityUi(VideoQuality.FHD, fhdOnThisCamera = true)))
+        }
+        "prefsquality720" -> Screen(ready) { Prefs(prefsUi.copy(quality = VideoQualityUi(VideoQuality.HD, fhdOnThisCamera = true))) }
+        "prefsnofhd" -> Screen(ready.copy(cameraLabel = "Front camera · 720p")) {
+            Prefs(prefsUi.copy(quality = VideoQualityUi(VideoQuality.FHD, fhdOnThisCamera = false)))
+        }
+        "readyfhd" -> Screen(ready.copy(cameraLabel = "Rear camera · 1080p"))
         "prefsold" -> Screen(ready) {
             Prefs(prefsUi.copy(doNotDisturb = doNotDisturbRow(supported = false, wanted = false, accessGranted = false)))
         }
