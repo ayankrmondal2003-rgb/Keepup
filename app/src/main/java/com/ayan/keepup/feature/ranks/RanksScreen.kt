@@ -66,6 +66,7 @@ import com.ayan.keepup.core.designsystem.component.stoic.ScreenHeader
 import com.ayan.keepup.core.designsystem.component.stoic.SectionHeading
 import com.ayan.keepup.core.designsystem.component.stoic.SegmentedChips
 import com.ayan.keepup.core.designsystem.component.stoic.StoicAvatar
+import com.ayan.keepup.core.designsystem.component.stoic.LiveDot
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButton
 import com.ayan.keepup.core.designsystem.component.stoic.StoicButtonColor
 import com.ayan.keepup.core.designsystem.component.stoic.StoicCard
@@ -383,27 +384,6 @@ private fun GroupCard(group: Group, week: String, focusing: List<FocusingFace>, 
 }
 
 private const val MAX_FACES = 4
-
-/**
- * The sage dot with its soft ring: someone is focusing now. The ring breathes (README 9): it
- * swells from 2 to 4 dp and back every 1.8 s; with animations off it stays at the drawn 4 dp.
- */
-@Composable
-private fun LiveDot() {
-    val colors = StoicColors.current
-    val breath = rememberBreath()
-    Box(
-        Modifier
-            .size(8.dp)
-            // Its own layer: each breath redraws only the dot, not the whole page.
-            .graphicsLayer()
-            .drawBehind {
-                val b = breath.value
-                drawCircle(colors.LiveDotRing, radius = size.minDimension / 2 + (2f + 2f * b).dp.toPx(), alpha = 0.6f + 0.4f * b)
-                drawCircle(colors.LiveDot)
-            },
-    )
-}
 
 /** A face under "2 focusing now": picture with a sage ring, name, "3h 40m today"; others open the member card. */
 @Composable

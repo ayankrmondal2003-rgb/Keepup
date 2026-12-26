@@ -374,6 +374,12 @@ enum class KitIcon(val grid: Float, vararg val paths: String) {
     Pencil(24f, "M5 19L5.9 15.2L15.7 5.4L18.6 8.3L8.8 18.1Z"),
     Freeze(24f, "M12 3.5V20.5M4.6 7.75L19.4 16.25M19.4 7.75L4.6 16.25M9.5 4.8L12 7L14.5 4.8M9.5 19.2L12 17L14.5 19.2"),
     Flag(18f, "M4.5 15.75V2.25M4.5 3H13.5L11.25 6.375L13.5 9.75H4.5"),
+    /** Two people (the kit's "ranks"; sign-in's "What friends see"). */
+    People(
+        18f,
+        "M12 3.75A2.25 2.25 0 0 1 12 8.25M1.5 15V13.5A3.75 3.75 0 0 1 5.25 9.75H6.75A3.75 3.75 0 0 1 10.5 13.5V15" +
+            "M12.75 9.75A3.75 3.75 0 0 1 16.5 13.5V15M6 3A2.25 2.25 0 1 0 6 7.5A2.25 2.25 0 1 0 6 3Z",
+    ),
 }
 
 /** The kit's filled marks (`fillIc` in `kit.mjs`), drawn through [StoicIcons.kitFilled]. */

@@ -67,6 +67,8 @@ class StoicColorSet internal constructor(
     val CategoryRest: Color,
     val AvatarYou: List<Color>,
     val AvatarOthers: List<List<Color>>,
+    /** The made-up "A" in drawings (sign-in's sample group card, kit `AV.A`); never a real person. */
+    val AvatarSample: List<Color>,
     val GoalShares: List<Color>,
     val GoalShareOthers: Color,
     val LiveDot: Color,
@@ -163,6 +165,8 @@ class StoicSurfaceSet internal constructor(
     val PodiumRing: Color,
     val PodiumShade: Color,
     val PodiumYouGlow: Color,
+    /** Sign-in's sample group card (06c): a soft sage glow under it (blur 50, 18 down). */
+    val SampleCardGlow: Color,
     val AvatarRingGap: Color,
     val PlayerShadow: Color,
     val CreatingLineGlow: Color,
@@ -237,6 +241,7 @@ internal val DarkColorSet: StoicColorSet = run {
             listOf(Color(0xFFB2C4B9), Color(0xFF6B746F)),
             listOf(Color(0xFFCAD5CD), Color(0xFF738C7B)),
         )
+    val AvatarSample = listOf(Color(0xFFD2DCD3), Color(0xFF869A88))
     val GoalShares = listOf(Color(0xFFB6DDB7), Color(0xFF7EA482), Color(0xFF4C6E52), Color(0xFFCFDDCF))
     val GoalShareOthers = Color(0xFF6A776B)
     val LiveDot = Accent
@@ -312,6 +317,7 @@ internal val DarkColorSet: StoicColorSet = run {
         CategoryRest = CategoryRest,
         AvatarYou = AvatarYou,
         AvatarOthers = AvatarOthers,
+        AvatarSample = AvatarSample,
         GoalShares = GoalShares,
         GoalShareOthers = GoalShareOthers,
         LiveDot = LiveDot,
@@ -392,6 +398,7 @@ internal val LightColorSet: StoicColorSet = run {
             listOf(Color(0xFFB2C4B9), Color(0xFF6B746F)),
             listOf(Color(0xFFCAD5CD), Color(0xFF738C7B)),
         )
+    val AvatarSample = listOf(Color(0xFFD2DCD3), Color(0xFF869A88))
     val GoalShares = listOf(Color(0xFF305732), Color(0xFF5C8661), Color(0xFF92BB99), Color(0xFF3A473A))
     val GoalShareOthers = Color(0xFF94A495)
     val LiveDot = Accent
@@ -467,6 +474,7 @@ internal val LightColorSet: StoicColorSet = run {
         CategoryRest = CategoryRest,
         AvatarYou = AvatarYou,
         AvatarOthers = AvatarOthers,
+        AvatarSample = AvatarSample,
         GoalShares = GoalShares,
         GoalShareOthers = GoalShareOthers,
         LiveDot = LiveDot,
@@ -597,6 +605,7 @@ internal val DarkSurfaceSet: StoicSurfaceSet = run {
     val PodiumRing = Color(0x33BBDCBC)
     val PodiumShade = Color(0xB3131F16)
     val PodiumYouGlow = Color(0x42AAD6AE)
+    val SampleCardGlow = Color(0x21AAD6AE)
     val AvatarRingGap = DarkColorSet.Background
     val PlayerShadow = Color(0x8C000000)
     val CreatingLineGlow = Color(0x80AAD6AE)
@@ -688,6 +697,7 @@ internal val DarkSurfaceSet: StoicSurfaceSet = run {
         PodiumRing = PodiumRing,
         PodiumShade = PodiumShade,
         PodiumYouGlow = PodiumYouGlow,
+        SampleCardGlow = SampleCardGlow,
         AvatarRingGap = AvatarRingGap,
         PlayerShadow = PlayerShadow,
         CreatingLineGlow = CreatingLineGlow,
@@ -772,6 +782,7 @@ internal val LightSurfaceSet: StoicSurfaceSet = run {
     val PodiumRing = Color(0x33345436)
     val PodiumShade = Color(0xB3E1F3E5)
     val PodiumYouGlow = Color(0x4235623B)
+    val SampleCardGlow = Color(0x2135623B)
     val AvatarRingGap = LightColorSet.Background
     val PlayerShadow = Color(0x2D183020)
     val CreatingLineGlow = Color(0x80AAD6AE)
@@ -854,6 +865,7 @@ internal val LightSurfaceSet: StoicSurfaceSet = run {
         PodiumRing = PodiumRing,
         PodiumShade = PodiumShade,
         PodiumYouGlow = PodiumYouGlow,
+        SampleCardGlow = SampleCardGlow,
         AvatarRingGap = AvatarRingGap,
         PlayerShadow = PlayerShadow,
         CreatingLineGlow = CreatingLineGlow,
@@ -1279,6 +1291,9 @@ object StoicSurfaces {
     /** Your podium block is the best-day tube ([TubeBest], [TubeBestInnerGlow]) with this glow around it. */
     val PodiumYouGlow: Color
         @Composable @ReadOnlyComposable get() = LocalStoicSurfaces.current.PodiumYouGlow
+    /** The soft glow under sign-in's sample group card (06c). */
+    val SampleCardGlow: Color
+        @Composable @ReadOnlyComposable get() = LocalStoicSurfaces.current.SampleCardGlow
     /** The ring round a picture sits 3 dp out, with the page colour in the gap. */
     val AvatarRingGap: Color
         @Composable @ReadOnlyComposable get() = LocalStoicSurfaces.current.AvatarRingGap

@@ -11,22 +11,29 @@ import com.ayan.keepup.domain.model.SyncStatus
  * Ranks, Profile and Settings. Kept here, without Compose, so they are unit-tested.
  */
 
-/** The sage label over the title (Momentum M7, as first launch's): the account is a choice. */
+/** Beside the logo (06c, where first launch shows "1 of 4"): the account is a choice. */
 const val SIGN_IN_LABEL = "Optional"
 
-/** The masthead title. Not Figma's "Welcome back" / "Create an account": one screen does both. */
+/** The title. Not Figma's "Welcome back" / "Create an account": one screen does both. */
 const val SIGN_IN_TITLE = "Study together"
 
-const val SIGN_IN_INTRO = "Sign in to join study groups and compare focus time with friends."
+/** The line under the title (06c). */
+const val SIGN_IN_INTRO = "See who’s focusing and reach a goal as a group."
 
-/** The three points under the intro: what an account is for, and what it isn't. */
+/**
+ * The two small cards under the sample group card (06c): what syncs, and what friends see. The
+ * owner's wording (26 Dec 2026), true after S1: no "only" (names and streaks sync too); the streak is
+ * what followers see.
+ */
 val SIGN_IN_POINTS: List<Pair<String, String>> = listOf(
-    "Everything else works without it" to "Recording, time-lapses and your stats never need an account.",
-    "Your videos stay on this phone" to "Only each session's times, focus time and category go to your account. Never videos or photos.",
-    "Your Google name and email" to "Stoic gets them from Google for your account. Your study groups see only your name, your focus time and when you're recording. You can sign out any time in Settings.",
+    "Videos stay here" to "Never uploaded. Session times, focus time and categories sync.",
+    "What friends see" to "Your name, focus time, streak and when you record.",
 )
 
-/** Shown above the buttons when signing in didn't work. */
+/** The line under the two cards (06c). */
+const val SIGN_IN_WITHOUT_ACCOUNT = "Everything else works without an account."
+
+/** Shown just above "Continue with Google" when signing in didn't work. */
 fun signInProblemText(problem: SignInProblem): String = when (problem) {
     SignInProblem.NOT_AVAILABLE -> "This build of Stoic can't sign in."
     SignInProblem.NO_GOOGLE_ACCOUNT -> "There's no Google account on this phone. Add one in Android's settings, then try again."

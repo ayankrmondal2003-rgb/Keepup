@@ -95,7 +95,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 built (26 Dec), waiting for the owner's phone check and "next".**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). Now: the new sign-in page (06c, before S2), built 26 Dec, waiting for the owner's phone check.**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -2276,7 +2276,7 @@ emulator) done (approved 24 Dec with "next", committed as 916750b); banners now 
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
 banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
 cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Then the Momentum look (M1–M9) and the
-light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2, S1 (following) built, waiting for the owner's "next".** Goal: Strava's features that make sense for focus/study
+light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) before S2.** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -2620,7 +2620,7 @@ reused for leaderboards), `reports/{id}` (write-only).
   folders; F: stays the source, the copy is overwritten for each build).
   The stills were approved on 26 Dec with Claude's three choices (dark Accept buttons, the name "Approve followers", the person's
   name as the page title); L3 and the screens were committed as 599a3cd.
-  Firebase half (26 Dec 2026, in `C:\Project Folder\Stoic`; **rules to be pasted by the owner; hosting not deployed yet**):
+  Firebase half (26 Dec 2026, in `C:\Project Folder\Stoic`; the owner published the rules on 26 Dec, the phone check was good and S1 was committed as 59f2866; **hosting (`/follow/` page) not deployed yet**):
   - Firestore (`firestore.rules`, "Following"): `users/{uid}` = card {name, approve, code, updatedAt (server time)}, get by anyone
     signed in, never listed, made in one batch with `followCodes/{code}` = {uid} (get only), the code never changes;
     `follows/{from}_{to}` = {from, to, state requested|following, at}: made by `from` (both cards needed; "requested" exactly when
@@ -2662,6 +2662,28 @@ reused for leaderboards), `reports/{id}` (write-only).
     gradient); touch: shared buttons drawn 45.5 dp with Compose's 48-dp touch area (M9), the bottom row cut by uiautomator;
     export check 103 of 103 identical to the M8 baseline, folder deleted; settings, every table, thumbnails and time-lapses
     identical to the backup.
+- Sign-in page 06c (owner approved the design in both looks, 26 Dec 2026; built 26 Dec, waiting for the owner's phone check):
+  source `ui design/momentum/html/06c_Sign_in.html` + `light/html/06c_Sign_in.html` and their pictures. Only the layout of
+  `SignInScreen` changed: first launch's header with "Optional" (StepCounter, Soft) where "1 of 4" sits, title 42/46 + one line
+  (`SIGN_IN_INTRO`), a made-up group card (`SampleGroupCard`: tinted + rim, glow `StoicSurfaces.SampleCardGlow` blur 50 / 18 down,
+  `LiveDot` + "2 focusing now", Ana (`AvatarSample`, new pair #D2DCD3→#869A88, the kit's "A") and Ben (`AvatarOthers[1]`), "Group goal
+  21h of 30h", `GoalTube(0.7, 26)`; `clearAndSetSemantics {}`, not tappable, never real data), two small cards (`PointCard`: SmallTile
+  20, 38-dp TintTile with `KitIcon.Camera` / new `KitIcon.People`, merged for TalkBack; texts `SIGN_IN_POINTS`), the line
+  `SIGN_IN_WITHOUT_ACCOUNT`, then (in `TopThenRest`'s rest, at the bottom) the problem line just above the Sage "Continue with
+  Google" (G disc 26, mark 16), Dark "Continue without an account", "Privacy policy" (14/19 Medium Accent, 48 real dp). Sign-in,
+  Back, the states and their texts unchanged. `LiveDot` moved from Ranks into `component/stoic/LiveDot.kt` (same code).
+  Checks: build + 453 unit tests. F62 (debug still only, no account touched): Ranks (1/3/6, member card), first launch pages 1 and
+  3, Progress identical before/after in both looks (animations off for the capture, then back to default); contrast ≥6.1:1 in both
+  looks (lowest: the intro over the glow), apart from the faded Google button while busy / unavailable (as before); buttons 50.5
+  real dp, link 48; the dot breathes only with animations on; font 1.3 scrolls, nothing cut. Android 9 emulator: 411×891 dp fits
+  without scrolling; 360×780, 360×567 and 411×610 dp (also with font 1.3) scroll, nothing cut; density, size and font reset.
+  Stills: `C:\Users\ayank\stoic-db-backups\2026-12-26-signin-stills\` (`signin-dark.png`, `signin-light.png`).
+  Texts against S1 and the policy: the drawing's "Only session times and categories sync." left out focus time (and names and
+  streaks sync too), "Your name, focus time and when you record." left out the streak followers see. The owner's wording (26 Dec):
+  "Videos stay here · Never uploaded. Session times, focus time and categories sync." and "What friends see · Your name, focus
+  time, streak and when you record."; no point about the Google name and email (the policy and Google's sheet say it). Both fit
+  in both looks (3 lines at font 1.0, 4 at 1.3, the cards the same height; at 1.3 the page scrolls to the buttons); build + 453
+  tests; installed on the F62. Still: `signin-texts.png` in the stills folder.
 - S2. Feed of friends' sessions: time-lapse thumbnail, title, note, stats, kudos count, comments.
 - S3. Kudos + comments + notifications (Part C's 15-min background check, no FCM).
 - S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.
