@@ -234,7 +234,10 @@ interface FeedDao {
 
     @Transaction
     suspend fun applyFriend(feed: FriendFeedEntity, upserts: List<FriendCardEntity>, deleted: List<String>) {
-        deleted.chunked(500).forEach { deleteFriendCards(feed.viewerUid, feed.ownerUid, it) }
+        deleted.chunked(500).forEach {
+            deleteFriendCards(feed.viewerUid, feed.ownerUid, it)
+            deleteFriendKudos(feed.viewerUid, feed.ownerUid, it)
+        }
         if (upserts.isNotEmpty()) upsertFriendCards(upserts)
         upsertFriendFeed(feed)
     }
@@ -249,6 +252,7 @@ interface FeedDao {
     suspend fun dropFriend(viewer: String, owner: String) {
         deleteOwnerCards(viewer, owner)
         deleteOwnerFeed(viewer, owner)
+        deleteOwnerKudos(viewer, owner)
     }
 
     @Query("DELETE FROM friend_cards WHERE viewerUid != :viewer")
@@ -262,4 +266,46 @@ interface FeedDao {
 
     @Query("DELETE FROM friend_feeds")
     suspend fun deleteAllFeeds()
+
+    // ---- Kudos (S3) ----
+
+    @Query("SELECT * FROM friend_kudos WHERE viewerUid = :viewer")
+    fun observeFriendKudos(viewer: String): Flow<List<FriendKudosEntity>>
+
+    @Query("SELECT * FROM friend_kudos WHERE viewerUid = :viewer")
+    suspend fun friendKudos(viewer: String): List<FriendKudosEntity>
+
+    @Upsert suspend fun upsertFriendKudos(rows: List<FriendKudosEntity>)
+
+    @Query("DELETE FROM friend_kudos WHERE viewerUid = :viewer AND ownerUid = :owner AND cardId IN (:ids)")
+    suspend fun deleteFriendKudos(viewer: String, owner: String, ids: List<String>)
+
+    @Query("DELETE FROM friend_kudos WHERE viewerUid = :viewer AND ownerUid = :owner")
+    suspend fun deleteOwnerKudos(viewer: String, owner: String)
+
+    @Query("DELETE FROM friend_kudos WHERE viewerUid != :viewer")
+    suspend fun deleteKudosExcept(viewer: String)
+
+    @Query("DELETE FROM friend_kudos")
+    suspend fun deleteAllKudos()
+
+    /** Counts as just read for [owner]: each kept card gets its count; whether the viewer gave one stays. */
+    @Transaction
+    suspend fun applyKudosCounts(viewer: String, owner: String, counts: Map<String, Int>) {
+        val given = friendKudos(viewer).filter { it.ownerUid == owner && it.given }.map { it.cardId }.toSet()
+        val rows = friendCards(viewer, owner).map { FriendKudosEntity(viewer, owner, it.cardId, counts[it.cardId] ?: 0, it.cardId in given) }
+        deleteOwnerKudos(viewer, owner)
+        if (rows.isNotEmpty()) upsertFriendKudos(rows)
+    }
+
+    /** The server's list of what the viewer gave: every kept card is marked to match (counts stay). */
+    @Transaction
+    suspend fun markGiven(viewer: String, given: Set<Pair<String, String>>) {
+        val kept = friendKudos(viewer).associateBy { it.ownerUid to it.cardId }
+        val rows = friendFeeds(viewer).flatMap { feed -> friendCards(viewer, feed.ownerUid) }.map { card ->
+            val key = card.ownerUid to card.cardId
+            FriendKudosEntity(viewer, card.ownerUid, card.cardId, kept[key]?.count ?: 0, key in given)
+        }
+        if (rows.isNotEmpty()) upsertFriendKudos(rows)
+    }
 }

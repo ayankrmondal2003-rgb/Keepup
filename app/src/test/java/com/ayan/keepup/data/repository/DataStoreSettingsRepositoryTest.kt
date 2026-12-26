@@ -64,7 +64,7 @@ class DataStoreSettingsRepositoryTest {
         repo.setNotificationsPromptDone()
         repo.setNotificationsAsked()
         val after = repo.settings.first()
-        assertEquals(setOf(AlertChannel.CHEERS, AlertChannel.GROUP_UPDATES), after.alertChannels)
+        assertEquals(setOf(AlertChannel.CHEERS, AlertChannel.GROUP_UPDATES, AlertChannel.KUDOS), after.alertChannels)
         assertEquals(QuietHours(on = false, fromMinutes = 23 * 60 + 30, untilMinutes = 6 * 60), after.quietHours)
         assertTrue(after.notificationsPromptDone)
         assertTrue(after.notificationsAsked)

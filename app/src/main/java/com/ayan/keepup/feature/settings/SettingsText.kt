@@ -79,7 +79,7 @@ fun deleteAccountMessage(groupCount: Int?): String {
         1 -> ", and your place in your study group, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
         else -> ", and your place in your $groupCount study groups, with the cheers and nudges you sent or got there (a group you're the only member of is deleted with its invite code)"
     }
-    return "This deletes your Stoic account and what it keeps online: your synced sessions, the sessions you shared with followers, your followers and the people you follow$groups. " +
+    return "This deletes your Stoic account and what it keeps online: your synced sessions, the sessions you shared with followers and their kudos, the kudos you gave, your followers and the people you follow$groups. " +
         "Sessions and videos on this phone stay. You can't undo this.\n\nNext, pick your Google account to confirm it's you."
 }
 
@@ -107,7 +107,8 @@ fun crashReportsNote(available: Boolean): String? = if (available) null else "Th
 // ---- Notifications (Part C step 16) ----
 
 const val NOTIFICATIONS_BODY =
-    "Cheers, nudges and news from your study groups, and your weekly wrap. Stoic looks for group news about every 15 minutes while you're online."
+    "Cheers, nudges and news from your study groups, kudos on the sessions you share, and your weekly wrap. " +
+        "Stoic looks for news about every 15 minutes while you're online."
 
 /** Signed out, only the weekly wrap can notify (step 19). */
 const val NOTIFICATIONS_BODY_SIGNED_OUT = "Stoic can tell you on Sunday evening when your week in focus is ready."
@@ -119,12 +120,14 @@ fun alertChannelTitle(channel: AlertChannel): String = when (channel) {
     AlertChannel.CHEERS -> "Cheers"
     AlertChannel.NUDGES -> "Nudges"
     AlertChannel.GROUP_UPDATES -> "Group updates"
+    AlertChannel.KUDOS -> "Kudos"
 }
 
 fun alertChannelBody(channel: AlertChannel): String = when (channel) {
     AlertChannel.CHEERS -> "When a friend cheers you on"
     AlertChannel.NUDGES -> "When a friend nudges you to focus today"
     AlertChannel.GROUP_UPDATES -> "When someone joins your group or it reaches its weekly goal"
+    AlertChannel.KUDOS -> "When someone gives kudos to a session you shared"
 }
 
 /** Why no notifications come, or null when they can. */

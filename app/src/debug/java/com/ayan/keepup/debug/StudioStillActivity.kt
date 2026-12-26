@@ -246,6 +246,22 @@ private fun Studio(show: String, paths: List<String>, photos: List<ImageBitmap>)
             when (stillSharing) {
                 "on" -> ready.copy(sharing = StudioSharingUi(true, "Followers see it after this evening, without the time"), note = "Finished the circuits worksheet")
                 "off" -> ready.copy(sharing = StudioSharingUi(false, "Only you see this session"), note = "Finished the circuits worksheet")
+                // S3: --es sharing kudos adds made-up kudos (tap the row for the list).
+                "kudos" -> ready.copy(
+                    sharing = StudioSharingUi(
+                        true,
+                        "Followers can see it, without the time",
+                        com.ayan.keepup.feature.feed.StudioKudosUi(
+                            listOf(
+                                com.ayan.keepup.feature.feed.KudosPersonUi("p1", "Ana", "Today"),
+                                com.ayan.keepup.feature.feed.KudosPersonUi("p2", "Ben", "Today"),
+                                com.ayan.keepup.feature.feed.KudosPersonUi("p3", "Cleo", "Yesterday"),
+                                com.ayan.keepup.feature.feed.KudosPersonUi("p4", "Dev", "Monday"),
+                            ),
+                        ),
+                    ),
+                    note = "Finished the circuits worksheet",
+                )
                 else -> ready
             }
         }

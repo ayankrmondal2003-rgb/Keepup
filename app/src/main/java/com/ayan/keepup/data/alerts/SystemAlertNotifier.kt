@@ -131,7 +131,7 @@ class SystemAlertNotifier @Inject constructor(
             .setWhen(alert.atMillis)
             .setShowWhen(true)
             .setAutoCancel(true)
-            .setContentIntent(openApp(alert, MainActivity.ACTION_OPEN_GROUP, requestCode = 0))
+            .setContentIntent(openApp(alert, if (alert.kind == AlertKind.KUDOS) MainActivity.ACTION_OPEN_SESSION else MainActivity.ACTION_OPEN_GROUP, requestCode = 0))
             .addExtras(extras)
         if (alert.kind == AlertKind.NUDGE) {
             builder.addAction(0, AlertTexts.START_SESSION, openApp(alert, MainActivity.ACTION_RECORD, requestCode = 1))
@@ -156,6 +156,7 @@ class SystemAlertNotifier @Inject constructor(
             AlertChannel.CHEERS -> "cheers"
             AlertChannel.NUDGES -> "nudges"
             AlertChannel.GROUP_UPDATES -> "group_updates"
+            AlertChannel.KUDOS -> "kudos"
         }
 
     private val AlertChannel.title: String
@@ -163,6 +164,7 @@ class SystemAlertNotifier @Inject constructor(
             AlertChannel.CHEERS -> "Cheers"
             AlertChannel.NUDGES -> "Nudges"
             AlertChannel.GROUP_UPDATES -> "Group updates"
+            AlertChannel.KUDOS -> "Kudos"
         }
 
     private val AlertChannel.description: String
@@ -170,6 +172,7 @@ class SystemAlertNotifier @Inject constructor(
             AlertChannel.CHEERS -> "When a friend in your study groups cheers you on"
             AlertChannel.NUDGES -> "When a friend nudges you to focus today"
             AlertChannel.GROUP_UPDATES -> "When someone joins your group or it reaches its weekly goal"
+            AlertChannel.KUDOS -> "When someone gives kudos to a session you shared"
         }
 
     private companion object {

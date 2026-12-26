@@ -3,6 +3,7 @@ package com.ayan.keepup.domain.usecase
 import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.core.util.AppVisibility
 import com.ayan.keepup.core.util.TimeSource
+import com.ayan.keepup.domain.model.AlertChannel
 import com.ayan.keepup.domain.model.AlertKind
 import com.ayan.keepup.domain.model.AlertMarks
 import com.ayan.keepup.domain.model.Group
@@ -53,6 +54,7 @@ object AlertTexts {
             AlertKind.NUDGE -> "$names nudged you"
             AlertKind.JOINED -> "$names joined ${alert.groupName}"
             AlertKind.GOAL -> "${alert.groupName} reached its goal"
+            AlertKind.KUDOS -> "$names gave you kudos"
         }
     }
 
@@ -62,6 +64,7 @@ object AlertTexts {
         AlertKind.NUDGE -> "${alert.groupName} · A short session still counts today"
         AlertKind.JOINED -> if (alert.memberCount == 1) "1 member now" else "${alert.memberCount} members now"
         AlertKind.GOAL -> "${alert.goalHours}h together this week"
+        AlertKind.KUDOS -> "On ${alert.groupName}"
     }
 
     /** The name the banner's round initial stands for: the newest sender or member, else the group. */
@@ -264,6 +267,8 @@ class GroupAlertCheck @Inject constructor(
 @Singleton
 class BackgroundAlerts @Inject constructor(
     private val check: GroupAlertCheck,
+    private val kudos: KudosAlerts,
+    private val memory: GroupMemoryRepository,
     private val groups: GroupRepository,
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
@@ -272,19 +277,42 @@ class BackgroundAlerts @Inject constructor(
     private val time: TimeSource,
 ) {
     suspend fun run(zone: ZoneId = ZoneId.systemDefault()): String {
-        if (!groups.available || accounts.account.value == null) return "signed out"
+        val uid = accounts.account.value?.uid
+        if (!groups.available || uid == null) return "signed out"
         val s = settings.settings.first()
-        if (s.alertChannels.isEmpty()) return "every kind is off"
+        // The groups unless the last check found the user in none (then one read less a check).
+        val marks = memory.alertMarks.first()
+        val groupNews = s.alertChannels.any { it.group } && (marks == null || marks.uid != uid || marks.groups.isNotEmpty())
+        // S3: kudos on the user's own sessions, while they share them.
+        val kudosNews = AlertChannel.KUDOS in s.alertChannels && s.shareSessions
+        if (!groupNews && !kudosNews) return "every kind is off"
         notifier.refresh()
         if (!notifier.permitted.value.allowed) return "notifications not allowed"
         if (visibility.visible.value) return "Stoic is open"
         val now = Instant.ofEpochMilli(time.currentTimeMillis()).atZone(zone)
         if (s.quietHours.contains(now.hour * 60 + now.minute)) return "quiet hours"
-        val outcome = check.poll(zone) ?: return "not checked (offline?)"
-        outcome.leftGroups.forEach(notifier::cancelGroup)
-        val shown = outcome.alerts.filter { it.kind.channel in s.alertChannels }
-        notifier.show(shown)
-        return "checked ${outcome.marks.groups.size} groups: ${shown.size} new"
+        val said = mutableListOf<String>()
+        if (groupNews) {
+            val outcome = check.poll(zone)
+            if (outcome == null) {
+                said += "groups not checked (offline?)"
+            } else {
+                outcome.leftGroups.forEach(notifier::cancelGroup)
+                val shown = outcome.alerts.filter { it.kind.channel in s.alertChannels }
+                notifier.show(shown)
+                said += "checked ${outcome.marks.groups.size} groups: ${shown.size} new"
+            }
+        }
+        if (kudosNews) {
+            val found = kudos.check(uid, zone)
+            if (found == null) {
+                said += "kudos not checked (offline?)"
+            } else {
+                notifier.show(found)
+                said += "kudos: ${found.size} new"
+            }
+        }
+        return said.joinToString("; ")
     }
 }
 
@@ -435,11 +463,14 @@ class AlertSchedule @Inject constructor(
         scope.launch {
             combine(
                 accounts.account.map { it?.uid }.distinctUntilChanged(),
-                settings.settings.map { it.alertChannels.isNotEmpty() }.distinctUntilChanged(),
+                settings.settings.map { s -> s.alertChannels.any { it.group } }.distinctUntilChanged(),
+                // S3: kudos on the user's own sessions need the check while they share them.
+                settings.settings.map { s -> AlertChannel.KUDOS in s.alertChannels && s.shareSessions }.distinctUntilChanged(),
                 memory.alertMarks,
                 notifier.permitted,
-            ) { uid, anyOn, marks, permission ->
-                uid != null && anyOn && permission.allowed && marks?.uid == uid && marks.groups.isNotEmpty()
+            ) { uid, anyOn, kudosOn, marks, permission ->
+                val inGroup = marks?.uid == uid && marks?.groups?.isNotEmpty() == true
+                uid != null && permission.allowed && ((anyOn && inGroup) || kudosOn)
             }
                 .distinctUntilChanged()
                 .collect(scheduler::schedule)

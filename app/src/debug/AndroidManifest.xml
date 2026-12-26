@@ -54,6 +54,12 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Keepup" />
+        <!-- Tier 2 S3: the kudos banner, the notifications sheet and the notifications, with made-up people. -->
+        <activity
+            android:name=".debug.KudosStillActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Keepup" />
         <!-- Momentum M5: Studio, Creating, the Time-lapse studio, share, celebration and sticker editor, with made-up pictures. -->
         <activity
             android:name=".debug.StudioStillActivity"

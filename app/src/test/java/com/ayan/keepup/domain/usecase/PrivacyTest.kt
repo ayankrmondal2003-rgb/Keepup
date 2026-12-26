@@ -116,7 +116,8 @@ class DeleteAccountTest {
     )
     private val feedServer = com.ayan.keepup.testing.FakeFeedServer()
     private val feed = ShareSessions(feedServer, com.ayan.keepup.testing.FakeFeedLocal(), SilentLogger)
-    private val deleteAccount = DeleteAccount(accounts, groups, following, feed, sync, memory, SilentLogger)
+    private val friendsFeed = FriendsFeed(feedServer, com.ayan.keepup.testing.FakeFeedLocal(), accounts, FakeTimeSource(wallClockMs = at(23, 12)), SilentLogger)
+    private val deleteAccount = DeleteAccount(accounts, groups, following, feed, friendsFeed, sync, memory, SilentLogger)
 
     private val me = MemberStats("Ayan", 20261221, 0)
     private lateinit var owls: Group
@@ -272,14 +273,14 @@ class DeleteAccountTest {
 
     @Test
     fun `signed out, there's nothing to delete`() = runTest {
-        val nobody = DeleteAccount(FakeAccountRepository(), groups, following, feed, sync, memory, SilentLogger)
+        val nobody = DeleteAccount(FakeAccountRepository(), groups, following, feed, friendsFeed, sync, memory, SilentLogger)
         assertEquals(DeleteProblem.NOT_SIGNED_IN, nobody("token"))
     }
 
     @Test
     fun `the dialog says what goes and what stays, and the card what happened`() {
         val none = deleteAccountMessage(0)
-        assertTrue(none.startsWith("This deletes your Stoic account and what it keeps online: your synced sessions, the sessions you shared with followers, your followers and the people you follow. "))
+        assertTrue(none.startsWith("This deletes your Stoic account and what it keeps online: your synced sessions, the sessions you shared with followers and their kudos, the kudos you gave, your followers and the people you follow. "))
         assertTrue(none.contains("Sessions and videos on this phone stay. You can't undo this."))
         assertTrue(none.endsWith("Next, pick your Google account to confirm it's you."))
         assertTrue(deleteAccountMessage(1).contains("the people you follow, and your place in your study group, with the cheers"))

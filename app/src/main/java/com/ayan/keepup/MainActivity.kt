@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
     /** The weekly wrap's notification (Part C step 19): the week to open (its Monday, yyyymmdd). */
     private val wrapRequests = Channel<Int>(Channel.CONFLATED)
     private val openWrap = wrapRequests.receiveAsFlow()
+    private val sessionRequests = Channel<Long>(Channel.CONFLATED)
+    private val openSession = sessionRequests.receiveAsFlow()
 
     /** Invite links (Part C step 15b): open Ranks, where the waiting code is shown. */
     private val ranksRequests = Channel<Unit>(Channel.CONFLATED)
@@ -116,6 +118,7 @@ class MainActivity : ComponentActivity() {
             takeInviteLink(intent)
             takeAlert(intent)
             takeWrap(intent)
+            takeSession(intent)
         }
         // Time-lapses are only made while the app is on screen (started = visible). This is
         // the only activity, so its start/stop is the whole app's. Group news (step 16) shows as
@@ -194,7 +197,7 @@ class MainActivity : ComponentActivity() {
                     if (appReady) {
                         when (onboardingDone == true || finishedOnboarding) {
                             // Under the splash all four tab pages are built at once, while nothing moves.
-                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap, openPeople = openPeople, onOpenFriends = pendingFriends::offer)
+                            true -> KeepupNavHost(buildTabsAtOnce = showSplash, openRecord = openRecord, openRanks = openRanks, openWrap = openWrap, openSession = openSession, openPeople = openPeople, onOpenFriends = pendingFriends::offer)
                             false -> when {
                                 onboardingDone != false -> Unit
                                 showingSignIn -> SignInScreen(
@@ -236,6 +239,13 @@ class MainActivity : ComponentActivity() {
         takeInviteLink(intent)
         takeAlert(intent)
         takeWrap(intent)
+        takeSession(intent)
+    }
+
+    /** A kudos notification (Tier 2 S3): that session's studio. */
+    private fun takeSession(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN_SESSION) return
+        intent.getStringExtra(EXTRA_GROUP_ID)?.toLongOrNull()?.let { sessionRequests.trySend(it) }
     }
 
     /** The weekly wrap's notification (step 19): that week's wrap. */
@@ -284,6 +294,9 @@ class MainActivity : ComponentActivity() {
         /** The weekly wrap's notification (step 19): open [EXTRA_WEEK]'s wrap (its Monday, yyyymmdd). */
         const val ACTION_OPEN_WRAP = "com.ayan.keepup.action.OPEN_WRAP"
         const val EXTRA_WEEK = "com.ayan.keepup.extra.WEEK"
+
+        /** A kudos notification (Tier 2 S3): open the studio of the session in [EXTRA_GROUP_ID]. */
+        const val ACTION_OPEN_SESSION = "com.ayan.keepup.action.OPEN_SESSION"
 
         /** The notification an intent came from, taken away once it is used. */
         const val EXTRA_ALERT_KEY = "com.ayan.keepup.extra.ALERT_KEY"

@@ -45,6 +45,7 @@ leaves them out on purpose.
 | `test/notes.test.js` | Cheers and nudges: one of each a day per pair, signed with the sender's ID and name, nudges only to someone with under a minute today, private to sender and receiver, closed by either, gone when someone leaves. |
 | `test/follows.test.js` | Tier 2 S1: a card and its follow code are made together and can't take another person's code; cards hold only name / approve / a valid code / server time, are read but never listed, and keep their code; a follow is a request when the card approves followers and following at once otherwise (never skipping the request), signed by its own ID and the server time, needs both cards, can't be overwritten; only the person asked accepts and changes nothing else; either of the two ends it; only the two read or list it; the numbers are bounded, readable by the owner and accepted followers only (not a pending request, not after removal); "Delete account" the app's way leaves nothing of that person. |
 | `test/feeds.test.js` | Tier 2 S2: the app's publish, edit and removal (one transaction: header + cards) are allowed; a card needs the header listing it at its revision; every header change raises the revision; a card holds no clock time, note or anything else, and its values stay in bounds (part of the day, texts 1–40, focus 1 min–24 h, a 12-bar chart of 0–100); nobody writes someone else's feed; at most 300 cards; the owner and accepted followers read the header and the cards by ID, a pending request, a stranger, nobody signed in or a removed follower read nothing; feeds can't be listed; the owner deletes everything, a follower nothing. |
+| `test/kudos.test.js` | Tier 2 S3: an accepted follower's kudos and the card's count go up together and down together (one batch); one per person per card; a request, a stranger, nobody signed in or the author give none, nor a removed follower, nor on a card that isn't on the feed; the count never moves alone, by two, on two cards or for someone else; the count document holds only `cards` and `last`; a kudos holds the giver's card name, the server time and nothing else, and is never edited; only the author lists who gave, a giver reads their own, the counts are read by the author and accepted followers; the collection-group query finds only one's own kudos; a giver who unfollowed or was removed can still take kudos back; the author clears a card's kudos and count, and only takes counts away. **0.7.0 phones:** their share, edit, hide and sharing-off writes still pass and keep every count, their readers still read, nobody can put counts in the header, and kudos 0.7.0 leaves behind on deleted cards can still be taken back and cleared. |
 | `test/privacy.test.js` | Step 18: a private line holds only the name and week (no today, no "focusing now", with them it's refused), turned on and off the app's way, a true/false flag only its member sets; nobody nudges a private member, cheers still go, a private member can nudge others; only the owner deletes synced days; "Delete account" the app's way (leave each group, then delete the days) leaves nothing of that person behind while the others' groups and notes stay. |
 | `test/setup.js` | Helpers that write exactly what the Android app writes (`FirestoreGroupRepository`, `DayDocumentMapper`). |
 
@@ -67,8 +68,12 @@ card's own checks and its fixed code), `to is string` (the follow ID is built fr
 target's card (its `approve` is read for the state). Tier 2 S2 (26 Dec 2026): 26 copies of the Feed
 rules (each without one `&&` line, or with one `allow` made `true`); the first run left 6 uncaught, 4 of
 them real gaps (a revision that isn't a number or is 0, a 13-bar chart, a bar below 0), now tested, so 24
-are caught. The other 2 are the `hasAll` lines (a missing field fails where the next line reads it). The
-tests found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
+are caught. The other 2 are the `hasAll` lines (a missing field fails where the next line reads it).
+Tier 2 S3 (26 Dec 2026): 33 copies of the kudos rules; 30 caught after 2 tests were added for gaps the
+first run showed. The 3 left are backed up: the kudos `hasAll` line (a missing field fails on the next
+lines), the count document's detail line (`last` and `cards` are read by the next checks), and `!exists`
+before the +1 (the count can only rise by one with a kudos that is new, and a second one by the same
+person would need an update, which is never allowed). The tests found **no holes** in the rules. To try a weakened copy yourself, save a changed copy of the rules somewhere outside the repo and run
 `$env:RULES_FILE = "C:\path\to\copy.rules"` before `npm test` (remove it afterwards with
 `Remove-Item Env:RULES_FILE`).
 
@@ -145,6 +150,9 @@ join your group, appear as "focusing now", and cheer or nudge you. It uses the *
    node friends.mjs share Maya 3            # S2: Maya shares 3 made-up sessions (today, yesterday, …)
    node friends.mjs unshare Maya 1          # S2: Maya keeps her newest one back (no number: sharing off)
    node friends.mjs feeds                   # S2: every feed's revision and cards (no times)
+   node friends.mjs kudos Maya [n]          # S3: Maya gives kudos on the app user's newest (or n-th) shared card
+   node friends.mjs unkudos Maya [n]        # S3: ... and takes it back
+   node friends.mjs tally                   # S3: every feed's counts and who gave kudos (IDs only)
    ```
 
    **Sunday wrap on the emulator** (step 19): only on the Android emulator, never on a real phone,

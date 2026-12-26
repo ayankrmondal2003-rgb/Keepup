@@ -273,7 +273,11 @@ class BackgroundAlertsTest {
     private val visibility = AppVisibility()
     private val accounts = FakeAccountRepository(signedIn = me)
     private val check = GroupAlertCheck(server, accounts, settings, memory, time)
-    private val background = BackgroundAlerts(check, server, accounts, settings, notifier, visibility, time)
+    private val kudos = KudosAlerts(
+        com.ayan.keepup.testing.FakeFeedServer(), com.ayan.keepup.testing.FakeFeedLocal(), com.ayan.keepup.testing.FakeSessionRepository(),
+        KudosMarksStore(memory), time, com.ayan.keepup.testing.SilentLogger,
+    )
+    private val background = BackgroundAlerts(check, kudos, memory, server, accounts, settings, notifier, visibility, time)
 
     private fun moveTo(millis: Long) {
         time.wallClockMs = millis

@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -112,6 +113,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
     val activity = LocalActivity.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refreshNotifications() }
     val is24Hour = DateFormat.is24HourFormat(context)
+    var askKudosNotifications by rememberSaveable { mutableStateOf(false) }
     val notifications = NotificationActions(
         onAllow = {
             val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && when (state.notificationAccess) {
@@ -144,7 +146,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
         onShowFocusing = viewModel::setShowFocusing,
         onLeave = viewModel::leave,
         onApproveFollowers = viewModel::setApproveFollowers,
-        onShareSessions = viewModel::setShareSessions,
+        onShareSessions = { on ->
+            viewModel.setShareSessions(on)
+            // S3: kudos come as notifications; offer them once sharing starts, if Android was never asked.
+            if (on && state.notificationAccess == NotificationAccess.NOT_ASKED) askKudosNotifications = true
+        },
         // Google's account sheet needs the activity (it confirms it's the signed-in person).
         onDeleteAccount = { activity?.let(viewModel::deleteAccount) },
     )
@@ -152,6 +158,19 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onSignIn: () -> 
         state, onBack, onSignIn, viewModel::signOut, viewModel::pickDailyGoal, viewModel::pickWeeklyTarget, viewModel::pickKeep,
         viewModel::cleanUpNow, viewModel::setCrashReports, onOpenAbout, viewModel::setAppearance, privacy, notifications,
     )
+    if (askKudosNotifications) {
+        // Its own window, which keeps the bar icons light over the dim in both looks.
+        com.ayan.keepup.feature.alerts.SheetDialog(onDismiss = { askKudosNotifications = false }) {
+            com.ayan.keepup.feature.alerts.NotificationsSheet(
+                onAllow = {
+                    askKudosNotifications = false
+                    notifications.onAllow()
+                },
+                onNotNow = { askKudosNotifications = false },
+                kudos = true,
+            )
+        }
+    }
 }
 
 /** Stoic's page in Android's notification settings (MainActivity reads the permission again on return). */

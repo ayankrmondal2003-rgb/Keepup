@@ -225,6 +225,19 @@ class RanksViewModel @Inject constructor(
         com.ayan.keepup.feature.feed.friendsUi(mine, cards, status, sharing, today, now)
     }
 
+    /** S3: kudos on a friend's card, or taken back; the card changes at once and goes back if refused. */
+    fun kudos(card: com.ayan.keepup.feature.feed.FeedCardUi) {
+        viewModelScope.launch {
+            val result = friendsFeed.toggleKudos(card.uid, card.id, card.kudosCount, card.kudosGiven) {
+                val account = accounts.account.value ?: return@toggleKudos null
+                (following.publishCard(account) as? GroupResult.Ok)?.value?.name
+            }
+            if (result is GroupResult.Problem) {
+                activity.update { it.copy(message = com.ayan.keepup.feature.feed.kudosProblemText(result.problem, card.kudosGiven)) }
+            }
+        }
+    }
+
     fun refreshFriends() {
         val mine = (following.people.replayCache.firstOrNull() as? Live.Ready)?.value ?: return
         viewModelScope.launch { friendsFeed.refresh(mine) }

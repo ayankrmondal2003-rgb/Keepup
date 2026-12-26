@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Stoic's Cloud Firestore security rules (Part C steps 14, 15a, 15b, 16 and 18).
+// Stoic's Cloud Firestore security rules (Part C steps 14, 15a, 15b, 16 and 18; Tier 2 S1 following, S2 feed, S3 kudos).
 // To publish: Firebase console → Firestore Database → Rules → replace everything with this file → Publish.
 // Tests (Part C step 17): firestore-tests/, `npm test` on the emulator (docs/rules-tests.md). Run them
 // before every publish; the tests write exactly what the app writes.
@@ -523,6 +523,56 @@ service cloud.firestore {
         && getAfter(feedPath(uid)).data.cards.get(cardId, 0) == c.rev;
     }
 
+    // ---- Kudos (Tier 2 step S3) ----
+    //   feeds/{uid}/cards/{cardId}/kudos/{giver} = { giver, author, name, at }  one person's kudos on a card:
+    //                                              read by the author and the giver only.
+    //   feeds/{uid}/tally/kudos                  = { cards: { cardId: count }, last }  how many gave each card
+    //                                              kudos, and the card the last giver changed; read with the
+    //                                              header by the owner and accepted followers.
+    // A giver writes the kudos and the count together (one batch); the count changes by exactly one.
+
+    function tallyPath(uid) {
+      return /databases/$(database)/documents/feeds/$(uid)/tally/kudos;
+    }
+
+    function kudosPath(uid, cardId, giver) {
+      return /databases/$(database)/documents/feeds/$(uid)/cards/$(cardId)/kudos/$(giver);
+    }
+
+    function kudosCountBefore(uid, cardId) {
+      return exists(tallyPath(uid)) ? get(tallyPath(uid)).data.cards.get(cardId, 0) : 0;
+    }
+
+    function kudosCountAfter(uid, cardId) {
+      return existsAfter(tallyPath(uid)) ? getAfter(tallyPath(uid)).data.cards.get(cardId, 0) : 0;
+    }
+
+    function validKudos(uid, giver, k) {
+      return k.keys().hasOnly(['giver', 'author', 'name', 'at'])
+        && k.keys().hasAll(['giver', 'author', 'name', 'at'])
+        && k.giver == giver
+        && k.author == uid
+        && k.name == get(/databases/$(database)/documents/users/$(giver)).data.name
+        && k.at == request.time;
+    }
+
+    function validTally(t) {
+      return t.keys().hasOnly(['cards', 'last']) && t.keys().hasAll(['cards', 'last'])
+        && t.cards is map && t.cards.size() <= 1000 && t.last is string;
+    }
+
+    // The signed-in giver's kudos on [cardId] appears with the count one up, or goes with it one down.
+    function kudosStep(uid, cardId, before, cards) {
+      return cards.get(cardId, 0) is int && (
+        (cards.get(cardId, 0) == before + 1
+          && !exists(kudosPath(uid, cardId, request.auth.uid))
+          && existsAfter(kudosPath(uid, cardId, request.auth.uid)))
+        || (cards.get(cardId, 0) == before - 1 && before >= 1
+          && exists(kudosPath(uid, cardId, request.auth.uid))
+          && !existsAfter(kudosPath(uid, cardId, request.auth.uid)))
+      );
+    }
+
     match /feeds/{uid} {
       allow get: if readsFeed(uid);
       allow list: if false;
@@ -536,7 +586,53 @@ service cloud.firestore {
         allow read: if readsFeed(uid);
         allow create, update: if isOwner(uid) && validFeedCard(uid, cardId, request.resource.data);
         allow delete: if isOwner(uid);
+
+        // S3: one person's kudos. Only the author and the giver read it (followers see only the count).
+        match /kudos/{giver} {
+          allow get: if isOwner(uid) || isOwner(giver);
+          allow list: if isOwner(uid);
+          // An accepted follower, never on their own session, on a card that is on the feed, signed with
+          // the name on their card, together with the count going up by one.
+          allow create: if isOwner(giver) && giver != uid
+            && follows(giver, uid)
+            && exists(/databases/$(database)/documents/feeds/$(uid)/cards/$(cardId))
+            && validKudos(uid, giver, request.resource.data)
+            && kudosCountAfter(uid, cardId) == kudosCountBefore(uid, cardId) + 1;
+          allow update: if false;
+          // Taken back by the giver (also after unfollowing: Delete account takes every kudos away), the
+          // count going down by one; the author clears a card's kudos when it leaves the feed.
+          allow delete: if isOwner(uid)
+            || (isOwner(giver) && kudosCountAfter(uid, cardId) == kudosCountBefore(uid, cardId) - 1);
+        }
       }
+
+      // S3: how many people gave each card kudos. Not in the header: a 0.7.0 phone writes the header
+      // whole and would erase the counts.
+      match /tally/{name} {
+        allow get: if readsFeed(uid) && name == 'kudos';
+        allow list: if false;
+        // A giver: exactly one card's count (named in `last`), up by one with their kudos made, or down
+        // by one with it gone.
+        allow create: if name == 'kudos' && signedIn() && !isOwner(uid)
+          && validTally(request.resource.data)
+          && request.resource.data.cards.keys().hasOnly([request.resource.data.last])
+          && kudosStep(uid, request.resource.data.last, 0, request.resource.data.cards);
+        allow update: if name == 'kudos' && signedIn() && validTally(request.resource.data) && (
+          (!isOwner(uid)
+            && request.resource.data.cards.diff(resource.data.cards).affectedKeys().hasOnly([request.resource.data.last])
+            && kudosStep(uid, request.resource.data.last, resource.data.cards.get(request.resource.data.last, 0), request.resource.data.cards))
+          // The author only takes cards away (a card that left the feed, with its kudos).
+          || (isOwner(uid)
+            && request.resource.data.cards.diff(resource.data.cards).addedKeys().size() == 0
+            && request.resource.data.cards.diff(resource.data.cards).changedKeys().size() == 0)
+        );
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // S3: a person's own kudos, wherever they are (Delete account takes them all away).
+    match /{path=**}/kudos/{giver} {
+      allow list: if signedIn() && resource.data.giver == request.auth.uid;
     }
   }
 }

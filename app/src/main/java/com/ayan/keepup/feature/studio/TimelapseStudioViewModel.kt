@@ -143,7 +143,12 @@ sealed interface TimelapseStudioUiState {
  * The studio's "Shared with followers" row (S2): on by default once sharing is on in Settings;
  * [line] says when followers see it ("After this evening") or that only the user sees it.
  */
-data class StudioSharingUi(val shared: Boolean, val line: String)
+data class StudioSharingUi(
+    val shared: Boolean,
+    val line: String,
+    /** S3: who gave kudos (only the author sees them); null while nobody has. */
+    val kudos: com.ayan.keepup.feature.feed.StudioKudosUi? = null,
+)
 
 /** The studio's two tabs: the 9:16 video, or the 4:5 photo post (Figma 03 / 03b). */
 enum class StudioTab { Video, Post, Sticker }
@@ -191,6 +196,7 @@ class TimelapseStudioViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val accounts: com.ayan.keepup.domain.repository.AccountRepository,
     private val feedLocal: com.ayan.keepup.domain.repository.FeedLocalRepository,
+    private val authorKudos: com.ayan.keepup.domain.usecase.AuthorKudos,
     private val time: com.ayan.keepup.core.util.TimeSource,
     @param:ApplicationContext private val context: Context,
     @param:ApplicationScope private val appScope: CoroutineScope,
@@ -243,6 +249,13 @@ class TimelapseStudioViewModel @Inject constructor(
     private fun journeyStamp(journey: Journey?, startMillis: Long): JourneyStamp? =
         journey?.stampOn(Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate())
 
+    /** S3: who gave this session kudos, read once when the studio opens (null: not on the feed, or offline). */
+    private val kudosPeople = MutableStateFlow<List<com.ayan.keepup.domain.model.KudosPerson>?>(null)
+
+    init {
+        viewModelScope.launch { kudosPeople.value = authorKudos.people(sessionId) }
+    }
+
     /**
      * S2's "Shared with followers" row: shown while signed in with sharing on (Settings → Privacy),
      * for sessions of a minute or more from the last 30 days. Checked every minute (when it goes up).
@@ -252,8 +265,8 @@ class TimelapseStudioViewModel @Inject constructor(
         accounts.account,
         settings.settings.map { it.shareSessionsSince }.distinctUntilChanged(),
         feedLocal.observeChoices().map { it[sessionId] }.distinctUntilChanged(),
-        minutes,
-    ) { session, account, since, choice, now ->
+        combine(minutes, kudosPeople) { now, people -> now to people },
+    ) { session, account, since, choice, (now, people) ->
         val end = session?.endTimeMillis
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         when {
@@ -262,7 +275,14 @@ class TimelapseStudioViewModel @Inject constructor(
             Instant.ofEpochMilli(session.startTimeMillis).atZone(zone).toLocalDate().isBefore(FeedRules.firstDay(today)) -> null
             else -> {
                 val shared = FeedRules.sharedByChoice(session, choice, since)
-                StudioSharingUi(shared, studioShareLine(shared, FeedRules.releaseAt(end, zone), now, Instant.ofEpochMilli(end).atZone(zone).hour))
+                // S3: who gave kudos, while it is shared (taking it off the feed takes them away).
+                val kudos = people?.takeIf { shared && it.isNotEmpty() }?.let { list ->
+                    com.ayan.keepup.feature.feed.StudioKudosUi(list.map { person ->
+                        val day = Instant.ofEpochMilli(person.atMillis).atZone(zone).toLocalDate()
+                        com.ayan.keepup.feature.feed.KudosPersonUi(person.uid, person.name, com.ayan.keepup.feature.feed.feedDayLabel(day, today))
+                    })
+                }
+                StudioSharingUi(shared, studioShareLine(shared, FeedRules.releaseAt(end, zone), now, Instant.ofEpochMilli(end).atZone(zone).hour), kudos)
             }
         }
     }.distinctUntilChanged()

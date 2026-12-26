@@ -32,6 +32,11 @@
 //   node friends.mjs unshare Maya [1]              Maya keeps her newest card back (or with no number turns sharing off)
 //   node friends.mjs feeds                         every feed: header revision, cards (day, part, title), no times
 //
+// Kudos (Tier 2 S3); the card is the app user's newest shared one unless [n] picks the n-th newest:
+//   node friends.mjs kudos Maya [n]                Maya gives the app's user kudos (the rules check she follows them)
+//   node friends.mjs unkudos Maya [n]              Maya takes her kudos back
+//   node friends.mjs tally                         every feed's kudos counts and who gave them (IDs only)
+//
 // Every write goes through the real firestore.rules (loaded into the emulator on each run) and
 // has the app's own shape (the helpers in test/setup.js), so this also exercises the rules.
 // A friend's user ID is "friend-<name>"; the app's user is the member whose ID isn't.
@@ -39,7 +44,7 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { Timestamp, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore';
-import { DAY, accept, cardId, dayNumber, follow, followRef, followStats, joinGroup, leaveGroup, makeCard, makeGroup, note, noteId, noteRef, publishFeed, thisMonday, today } from './test/setup.js';
+import { DAY, accept, cardId, dayNumber, follow, followRef, followStats, giveKudos, joinGroup, leaveGroup, makeCard, makeGroup, note, noteId, noteRef, publishFeed, takeBackKudos, tallyRef, thisMonday, today } from './test/setup.js';
 
 const PROJECT = 'stoic-9a515'; // the app's project ID (the emulators never touch the real one)
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -298,8 +303,41 @@ async function run(command, args) {
       });
       break;
     }
+    case 'kudos':
+    case 'unkudos': {
+      const [name, n = '1'] = args;
+      const { db, uid } = friend(name);
+      const author = await personId();
+      const header = (await getDoc(doc(db, 'feeds', author))).data();
+      const ids = Object.entries(header?.cards ?? {}).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+      const card = ids[Number(n) - 1];
+      if (!card) throw new Error(`the app's user has no card ${n}`);
+      if (command === 'kudos') await giveKudos(db, uid, author, card, name);
+      else await takeBackKudos(db, uid, author, card);
+      console.log(`${name} ${command === 'kudos' ? 'gave kudos on' : 'took kudos back from'} card ${card}`);
+      break;
+    }
+    case 'tally': {
+      await env.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        for (const f of (await getDocs(collection(db, 'feeds'))).docs) {
+          const t = (await getDoc(tallyRef(db, f.id))).data();
+          console.log(`feed ${f.id}: header cards ${Object.keys(f.data().cards).length}, counts ${JSON.stringify(t?.cards ?? {})}`);
+        }
+        for (const k of (await getDocs(collectionGroup(db, 'kudos'))).docs) {
+          const d = k.data();
+          console.log(`  kudos ${k.ref.parent.parent.id} from ${d.giver} to ${d.author}, name ${d.name}`);
+        }
+        // Counts left in tallies whose header is gone (0.7.0 turning sharing off).
+        for (const t of (await getDocs(collectionGroup(db, 'tally'))).docs) {
+          const owner = t.ref.parent.parent.id;
+          if (!(await getDoc(doc(db, 'feeds', owner))).exists()) console.log(`tally of ${owner} without a header: ${JSON.stringify(t.data().cards)}`);
+        }
+      });
+      break;
+    }
     default:
-      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days, card, follow, accept, unfollow, remove, numbers, follows, share, unshare, feeds (see the top of friends.mjs)');
+      console.log('commands: make, join, time, focus, stop, cheer, nudge, goal, private, leave, show, days, card, follow, accept, unfollow, remove, numbers, follows, share, unshare, feeds, kudos, unkudos, tally (see the top of friends.mjs)');
   }
 }
 

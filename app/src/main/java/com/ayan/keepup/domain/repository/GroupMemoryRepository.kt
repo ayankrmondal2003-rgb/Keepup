@@ -2,6 +2,7 @@ package com.ayan.keepup.domain.repository
 
 import com.ayan.keepup.domain.model.AlertMarks
 import com.ayan.keepup.domain.model.GroupWeek
+import com.ayan.keepup.domain.model.KudosMarks
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -25,6 +26,11 @@ interface GroupMemoryRepository {
 
     /** Replaces every saved group week with [weeks]. */
     suspend fun setGroupWeeks(weeks: List<GroupWeek>)
+
+    /** What the kudos check last saw (Tier 2 S3), or null before its first check. */
+    val kudosMarks: Flow<KudosMarks?>
+
+    suspend fun setKudosMarks(marks: KudosMarks)
 
     /** Forgets all of it (the account was deleted, step 18). */
     suspend fun forget()

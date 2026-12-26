@@ -26,12 +26,15 @@ import com.ayan.keepup.domain.model.Appearance
  */
 
 /**
- * How many always-dark screens (the camera) or dimmed scrims (sheets, dialogs) are on show, so the
- * bar icons stay light over them.
+ * How many always-dark screens (the camera) or dimmed scrims (dialogs) are on show, so the bar icons
+ * stay light over them; [sheets]: bottom sheets, whose dim covers only the status bar (the sheet
+ * itself lies under the navigation bar, so its icons follow the page's look).
  */
 @Stable
 class DarkScreens {
     var count by mutableIntStateOf(0)
+        internal set
+    var sheets by mutableIntStateOf(0)
         internal set
 }
 
@@ -54,14 +57,15 @@ fun DarkScreen(content: @Composable () -> Unit) {
 
 /**
  * While it is shown, the bar icons are light (light README 3.3): put it in a sheet's or dialog's dim
- * over the page, where dark icons would sit on the dimmed grey (about 2:1).
+ * over the page, where dark icons would sit on the dimmed grey (about 2:1). [bottomSheet]: only the
+ * status bar's icons; the navigation bar's sit on the sheet (light in the light look: dark icons).
  */
 @Composable
-fun LightBarIconsWhileShown() {
+fun LightBarIconsWhileShown(bottomSheet: Boolean = false) {
     val screens = LocalDarkScreens.current
-    DisposableEffect(screens) {
-        screens.count++
-        onDispose { screens.count-- }
+    DisposableEffect(screens, bottomSheet) {
+        if (bottomSheet) screens.sheets++ else screens.count++
+        onDispose { if (bottomSheet) screens.sheets-- else screens.count-- }
     }
 }
 
@@ -72,19 +76,24 @@ fun LightBarIconsWhileShown() {
  */
 @Composable
 fun StoicWindow(activity: ComponentActivity, light: Boolean) {
-    val darkIcons = light && LocalDarkScreens.current.count == 0
+    val screens = LocalDarkScreens.current
+    val darkNavigation = light && screens.count == 0
+    val darkStatus = darkNavigation && screens.sheets == 0
     // Applied again after each configuration change: a change of night mode (Stoic's own on Android
     // 12+, see [applyAppNightMode], or the phone's) puts the bars back to the theme's light icons.
     val uiMode = LocalConfiguration.current.uiMode
-    LaunchedEffect(darkIcons, uiMode) { activity.applyBarIcons(darkIcons) }
+    LaunchedEffect(darkStatus, darkNavigation, uiMode) { activity.applyBarIcons(darkStatus, darkNavigation) }
     LaunchedEffect(light, uiMode) { activity.applyWindowColour(light) }
 }
 
-/** Draws edge to edge with dark icons ([darkIcons]) or light ones; can be called again to change them. */
-fun ComponentActivity.applyBarIcons(darkIcons: Boolean) {
+/**
+ * Draws edge to edge with dark icons ([darkIcons]) or light ones, the navigation bar's apart when
+ * [darkNavigation] says so; can be called again to change them.
+ */
+fun ComponentActivity.applyBarIcons(darkIcons: Boolean, darkNavigation: Boolean = darkIcons) {
     // Both styles are see-through and turn off Android's grey band behind the three system buttons.
-    val style = if (darkIcons) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
-    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    fun style(dark: Boolean) = if (dark) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+    enableEdgeToEdge(statusBarStyle = style(darkIcons), navigationBarStyle = style(darkNavigation))
 }
 
 /** The window's own colour: the page colour of the look. */

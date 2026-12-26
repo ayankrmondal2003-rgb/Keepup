@@ -327,3 +327,56 @@ export function publishFeed(db, uid, name, { write = [], remove = [], cardOverri
     remove.forEach((id) => tx.delete(doc(db, 'feeds', uid, 'cards', id)));
   });
 }
+
+// ---- Kudos (Tier 2 S3): what FirestoreFeedRepository writes ----
+
+/** feeds/{author}/cards/{card}/kudos/{giver} */
+export function kudosRef(db, author, card, giver) {
+  return doc(db, 'feeds', author, 'cards', card, 'kudos', giver);
+}
+
+/** feeds/{author}/tally/kudos */
+export function tallyRef(db, author) {
+  return doc(db, 'feeds', author, 'tally', 'kudos');
+}
+
+/** Giving kudos: the kudos and the count one up, in one batch (FirestoreFeedRepository.giveKudos). */
+export function giveKudos(db, giver, author, card, name, overrides = {}) {
+  const batch = writeBatch(db);
+  batch.set(kudosRef(db, author, card, giver), { giver, author, name, at: serverTimestamp(), ...overrides });
+  batch.set(tallyRef(db, author), { cards: { [card]: increment(1) }, last: card }, { merge: true });
+  return batch.commit();
+}
+
+/** Taking kudos back (also Delete account): the kudos gone and the count one down. */
+export function takeBackKudos(db, giver, author, card) {
+  const batch = writeBatch(db);
+  batch.delete(kudosRef(db, author, card, giver));
+  batch.set(tallyRef(db, author), { cards: { [card]: increment(-1) }, last: card }, { merge: true });
+  return batch.commit();
+}
+
+/** The author clears cards that left the feed: their kudos, then their counts (FirestoreFeedRepository.clearKudos). */
+export async function clearKudos(db, author, cards) {
+  const batch = writeBatch(db);
+  for (const card of cards) {
+    const given = await getDocs(collection(db, 'feeds', author, 'cards', card, 'kudos'));
+    given.docs.forEach((d) => batch.delete(d.ref));
+  }
+  const tally = (await getDoc(tallyRef(db, author))).data();
+  if (tally) {
+    const left = { ...tally.cards };
+    cards.forEach((c) => delete left[c]);
+    batch.set(tallyRef(db, author), { cards: left, last: tally.last });
+  }
+  return batch.commit();
+}
+
+/** What 0.7.0 does when sharing goes off: every card, then the header (no kudos, no count). */
+export async function deleteFeedLikeVersion070(db, uid) {
+  const cards = await getDocs(collection(db, 'feeds', uid, 'cards'));
+  const batch = writeBatch(db);
+  cards.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+  return deleteDoc(doc(db, 'feeds', uid));
+}

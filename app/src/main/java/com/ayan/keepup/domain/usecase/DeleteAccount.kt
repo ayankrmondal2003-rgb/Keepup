@@ -24,8 +24,9 @@ import kotlinx.coroutines.sync.withLock
  *     group the user is the last member of goes with its invite code), then read the list again: the
  *     account goes only when no group is left (one joined on another phone meanwhile, or a list read
  *     that missed one, stops it here);
- *  4. delete the shared sessions (Tier 2 S2's feed), then end every follow both ways and delete the
- *     user's card, follow code and the numbers followers saw (Tier 2 S1);
+ *  4. delete the shared sessions (Tier 2 S2's feed, with the kudos on them), take back every kudos
+ *     the user gave (S3), then end every follow both ways and delete the user's card, follow code and
+ *     the numbers followers saw (Tier 2 S1);
  *  5. delete the Firebase account itself, which signs out. Only now: afterwards the rules let
  *     nobody touch the data any more.
  * Everything on the phone (sessions, videos, settings) stays. Each step can be repeated, so after a
@@ -38,6 +39,7 @@ class DeleteAccount @Inject constructor(
     private val groups: GroupRepository,
     private val following: Following,
     private val feed: ShareSessions,
+    private val friendsFeed: FriendsFeed,
     private val sync: SyncSessions,
     private val memory: GroupMemoryRepository,
     private val log: AppLogger,
@@ -53,7 +55,7 @@ class DeleteAccount @Inject constructor(
             sync.reopen(uid)
             return@withLock problem.asDeleteProblem()
         }
-        val problem = leaveAll(uid) ?: deleteFeed(uid) ?: unfollowAll(uid) ?: accounts.delete()
+        val problem = leaveAll(uid) ?: deleteFeed(uid) ?: takeBackKudos(uid) ?: unfollowAll(uid) ?: accounts.delete()
         if (problem != null) {
             sync.reopen(uid)
             feed.reopen(uid)
@@ -88,6 +90,12 @@ class DeleteAccount @Inject constructor(
 
     /** The shared sessions (S2). Null when gone. */
     private suspend fun deleteFeed(uid: String): DeleteProblem? = when (val result = feed.deleteAll(uid)) {
+        is GroupResult.Ok -> null
+        is GroupResult.Problem -> result.problem.asDeleteProblem()
+    }
+
+    /** Every kudos the account gave to other people's sessions (S3), with their counts. Null when gone. */
+    private suspend fun takeBackKudos(uid: String): DeleteProblem? = when (val result = friendsFeed.takeBackAll(uid)) {
         is GroupResult.Ok -> null
         is GroupResult.Problem -> result.problem.asDeleteProblem()
     }

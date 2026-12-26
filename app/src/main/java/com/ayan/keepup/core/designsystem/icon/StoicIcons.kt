@@ -380,10 +380,21 @@ enum class KitIcon(val grid: Float, vararg val paths: String) {
         "M12 3.75A2.25 2.25 0 0 1 12 8.25M1.5 15V13.5A3.75 3.75 0 0 1 5.25 9.75H6.75A3.75 3.75 0 0 1 10.5 13.5V15" +
             "M12.75 9.75A3.75 3.75 0 0 1 16.5 13.5V15M6 3A2.25 2.25 0 1 0 6 7.5A2.25 2.25 0 1 0 6 3Z",
     ),
+    /** Kudos (S3; not in the kit, drawn for Stoic in its style): a raised thumb. */
+    Kudos(
+        24f,
+        "M3.5 10.5H7V20H3.5Z",
+        "M7 10.5L10.6 3.6C11.9 3.6 13 4.6 12.8 6L12.3 9.5H18.2C19.5 9.5 20.4 10.7 20.1 12L18.7 18.4C18.5 19.4 17.6 20 16.6 20H7",
+    ),
 }
 
 /** The kit's filled marks (`fillIc` in `kit.mjs`), drawn through [StoicIcons.kitFilled]. */
 enum class KitFill(val path: String) {
     Play("M8 5.5L18.5 12L8 18.5Z"),
     Star("M12 3.2L14.7 9L21 9.7L16.3 14L17.6 20.3L12 17.1L6.4 20.3L7.7 14L3 9.7L9.3 9Z"),
+    /** [KitIcon.Kudos] filled: the kudos the user gave (S3). Thumb and cuff stay apart. */
+    Kudos(
+        "M7.6 10.5L10.9 3.6C12.1 3.6 13.1 4.6 12.9 6L12.4 9.5H18.2C19.5 9.5 20.4 10.7 20.1 12L18.7 18.4" +
+            "C18.5 19.4 17.6 20 16.6 20H7.6ZM3 10.5H5.4V20H3Z",
+    ),
 }

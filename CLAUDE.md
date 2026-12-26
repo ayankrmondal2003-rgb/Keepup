@@ -95,7 +95,7 @@ Rules:
 - Camera permission is requested on the Setup screen, **not** at app launch.
 
 ## Momentum look (owner approved 24 Dec 2026; one step at a time, wait for "next")
-**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). The new sign-in page (06c) done (phone check good, committed by the owner as 2c02ebb). S2 (friends' sessions) done (26 Dec; rules published by the owner, F62 check good, approved; version 0.7.0 (700) built, not uploaded yet; to be committed by the owner). Next: S3 (kudos + comments), only after the owner's commit and "next".**
+**Status (25 Dec 2026): M1–M6 done (M5 committed by the owner as d20a04c; M6's stills and step approved with "next"). M7 done (its stills and step approved with "next"). M8 done (its stills approved with "next"; recap cards kept as they are). M9 done (the 90% size and the step approved with "next"; M6–M9 committed by the owner as 329cdd3). Now: the light Momentum (`ui design/momentum/light/`, approved by the owner 25 Dec 2026; L1 done (committed by the owner as b03a817); the bottom bar fix done (the owner: "the bar is smooth now"); L2 done (phone check good, committed by the owner as 2493378; 0.6.0 (600) uploaded to App Distribution's "friends" the same day); L3 done (phone check good; L3 and the S1 screens committed by the owner as 599a3cd)), then Tier 2: S1 done (26 Dec; rules published by the owner, phone check good, committed by the owner as 59f2866). The new sign-in page (06c) done (phone check good, committed by the owner as 2c02ebb). S2 (friends' sessions) done (26 Dec; rules published by the owner, F62 check good, approved; committed by the owner as c34bcaa; version 0.7.0 (700) uploaded to App Distribution's "friends" the same day). Now: S3, kudos only (the owner, 26 Dec: comments wait until block and report exist in S8): stills approved (dark and light, thumbs-up kept), Firebase part built and checked on the emulators (26 Dec); waiting for the owner to publish the rules, approve the index and hosting deploys and check the F62.**
 The owner: "apply the new UI: the 'Momentum' look in Sage (#AAD6AE). I approve this design."
 - **Source of truth for the UI: `ui design/momentum/`** (README.md, overview.jpg, pictures/, html/, assets/, source/).
   It replaces the Figma file and the old colours and tokens (the sections "UI designs", "Design tokens" and the
@@ -1666,6 +1666,10 @@ dependency). Full guide: `docs/app-distribution.md`.
       1fa89143…397b, as before) → "uploaded new release 0.6.0 (600)", the owner's notes added, distributed to 'friends'.
       Lesson: Claude had started L3 edits while the script's Gradle build ran; the APK was written before they could reach it
       (the same resources as a build of the commit, none of the new ones), but **never edit the project while an upload builds**.
+    - Third upload (26 Dec 2026, the owner: "Upload 0.7.0 (700) to the friends group … You have my OK"): the script on the clean
+      commit c34bcaa (S2) → unit tests (up to date: the same 469 that passed on that code) + release pass → 0.7.0 (700), 9.7 MB
+      (10,185,212 bytes), debug key (SHA-256 1fa89143…397b) → "uploaded new release 0.7.0 (700)", Claude's release notes ("→"
+      written as ">") added, distributed to 'friends'. No project file was touched while it built.
     - Signing: still this PC's debug key (`C:\Users\ayank\.android\debug.keystore`, never copied into the repo); the guide
       says how to back it up and what breaks without it (updates, Google sign-in SHA-1, invite links).
     - F62 release check (24 Dec; backup `C:\Users\ayank\stoic-db-backups\2026-12-24-before-AD\`; the settings file there
@@ -2276,7 +2280,7 @@ emulator) done (approved 24 Dec with "next", committed as 916750b); banners now 
 that "next"), approved with "next" on 24 Dec. C18 (privacy controls) done (approved 24 Dec with "next", committed with the
 banner queue as 7bb73c4; rules pasted by the owner; hosting deployed). C19 (Sunday wrap) done (24 Dec 2026, committed as
 cc353dc; re-checked on the emulator, installed on the F62, policy deployed). Part C complete. Then the Momentum look (M1–M9) and the
-light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) done (committed by the owner as 2c02ebb). S2 (feed) done 26 Dec (approved; 0.7.0 (700) built for friends, not uploaded yet). Next: S3, after the owner's commit.** Goal: Strava's features that make sense for focus/study
+light look (L1–L3), done 25 Dec 2026. Now (26 Dec): Tier 2. S1 (following) done (committed by the owner as 59f2866); the new sign-in page (06c) done (committed by the owner as 2c02ebb). S2 (feed) done 26 Dec (committed by the owner as c34bcaa; 0.7.0 (700) uploaded to "friends"). Now: S3, kudos only (built 26 Dec; rules, index and phone check waiting).** Goal: Strava's features that make sense for focus/study
 sessions, plus the sharing habits of real Strava users on Instagram. Not wanted: GPS, maps, routes, safety
 beacon, gear tracking.
 
@@ -2789,7 +2793,82 @@ reused for leaderboards), `reports/{id}` (write-only).
     Progress, Ranks → Friends (empty state + "Your own sessions aren't shared"), Profile → People, Settings, a studio (no share
     row: the session has 11 s, under the minute), no crash, no refusal. Sharing was found off before this install (only the
     Settings switch writes it), so it was turned on again as the owner asked; left **on**, Approve followers on. Not uploaded.
-- S3. Kudos + comments + notifications (Part C's 15-min background check, no FCM).
+- S3. Kudos + notifications (Part C's 15-min background check, no FCM). **Comments moved to after S8** (the owner, 26 Dec 2026:
+  "kudos only. Leave comments for later, after block and report exist"). The owner's list: a kudos button and count on each
+  card in Ranks → Friends, one per person per session, a second tap takes it back; only accepted followers who can see the
+  session; the author sees who gave kudos on their own shared sessions; a notification ("Maya gave you kudos") from the
+  background check with its own Settings switch, quiet hours respected, several merged into one; a hidden, discarded or
+  unshared session, or a deleted account, takes its kudos away; few reads, Spark plan, no new dependency or permission
+  without asking. Questions first, then stills in both looks with made-up people, then the Firebase part after the OK.
+  Owner's answers (26 Dec 2026, all four of Claude's recommendations): **the count lives in the author's feed index**
+  (`feeds/{uid}`, a map cardId → count; the giver's tap adds or removes 1 there together with its kudos document, the rules
+  check the change is exactly one, like `memberCount`; friends get the counts with the header they already read: no extra
+  reads); **only the author sees who gave kudos** (followers see the count and whether they gave one); **the author sees them in
+  the studio** (the "Shared with followers" row: "3 kudos · Maya, Leo and 1 other", a tap opens the list; the notification opens
+  that studio); **kudos stay when the giver unfollows or is removed, a deleted account takes away every kudos it gave** (found
+  with a collection-group query on the giver, one more index in `firestore.indexes.json`). Claude's other choices (stated, not
+  asked): kudos documents `feeds/{author}/cards/{cardId}/kudos/{giverUid}` = {name, at}; only accepted followers, never on
+  one's own session; hiding, discarding, unsharing, sharing off and Delete account take a session's kudos away; a "Kudos"
+  channel + Settings switch (on), quiet hours, merged ("Maya and Leo gave you kudos · On Evening Physics"), tap → the studio;
+  the 15-min check also runs while sharing (one own-header read a check, kudos read only when a count rose); the
+  notifications sheet is also offered when sharing is turned on; no new dependency or permission.
+  Screens so far (26 Dec, made-up people only, nothing reads or writes Firebase yet): `KitIcon.Kudos` / `KitFill.Kudos` (a
+  thumb drawn for Stoic in the kit's style); `FeedCardUi.kudosCount/kudosGiven`, the card's kudos row ("No kudos yet" /
+  "Kudos from 3 people" / "Kudos from you and 1 other" + a Kudos pill: raised with the outline, or given = Tint + 1.5 dp Accent
+  ring + the filled thumb; TalkBack: a custom action "Give Ana kudos" / "Take back your kudos"), `FriendsActions.onKudos`;
+  studio `StudioSharingUi.kudos` → `KudosRow` ("Kudos from 4 people" / "Ana, Ben and 2 others") → `KudosListDialog` (name, day,
+  "Only you see who gave kudos. Your followers see how many."); `AlertChannel.KUDOS` (`group = false`: the group check still
+  runs only for group kinds) + `AlertKind.KUDOS` ("Ana and Ben gave you kudos" / "On Evening Physics"; groupId = the card,
+  groupName = the title), the Settings switch and the Notifications intro; `NotificationsSheet(kudos = true)` ("Know when you
+  get kudos"). Debug stills: `RanksStillActivity --es show friends`, `StudioStillActivity --es show video --es sharing kudos`
+  (tap the row), `PagesStillActivity --es show settings --es share on`, new `KudosStillActivity --es show
+  banner|sheet|notification`. Build + 470 unit tests. Stills (both looks): `C:\Users\ayank\stoic-db-backups\2026-12-26-S3-stills\`
+  (`s3-kudos-dark.png`, `s3-kudos-light.png`), approved by the owner (26 Dec, "keep the thumbs-up icon"). The F62 got the debug
+  build for the stills, then the uploaded 0.7.0 release APK back (data kept); `cache/studiostill` deleted.
+  Firebase part (26 Dec 2026, not committed; the owner's three extra points: the sheet's bar icons, the notification icon, 0.7.0):
+  - **Design change from the answers:** the counts are NOT in the feed header. 0.7.0 publishes with `tx.set(name, rev, cards)`
+    (the whole header), so counts there would be wiped by every 0.7.0 share and 0.7.0's readers would see a changed header shape.
+    Counts live in `feeds/{author}/tally/kudos` = {cards: {cardId: count}, last: cardId} (`last` = the card this write changed:
+    rules Sets have no `toList()`); kudos `feeds/{author}/cards/{card}/kudos/{giver}` = {giver, author, name, at}. A follower's
+    refresh reads the tally once per followed person whose header lists cards (1 extra read).
+  - Rules (`firestore.rules`, **re-publish needed**): kudos create = the giver, an accepted follower, not the author, on a card
+    document that exists, name == the giver's card name, at == server time, with the count +1 in the same batch; update never;
+    delete by the author, or by the giver with the count −1 (no follow needed: Delete account after an unfollow); tally get by the
+    owner and accepted followers; a giver changes only `last`'s count by exactly one with their kudos made/gone; the author only
+    removes keys; collection-group `{path=**}/kudos/{giver}` list only where `giver == auth.uid`. Index (`firestore.indexes.json`,
+    **deploy needed**): fieldOverride `kudos.giver` with COLLECTION_GROUP ASC (Delete account's "every kudos I gave", a new phone's
+    "given" marks). Rules tests: `kudos.test.js` (22) → 192 in all; weakened copies 30 of 33 caught (the 3 backed up, in
+    `docs/rules-tests.md`); 0.7.0's share/edit/hide/sharing-off/read writes pass and keep the counts, leftovers of 0.7.0 can be
+    taken back and cleared.
+  - App: `FeedRepository` kudos calls (`kudosCounts`, `giveKudos`, `takeBackKudos`, `kudosGiven`, `kudosOn`, `clearKudos`);
+    Room **v7** (`friend_kudos`, AutoMigration 6→7, MigrationTest); `FriendsFeed.toggleKudos` (at once on the card, reverted on a
+    refusal), `readCounts` in every refresh, `readGiven` once a run, `takeBackAll`; `ShareSessions` clears kudos of cards that left
+    the feed (once a run, and after removals: also what a 0.7.0 phone left behind); `AuthorKudos` (studio list, marks seen),
+    `KudosAlerts` (counts read, a risen card's new kudos; a card not seen before looks back 24 h, as the group notes' first check),
+    `KudosMarksStore` (DataStore `kudos_marks`); `BackgroundAlerts` runs kudos when the Kudos switch is on and sharing is on, also
+    without a group (`AlertSchedule`); notification tap → `ACTION_OPEN_SESSION` → that studio; Delete account = groups → feed →
+    kudos given → follows → account (its dialog now names kudos); Settings offers the notifications sheet when sharing is turned on
+    and notifications were never asked.
+  - Item 1: only the still drew the sheet without `SheetDialog`. Found on the way: in the light look the navigation buttons over
+    a bottom sheet were light on the pale sheet (the notifications sheet, the studio and recap share sheets): now
+    `LightBarIconsWhileShown(bottomSheet = true)` (`DarkScreens.sheets`) makes only the status bar light; `SheetDialog` sets its
+    window's navigation icons dark in light. Item 2: the real Android 9 shade shows the symbol tinted (Android darkens #AAD6AE on
+    its light shade); the still now builds the templates in the shade's own context (`--ez night`); Android 12+'s circle is not
+    checked on a device yet (the F62 would need the v7 debug build, which can't go back to 0.7.0's v6 database).
+  - Known limit: the check compares counts, so a take-back and someone else's new kudos between two checks isn't announced.
+  - Checks: build + 483 unit tests (`KudosTest.kt` 12: giving/taking back, refusal revert, reinstall, removals, 0.7.0 rewrites and
+    leftovers, alerts, quiet hours, the switch) + 192 rules tests + release with R8 (10.2 MB). Android 9 emulator + Firebase
+    emulators (made-up Sam = the app, Maya, Leo, Zoe): Maya and Leo followed (accepted), sharing on; their kudos → count 2, a second
+    from Maya refused, Zoe (not a follower) refused; background check → "Leo and Maya gave you kudos · On Afternoon Study" (real
+    shade), tap → that studio, "Kudos from 2 people · Leo and Maya" → the list; take back + give again within one check: not again;
+    a new one → "Leo gave you kudos"; at 22:30 "quiet hours", after → shown; Kudos switch off → "background check off"; Sam gave,
+    took back and gave again on Maya's card from Friends; a 0.7.0-style header rewrite kept the count; hide, sharing off and
+    Discard each cleared the session's kudos and count; Delete account took back Sam's kudos on Maya's card. Light and dark
+    stills of the sheet and the real studio share sheet in Light. Emulator mode off, clock automatic, Appearance Dark, emulators
+    shut down (the Firestore Java process ended by its PID), logs deleted. The emulator's S2 test session was discarded there.
+  - `friends.mjs`: kudos, unkudos, tally. Docs: privacy policy "Kudos" + short version, notifications, deletion (still dated 26
+    Dec 2026; **not deployed**), `docs/firebase-setup.md` §16, `docs/rules-tests.md`, `docs/release-guide.md` Data safety.
+  - Version still 0.7.0 (700): bump before the next upload.
 - S4. Groups (campus / exam / friends), group challenges, scheduled group sessions.
 - S5. Monthly challenges ("100 hours in January", "Consistency: 20 days"): join, progress, badge.
 - S6. Category leaderboards + "Library Legend" (most active days in a category over 90 days); only

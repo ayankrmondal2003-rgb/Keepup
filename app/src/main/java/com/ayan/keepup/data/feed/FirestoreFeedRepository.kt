@@ -9,8 +9,14 @@ import com.ayan.keepup.domain.model.FeedHeader
 import com.ayan.keepup.domain.model.GroupProblem
 import com.ayan.keepup.domain.model.GroupResult
 import com.ayan.keepup.domain.repository.FeedRepository
+import com.ayan.keepup.domain.model.KudosPerson
+import com.ayan.keepup.domain.model.KudosRef
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
+import java.util.Date
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
@@ -67,6 +73,12 @@ class FirestoreFeedRepository @Inject constructor(
 
     override suspend fun deleteFeed(uid: String): GroupResult<Unit> = call("delete") { db ->
         val headerRef = db.collection(FEEDS).document(uid)
+        // S3: every card's kudos and the counts first (they would stay behind the deleted cards).
+        when (val cleared = clearKudos(uid, emptySet())) {
+            is GroupResult.Problem -> return@call GroupResult.Problem(cleared.problem)
+            is GroupResult.Ok -> Unit
+        }
+        tallyRef(db, uid).delete().awaitResult()
         // Every card document, also any the header no longer lists.
         val cards = headerRef.collection(CARDS).get(Source.SERVER).awaitResult().documents
         cards.chunked(BATCH_LIMIT).forEach { chunk ->
@@ -75,6 +87,84 @@ class FirestoreFeedRepository @Inject constructor(
         headerRef.delete().awaitResult()
         if (cards.isNotEmpty()) log.info(TAG, "feed deleted: ${cards.size} cards")
         GroupResult.Ok(Unit)
+    }
+
+    // ---- Kudos (S3) ----
+
+    override suspend fun kudosCounts(author: String): GroupResult<Map<String, Int>> = call("kudos counts") { db ->
+        GroupResult.Ok(tallyRef(db, author).get(Source.SERVER).awaitResult().counts())
+    }
+
+    override suspend fun giveKudos(author: String, cardId: String, me: String, name: String): GroupResult<Unit> = call("kudos") { db ->
+        // The kudos and the count together: the rules accept neither alone.
+        db.batch().apply {
+            set(kudosRef(db, author, cardId, me), mapOf("giver" to me, "author" to author, "name" to name, "at" to FieldValue.serverTimestamp()))
+            set(tallyRef(db, author), mapOf("cards" to mapOf(cardId to FieldValue.increment(1)), "last" to cardId), SetOptions.merge())
+        }.commit().awaitResult()
+        GroupResult.Ok(Unit)
+    }
+
+    override suspend fun takeBackKudos(author: String, cardId: String, me: String): GroupResult<Unit> = call("kudos back") { db ->
+        db.batch().apply {
+            delete(kudosRef(db, author, cardId, me))
+            set(tallyRef(db, author), mapOf("cards" to mapOf(cardId to FieldValue.increment(-1)), "last" to cardId), SetOptions.merge())
+        }.commit().awaitResult()
+        GroupResult.Ok(Unit)
+    }
+
+    override suspend fun kudosGiven(me: String): GroupResult<List<KudosRef>> = call("kudos given") { db ->
+        val found = db.collectionGroup(KUDOS).whereEqualTo("giver", me).get(Source.SERVER).awaitResult().documents
+        GroupResult.Ok(found.mapNotNull { doc ->
+            // feeds/{author}/cards/{cardId}/kudos/{me}
+            val card = doc.reference.parent.parent ?: return@mapNotNull null
+            val author = card.parent.parent?.id ?: return@mapNotNull null
+            KudosRef(author, card.id)
+        })
+    }
+
+    override suspend fun kudosOn(me: String, cardId: String, afterMillis: Long?): GroupResult<List<KudosPerson>> = call("kudos list") { db ->
+        val all = db.collection(FEEDS).document(me).collection(CARDS).document(cardId).collection(KUDOS)
+        val query = if (afterMillis != null) all.whereGreaterThan("at", Timestamp(Date(afterMillis))) else all
+        val people = query.get(Source.SERVER).awaitResult().documents.mapNotNull { doc ->
+            KudosPerson(doc.id, doc.text("name") ?: "Stoic friend", (doc.get("at") as? Timestamp)?.toDate()?.time ?: 0L)
+        }
+        GroupResult.Ok(people.sortedByDescending { it.atMillis })
+    }
+
+    override suspend fun clearKudos(me: String, keep: Set<String>): GroupResult<Int> = call("kudos clean-up") { db ->
+        val counts = tallyRef(db, me).get(Source.SERVER).awaitResult().counts()
+        val gone = counts.keys - keep
+        if (gone.isEmpty()) return@call GroupResult.Ok(0)
+        for (cardId in gone) {
+            if ((counts[cardId] ?: 0) > 0) {
+                val given = db.collection(FEEDS).document(me).collection(CARDS).document(cardId).collection(KUDOS)
+                    .get(Source.SERVER).awaitResult().documents
+                given.chunked(BATCH_LIMIT).forEach { chunk ->
+                    db.batch().apply { chunk.forEach { delete(it.reference) } }.commit().awaitResult()
+                }
+            }
+        }
+        // Only these entries go (FieldValue.delete), so a kudos given meanwhile on a kept card stays counted.
+        val removals = gone.associate { FieldPath.of("cards", it) to FieldValue.delete() }
+        tallyRef(db, me).update(removals.entries.first().key, removals.entries.first().value,
+            *removals.entries.drop(1).flatMap { listOf(it.key, it.value) }.toTypedArray()).awaitResult()
+        log.info(TAG, "kudos cleared from ${gone.size} cards that left the feed")
+        GroupResult.Ok(gone.size)
+    }
+
+    private fun tallyRef(db: FirebaseFirestore, uid: String) = db.collection(FEEDS).document(uid).collection(TALLY).document(KUDOS)
+
+    private fun kudosRef(db: FirebaseFirestore, author: String, cardId: String, giver: String) =
+        db.collection(FEEDS).document(author).collection(CARDS).document(cardId).collection(KUDOS).document(giver)
+
+    /** The counts in a tally document; a count read wrongly is left out, never thrown. */
+    private fun DocumentSnapshot.counts(): Map<String, Int> {
+        if (!exists()) return emptyMap()
+        return (get("cards") as? Map<*, *>).orEmpty().mapNotNull { (key, value) ->
+            val id = key as? String ?: return@mapNotNull null
+            val count = (value as? Number)?.toInt() ?: return@mapNotNull null
+            id to count.coerceAtLeast(0)
+        }.toMap()
     }
 
     private fun cardFields(card: FeedCard, rev: Long) = mapOf(
@@ -146,6 +236,8 @@ class FirestoreFeedRepository @Inject constructor(
         const val TAG = "KeepupFeed"
         const val FEEDS = "feeds"
         const val CARDS = "cards"
+        const val KUDOS = "kudos"
+        const val TALLY = "tally"
         const val IN_LIMIT = 30
         const val BATCH_LIMIT = 400
     }

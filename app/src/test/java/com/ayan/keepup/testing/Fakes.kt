@@ -634,10 +634,14 @@ class FakeGroupMemory : com.ayan.keepup.domain.repository.GroupMemoryRepository 
     val weeks = MutableStateFlow<List<com.ayan.keepup.domain.model.GroupWeek>>(emptyList())
     override val groupWeeks: kotlinx.coroutines.flow.Flow<List<com.ayan.keepup.domain.model.GroupWeek>> = weeks
     override suspend fun setGroupWeeks(weeks: List<com.ayan.keepup.domain.model.GroupWeek>) { this.weeks.value = weeks }
+    val kudos = MutableStateFlow<com.ayan.keepup.domain.model.KudosMarks?>(null)
+    override val kudosMarks: kotlinx.coroutines.flow.Flow<com.ayan.keepup.domain.model.KudosMarks?> = kudos
+    override suspend fun setKudosMarks(marks: com.ayan.keepup.domain.model.KudosMarks) { kudos.value = marks }
     override suspend fun forget() {
         marks.value = null
         published = null
         weeks.value = emptyList()
+        kudos.value = null
     }
 }
 

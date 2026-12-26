@@ -186,7 +186,7 @@ fun RecapScreen(onBack: () -> Unit, viewModel: RecapViewModel = hiltViewModel())
 
         // The share sheet: scrim fades, sheet slides up from the bottom (as in the studio).
         AnimatedVisibility(sheetOpen && ready != null, enter = fadeIn(), exit = fadeOut()) {
-            LightBarIconsWhileShown()
+            LightBarIconsWhileShown(bottomSheet = true)
             Box(
                 Modifier
                     .fillMaxSize()

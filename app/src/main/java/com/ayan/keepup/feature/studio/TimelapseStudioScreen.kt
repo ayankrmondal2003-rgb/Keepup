@@ -237,7 +237,7 @@ fun TimelapseStudioScreen(onLeave: () -> Unit, onOpenJourney: () -> Unit, viewMo
         }
         // The share sheet: scrim fades, sheet slides up from the bottom.
         AnimatedVisibility(sheetOpen && ready != null, enter = fadeIn(), exit = fadeOut()) {
-            LightBarIconsWhileShown()
+            LightBarIconsWhileShown(bottomSheet = true)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -663,6 +663,14 @@ private fun TitleNoteCard(
         state.sharing?.let { sharing ->
             StoicDivider()
             ShareRow(sharing, onShare)
+            // S3: who gave kudos, with the list a tap away (only while the session is shared).
+            val kudos = sharing.kudos?.takeIf { sharing.shared && it.people.isNotEmpty() }
+            if (kudos != null) {
+                var listOpen by rememberSaveable { mutableStateOf(false) }
+                StoicDivider()
+                com.ayan.keepup.feature.feed.KudosRow(kudos) { listOpen = true }
+                if (listOpen) com.ayan.keepup.feature.feed.KudosListDialog(kudos, state.title) { listOpen = false }
+            }
         }
     }
 }

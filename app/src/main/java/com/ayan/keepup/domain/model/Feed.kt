@@ -59,8 +59,32 @@ data class FeedCard(
  */
 data class FeedHeader(val name: String, val rev: Long, val cards: Map<String, Long>)
 
-/** A card from someone the user follows, as kept on this phone. */
-data class FriendCard(val owner: String, val ownerName: String, val card: FeedCard)
+/**
+ * A card from someone the user follows, as kept on this phone: with how many people gave it kudos
+ * and whether the user is one of them (S3).
+ */
+data class FriendCard(
+    val owner: String,
+    val ownerName: String,
+    val card: FeedCard,
+    val kudos: Int = 0,
+    val kudosGiven: Boolean = false,
+)
+
+/**
+ * Kudos (Tier 2 S3). Firestore: `feeds/{author}/cards/{cardId}/kudos/{giver}` (read by the author and
+ * the giver only) and the counts in `feeds/{author}/tally/kudos`, not in the header: a phone still on
+ * 0.7.0 writes the header whole and would erase them. See `firestore.rules`, "Kudos".
+ */
+data class KudosRef(val author: String, val cardId: String)
+
+/** One person's kudos on one of the user's own cards: only the author sees who gave it. */
+data class KudosPerson(val uid: String, val name: String, val atMillis: Long)
+
+/** What the background check last saw of the user's kudos: per card, the count and the newest kudos' time. */
+data class KudosMarks(val uid: String, val cards: Map<String, KudosMark>) {
+    data class KudosMark(val count: Int, val lastAtMillis: Long)
+}
 
 /** What this phone uploaded for a session: its card's ID and [contentKey][FeedCard.contentKey]. */
 data class FeedUpload(val sessionId: Long, val cardId: String, val contentKey: String)

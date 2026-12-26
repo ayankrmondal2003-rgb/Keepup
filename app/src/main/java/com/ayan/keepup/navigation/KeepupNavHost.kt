@@ -85,6 +85,7 @@ fun KeepupNavHost(
     openRecord: Flow<Unit> = emptyFlow(),
     openRanks: Flow<Unit> = emptyFlow(),
     openWrap: Flow<Int> = emptyFlow(),
+    openSession: Flow<Long> = emptyFlow(),
     openPeople: Flow<Unit> = emptyFlow(),
     /** S2: tells Ranks to show the Friends chip (People's "See their sessions"). */
     onOpenFriends: () -> Unit = {},
@@ -104,6 +105,12 @@ fun KeepupNavHost(
     LaunchedEffect(openWrap) {
         // The weekly wrap's notification (step 19); never over a session on the Record screen.
         openWrap.collect { week -> if (navController.currentDestination?.hasRoute<RecordRoute>() != true) openWeek(week) }
+    }
+    LaunchedEffect(openSession) {
+        // A kudos notification (S3): the session's studio; never over a session on the Record screen.
+        openSession.collect { id ->
+            if (navController.currentDestination?.hasRoute<RecordRoute>() != true) navController.navigate(TimelapseStudioRoute(id)) { launchSingleTop = true }
+        }
     }
     LaunchedEffect(openPeople) {
         // A follow link (S1); never over a session on the Record screen (it waits in PendingFollow).

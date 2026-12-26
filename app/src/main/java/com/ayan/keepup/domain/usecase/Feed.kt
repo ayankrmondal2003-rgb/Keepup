@@ -4,6 +4,7 @@ import com.ayan.keepup.core.util.AppLogger
 import com.ayan.keepup.core.util.TimeSource
 import com.ayan.keepup.domain.model.DayPart
 import com.ayan.keepup.domain.model.FeedCard
+import com.ayan.keepup.domain.model.FeedHeader
 import com.ayan.keepup.domain.model.FeedStatus
 import com.ayan.keepup.domain.model.FeedUpload
 import com.ayan.keepup.domain.model.FriendCard
@@ -156,6 +157,13 @@ class ShareSessions @Inject constructor(
     /** Accounts being deleted: nothing is published to them (Delete account reopens them after a problem). */
     private val closed = mutableSetOf<String>()
 
+    /**
+     * Accounts whose kudos may still sit on cards that left the feed (S3): checked once a run (a phone
+     * on 0.7.0 may have hidden cards) and after every removal, until a clean-up works.
+     */
+    private val kudosToClear = mutableSetOf<String>()
+    private val kudosChecked = mutableSetOf<String>()
+
     val available: Boolean get() = remote.available
 
     /**
@@ -181,7 +189,11 @@ class ShareSessions @Inject constructor(
         }
         val upserts = cards.filter { (id, card) -> uploads[id]?.contentKey != card.contentKey }
         val removed = uploads.keys - wanted.map { it.id }.toSet()
-        if (upserts.isEmpty() && removed.isEmpty() && uid in checked && names[uid] == name) return@withLock GroupResult.Ok(0)
+        val keep = cards.map { it.second.id }.toSet()
+        if (upserts.isEmpty() && removed.isEmpty() && uid in checked && names[uid] == name) {
+            clearKudosLocked(uid, keep)
+            return@withLock GroupResult.Ok(0)
+        }
         when (val result = remote.publish(uid, name, cards.map { it.second }, upserts.map { it.second.id }.toSet())) {
             is GroupResult.Ok -> {
                 local.saveUploads(uid, cards.map { (id, card) -> FeedUpload(id, card.id, card.contentKey) }, removed)
@@ -189,9 +201,27 @@ class ShareSessions @Inject constructor(
                 stopped -= uid
                 names[uid] = name
                 if (upserts.isNotEmpty() || removed.isNotEmpty()) log.info(TAG, "feed: ${upserts.size} written, ${removed.size} removed, ${cards.size} shared")
+                if (removed.isNotEmpty()) kudosToClear += uid
+                clearKudosLocked(uid, result.value.cards.keys)
                 GroupResult.Ok(upserts.size + removed.size)
             }
             is GroupResult.Problem -> result
+        }
+    }
+
+    /**
+     * S3: kudos on cards that left the feed go, with their counts (hidden, discarded, past 30 days,
+     * or hidden by this account on a phone still on 0.7.0). One read when nothing is left over.
+     */
+    private suspend fun clearKudosLocked(uid: String, keep: Set<String>) {
+        if (uid in kudosChecked && uid !in kudosToClear) return
+        when (val cleared = remote.clearKudos(uid, keep)) {
+            is GroupResult.Ok -> {
+                kudosChecked += uid
+                kudosToClear -= uid
+            }
+            // Tried again at the next publish.
+            is GroupResult.Problem -> kudosToClear += uid
         }
     }
 
@@ -278,6 +308,10 @@ class FriendsFeed @Inject constructor(
     /** viewer uid → when the last full refresh reached Firebase. */
     private val lastRefresh = mutableMapOf<String, Long>()
 
+    /** Viewers whose own kudos were read from the server in this run (S3: once a run, one query). */
+    private val givenRead = mutableSetOf<String>()
+    private val kudosMutex = Mutex()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val cards: Flow<List<FriendCard>> = accounts.account.map { it?.uid }.distinctUntilChanged().flatMapLatest { uid ->
         if (uid == null) flowOf(emptyList()) else local.observeFriendCards(uid)
@@ -311,6 +345,7 @@ class FriendsFeed @Inject constructor(
                 }
             }
             if (reached && !offline && !recent) lastRefresh[viewer] = now
+            if (reached && !offline && viewer !in givenRead) readGiven(viewer)
             state.update {
                 FeedStatus(refreshing = false, lastSuccessMillis = if (reached) now else it.lastSuccessMillis, offline = offline)
             }
@@ -337,7 +372,7 @@ class FriendsFeed @Inject constructor(
             local.dropFriend(viewer, owner)
             return ReadResult.Done
         }
-        if (kept != null && kept.second == header.rev && kept.first == header.name) return ReadResult.Done
+        if (kept != null && kept.second == header.rev && kept.first == header.name) return readCounts(viewer, owner, header)
         val have = local.friendCardRevisions(viewer, owner)
         val deleted = have.keys - header.cards.keys
         val need = header.cards.filter { (id, rev) -> have[id] != rev }.keys
@@ -350,7 +385,81 @@ class FriendsFeed @Inject constructor(
             }
         }
         local.applyFriend(viewer, owner, header.name, header.rev, fetched, deleted)
-        return ReadResult.Done
+        return readCounts(viewer, owner, header)
+    }
+
+    /**
+     * S3: the kudos counts change without the header, so they are read on every refresh (one read),
+     * only for someone with cards on their feed.
+     */
+    private suspend fun readCounts(viewer: String, owner: String, header: FeedHeader): ReadResult {
+        if (header.cards.isEmpty()) return ReadResult.Done
+        return when (val read = remote.kudosCounts(owner)) {
+            is GroupResult.Ok -> {
+                local.applyKudosCounts(viewer, owner, read.value)
+                ReadResult.Done
+            }
+            is GroupResult.Problem -> if (read.problem == GroupProblem.OFFLINE) ReadResult.Offline else ReadResult.Done
+        }
+    }
+
+    /** Marks the kept cards the user has given kudos to, as the server lists them (after a reinstall too). */
+    private suspend fun readGiven(viewer: String) {
+        when (val read = remote.kudosGiven(viewer)) {
+            is GroupResult.Ok -> {
+                local.markGiven(viewer, read.value.toSet())
+                givenRead += viewer
+            }
+            is GroupResult.Problem -> Unit
+        }
+    }
+
+    /**
+     * Gives kudos to [owner]'s card, or takes them back when the user already gave them (S3). The card
+     * changes on screen at once and goes back if Firebase refuses: [count] and [given] are what the
+     * card shows now. [name] is the user's card name (the rules check it).
+     */
+    suspend fun toggleKudos(owner: String, cardId: String, count: Int, given: Boolean, name: suspend () -> String?): GroupResult<Unit> =
+        kudosMutex.withLock {
+            val viewer = accounts.account.value?.uid ?: return@withLock GroupResult.Problem(GroupProblem.FAILED)
+            if (!remote.available || viewer == owner) return@withLock GroupResult.Problem(GroupProblem.FAILED)
+            local.setKudos(viewer, owner, cardId, !given, if (given) count - 1 else count + 1)
+            val result = if (given) {
+                remote.takeBackKudos(owner, cardId, viewer)
+            } else {
+                val signed = name() ?: run {
+                    local.setKudos(viewer, owner, cardId, given, count)
+                    return@withLock GroupResult.Problem(GroupProblem.FAILED)
+                }
+                remote.giveKudos(owner, cardId, viewer, signed)
+            }
+            if (result is GroupResult.Problem) {
+                local.setKudos(viewer, owner, cardId, given, count)
+                // Refused: this phone may be out of date (given from another phone, the card hidden,
+                // no longer followed). The next refresh reads it all again.
+                if (result.problem == GroupProblem.NOT_ALLOWED) {
+                    givenRead -= viewer
+                    lastRefresh -= viewer
+                }
+                log.info(TAG, "kudos ${if (given) "take-back" else "give"} failed: ${result.problem}")
+            } else {
+                log.info(TAG, if (given) "kudos taken back" else "kudos given")
+            }
+            result
+        }
+
+    /** Delete account: every kudos the user gave goes, with its count (one write pair each). */
+    suspend fun takeBackAll(uid: String): GroupResult<Int> = kudosMutex.withLock {
+        val given = when (val read = remote.kudosGiven(uid)) {
+            is GroupResult.Ok -> read.value
+            is GroupResult.Problem -> return@withLock read
+        }
+        for (ref in given) {
+            val back = remote.takeBackKudos(ref.author, ref.cardId, uid)
+            if (back is GroupResult.Problem) return@withLock back
+        }
+        if (given.isNotEmpty()) log.info(TAG, "took back ${given.size} kudos")
+        GroupResult.Ok(given.size)
     }
 
     private companion object {

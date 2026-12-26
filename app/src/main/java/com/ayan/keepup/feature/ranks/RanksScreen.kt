@@ -177,7 +177,7 @@ fun RanksScreen(
             onNudge = { member -> state.selected?.let { viewModel.nudge(it.id, member) } },
             onEditGoal = { dialog = RanksDialog.GOAL },
             onCloseInbox = viewModel::closeInbox,
-            friends = FriendsActions(onOpenPeople = onOpenPeople, onOpenPerson = onOpenPerson),
+            friends = FriendsActions(onOpenPeople = onOpenPeople, onOpenPerson = onOpenPerson, onKudos = viewModel::kudos),
             onRefreshFriends = viewModel::refreshFriends,
         ),
         modifier,

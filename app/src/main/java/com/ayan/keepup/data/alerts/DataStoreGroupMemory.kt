@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ayan.keepup.domain.model.AlertMarks
 import com.ayan.keepup.domain.model.GroupMarks
 import com.ayan.keepup.domain.model.GroupWeek
+import com.ayan.keepup.domain.model.KudosMarks
 import com.ayan.keepup.domain.repository.GroupMemoryRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ class DataStoreGroupMemory @Inject constructor(
         val AlertMarks = stringPreferencesKey("group_alert_marks")
         val LastPublished = stringPreferencesKey("group_last_published")
         val GroupWeeks = stringPreferencesKey("group_weeks")
+        val KudosMarks = stringPreferencesKey("kudos_marks")
     }
 
     override val alertMarks: Flow<AlertMarks?> = dataStore.data
@@ -53,13 +55,29 @@ class DataStoreGroupMemory @Inject constructor(
         dataStore.edit { if (weeks.isEmpty()) it.remove(Keys.GroupWeeks) else it[Keys.GroupWeeks] = encodeWeeks(weeks) }
     }
 
+    override val kudosMarks: Flow<KudosMarks?> = dataStore.data
+        .map { prefs -> prefs[Keys.KudosMarks]?.let(::decodeKudos) }
+        .distinctUntilChanged()
+
+    override suspend fun setKudosMarks(marks: KudosMarks) {
+        dataStore.edit { it[Keys.KudosMarks] = encodeKudos(marks) }
+    }
+
     override suspend fun forget() {
         dataStore.edit {
             it.remove(Keys.AlertMarks)
             it.remove(Keys.LastPublished)
             it.remove(Keys.GroupWeeks)
+            it.remove(Keys.KudosMarks)
         }
     }
+
+    /** S3: per card, the count and the newest kudos' time the check has seen. IDs and numbers only. */
+    @Serializable
+    private data class KudosJson(val uid: String, val cards: Map<String, KudosCardJson> = emptyMap())
+
+    @Serializable
+    private data class KudosCardJson(val count: Int, val lastAt: Long)
 
     @Serializable
     private data class MarksJson(val uid: String, val notesAfter: Long, val groups: Map<String, GroupJson> = emptyMap())
@@ -102,6 +120,19 @@ class DataStoreGroupMemory @Inject constructor(
                 .map { GroupWeek(it.group, it.name, it.monday, it.uid, it.goal, it.seconds, it.savedAt) }
         } catch (_: IllegalArgumentException) {
             emptyList()
+        }
+
+        fun encodeKudos(marks: KudosMarks): String = json.encodeToString(
+            KudosJson.serializer(),
+            KudosJson(marks.uid, marks.cards.mapValues { (_, m) -> KudosCardJson(m.count, m.lastAtMillis) }),
+        )
+
+        /** Null for text it can't read (the next check then starts afresh, quietly). */
+        fun decodeKudos(text: String): KudosMarks? = try {
+            val m = json.decodeFromString(KudosJson.serializer(), text)
+            KudosMarks(m.uid, m.cards.mapValues { (_, c) -> KudosMarks.KudosMark(c.count, c.lastAt) })
+        } catch (_: IllegalArgumentException) {
+            null
         }
 
         /** Null for text it can't read (then the next check starts afresh, quietly). */

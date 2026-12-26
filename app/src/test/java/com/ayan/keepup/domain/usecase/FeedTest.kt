@@ -206,10 +206,10 @@ class FriendsFeedTest {
         feed.refresh(people("ana"))
         assertEquals(reads, server.reads)
 
-        // Later, nothing new: just the header.
+        // Later, nothing new: just the header and the kudos counts (S3: they change without the header).
         clock.wallClockMs += FeedRules.REFRESH_MS
         feed.refresh(people("ana"))
-        assertEquals(reads + 1, server.reads)
+        assertEquals(reads + 2, server.reads)
 
         // Ana keeps one back: it goes from the copy without reading any card.
         anaShares(session(1, at(26, 9)))

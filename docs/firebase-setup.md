@@ -272,6 +272,35 @@ transaction per change (the header + the changed cards), only while Stoic is ope
 part of the day the session ended in is over (so Firestore's own update time can't give the end time
 away). The follower numbers (section 14) now wait for the same moment.
 
+## 16. Kudos: rules again + one index (Tier 2 step S3)
+
+S3 adds `feeds/{author}/cards/{card}/kudos/{giver}` (giver ID, author ID, the giver's card name, the
+server time; one per person per card) and `feeds/{author}/tally/kudos` (the count for each card, plus
+`last`, the card the latest write changed). The counts are **not** in the feed header, because 0.7.0
+phones rewrite the whole header on every share and would wipe them. A giver writes the kudos and the
+count in one batch; the rules check that the count moves by exactly one, together with the kudos, and
+only on a card that is on the feed, by an accepted follower who isn't the author. The author may only
+remove counts and kudos (when a card leaves the feed). Rules tests: 191 (`test/kudos.test.js`, also the
+0.7.0 cases).
+
+1. Firebase console → **Firestore Database → Rules**: replace everything with the new
+   `firestore.rules` from the repo, then **Publish**. Until then kudos are refused ("Couldn't give
+   kudos…", the button goes back); 0.7.0 keeps working under both the old and the new rules.
+2. The index for Delete account ("every kudos I gave": a collection-group query on `kudos.giver`):
+   `firebase deploy --only firestore:indexes --project stoic-9a515` (ask the owner first), or the
+   console: **Indexes → Single field → Add exemption**, collection ID `kudos`, field `giver`, collection
+   group scope, Ascending. Without it Delete account stops at the kudos step (after leaving the
+   groups and deleting the shared sessions; the account itself stays) and says it couldn't finish;
+   trying again once the index exists carries on. A new phone also shows the user's own kudos as not
+   given until then.
+3. The privacy policy gained "Kudos"; it goes live with `firebase deploy --only hosting --project
+   stoic-9a515` (ask the owner first).
+
+Reads: a follower's refresh reads one more document per person followed who shares something (their
+counts), and once a run the list of kudos the user gave. The background check (also while sharing,
+not only in a group) reads the user's own counts (1 read) and only for a card whose count rose its new
+kudos. Writes: 2 per kudos given or taken back.
+
 ## What Firebase stores
 
 For an account (Authentication): the Google account's name, email address and profile photo link,
@@ -307,7 +336,10 @@ Shared sessions (Tier 2 S2, only after the user turns sharing on): the feed head
 IDs) and one card per shared session of the last 30 days (day, part of the day, title, category, focus
 time, pauses, break minutes, 12 percentages; no time, note or picture), readable by the owner and accepted
 followers. Turning sharing off and Delete account delete all of it; a session's switch or Discard deletes
-its card.
+its card. Kudos (Tier 2 S3): per kudos the giver's and the author's user IDs, the giver's name and the
+time (readable by the author and the giver), and per author the count for each shared card (readable by
+the author and accepted followers). A card leaving the feed takes its kudos and count with it; Delete
+account also takes back every kudos the user gave.
 Invite link pages (Hosting) have no cookies
 or trackers; Hosting keeps the usual web request logs.
 

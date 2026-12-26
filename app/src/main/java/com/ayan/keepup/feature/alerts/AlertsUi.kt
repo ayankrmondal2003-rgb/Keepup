@@ -176,12 +176,17 @@ fun AlertBanner(alert: GroupAlert, onClick: () -> Unit, modifier: Modifier = Mod
  * Settings → Notifications.
  */
 @Composable
-fun NotificationsSheet(onAllow: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
-    StoicSheet("Get cheers and nudges", onClose = onNotNow, modifier = modifier) {
+fun NotificationsSheet(onAllow: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier, kudos: Boolean = false) {
+    // S3: offered too when sessions are first shared (Settings → Privacy), with the kudos wording.
+    StoicSheet(if (kudos) "Know when you get kudos" else "Get cheers and nudges", onClose = onNotNow, modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                "Stoic can tell you as notifications when friends cheer you on or nudge you, when someone joins your " +
-                    "group and when it reaches its weekly goal.",
+                if (kudos) {
+                    "Stoic can tell you as a notification when someone who follows you gives kudos to a session you shared."
+                } else {
+                    "Stoic can tell you as notifications when friends cheer you on or nudge you, when someone joins your " +
+                        "group and when it reaches its weekly goal."
+                },
                 style = StoicType.BodyLarge,
                 color = StoicColors.Ink,
             )
@@ -208,12 +213,14 @@ fun SheetDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     if (!LocalPage.current.shown.value) return
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val lightSheet = StoicColors.current.isLight
         SideEffect {
             window?.setDimAmount(0f)
-            // This window covers the bars (and so decides their icons): light over the scrim.
-            window?.let { WindowCompat.getInsetsController(it, it.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false } }
+            // This window covers the bars (and so decides their icons): light over the scrim; under the
+            // navigation bar lies the sheet itself, so dark icons on the light look's sheet.
+            window?.let { WindowCompat.getInsetsController(it, it.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = lightSheet } }
         }
-        LightBarIconsWhileShown()
+        LightBarIconsWhileShown(bottomSheet = true)
         KeepUiScale {
             val shown = remember { MutableTransitionState(false).apply { targetState = true } }
             Box(
@@ -240,6 +247,7 @@ private fun AlertBannerPreview() = StoicTheme {
         AlertBanner(GroupAlert(AlertKind.NUDGE, "g1", "Sample Group", listOf("Ben")), {})
         AlertBanner(GroupAlert(AlertKind.JOINED, "g1", "Sample Group", listOf("Cleo"), memberCount = 4), {})
         AlertBanner(GroupAlert(AlertKind.GOAL, "g1", "Sample Group", goalHours = 60), {})
+        AlertBanner(GroupAlert(AlertKind.KUDOS, "c1", "Evening Physics", listOf("Ana", "Ben")), {})
     }
 }
 

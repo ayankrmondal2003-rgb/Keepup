@@ -27,6 +27,10 @@ data class FeedCardUi(
     val breakMinutes: Int,
     /** 12 shares of focus, start to finish (0..1 each), as the focus chart sticker (T5). */
     val blocks: List<Float>,
+    /** S3: how many people gave kudos, the user included when [kudosGiven]. */
+    val kudosCount: Int = 0,
+    /** S3: the user gave this session kudos (a second tap takes it back). */
+    val kudosGiven: Boolean = false,
 )
 
 /** What the Friends part shows. */
@@ -70,6 +74,8 @@ fun friendsUi(
                 pauses = card.pauses,
                 breakMinutes = card.breakMinutes,
                 blocks = card.blocks,
+                kudosCount = friend.kudos,
+                kudosGiven = friend.kudosGiven,
             )
         }
     val minutesAgo = status.lastSuccessMillis.takeIf { it > 0L }?.let { ((nowMillis - it) / 60_000L).toInt().coerceAtLeast(0) }
@@ -105,12 +111,56 @@ fun pausesText(count: Int): String = when (count) {
     else -> "$count pauses"
 }
 
-/** TalkBack: "Ana, Today · Evening. Evening Study, Study. 2h 05m of focus, 1 pause, 10 min of breaks." */
+/** TalkBack: "Ana, Today · Evening. Evening Study, Study. 2h 05m of focus, 1 pause, 10 min of breaks. No kudos yet." */
 fun feedCardDescription(card: FeedCardUi): String {
     val breaks = if (card.breakMinutes <= 0) "no breaks" else "${card.breakMinutes} min of breaks"
     return "${card.name}, ${card.whenLine}. ${card.title}, ${card.category}. ${card.focus} of focus, " +
-        "${pausesText(card.pauses).lowercase(Locale.ENGLISH)}, $breaks."
+        "${pausesText(card.pauses).lowercase(Locale.ENGLISH)}, $breaks. ${feedKudosLine(card.kudosCount, card.kudosGiven)}."
 }
+
+/**
+ * S3: the line beside a card's Kudos button. Followers see only how many, never who (the owner,
+ * 26 Dec 2026): "No kudos yet", "Kudos from 3 people", "Kudos from you and 2 others".
+ */
+fun feedKudosLine(count: Int, given: Boolean): String {
+    val others = (count - 1).coerceAtLeast(0)
+    return when {
+        given && others == 0 -> "Kudos from you"
+        given -> "Kudos from you and $others ${if (others == 1) "other" else "others"}"
+        count <= 0 -> "No kudos yet"
+        count == 1 -> "Kudos from 1 person"
+        else -> "Kudos from $count people"
+    }
+}
+
+/** TalkBack's action on a card: "Give Ana kudos" / "Take back your kudos". */
+fun kudosActionLabel(name: String, given: Boolean): String = if (given) "Take back your kudos" else "Give $name kudos"
+
+const val KUDOS_BUTTON = "Kudos"
+
+/** S3: one person who gave kudos on the user's own session (only the author sees who). */
+data class KudosPersonUi(val uid: String, val name: String, /** "Today", "Yesterday", "Monday", "Dec 19". */ val dayLabel: String)
+
+/** S3: the studio's kudos row and its list, newest first. */
+data class StudioKudosUi(val people: List<KudosPersonUi>) {
+    /** "Kudos from 3 people". */
+    val title: String get() = if (people.size == 1) "Kudos from 1 person" else "Kudos from ${people.size} people"
+    /** "Ana, Ben and 1 other". */
+    val names: String get() = com.ayan.keepup.domain.usecase.GroupNames.listed(people.map { it.name })
+}
+
+/** S3: kudos couldn't be given or taken back (the card went back as it was). */
+fun kudosProblemText(problem: com.ayan.keepup.domain.model.GroupProblem, takingBack: Boolean): String {
+    val what = if (takingBack) "Couldn't take your kudos back" else "Couldn't give kudos"
+    return when (problem) {
+        com.ayan.keepup.domain.model.GroupProblem.OFFLINE -> "$what: you're offline. Try again once you're online."
+        com.ayan.keepup.domain.model.GroupProblem.NOT_ALLOWED -> "$what. The session may have been taken off the feed. Pull down to see what's new."
+        else -> "$what. Try again in a moment."
+    }
+}
+
+const val KUDOS_LIST_TITLE = "Kudos"
+const val KUDOS_LIST_NOTE = "Only you see who gave kudos. Your followers see how many."
 
 /**
  * The studio's line under "Shared with followers" (S2): when followers see it ([releaseAt], the end

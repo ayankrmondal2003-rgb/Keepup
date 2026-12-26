@@ -5,6 +5,8 @@ import com.ayan.keepup.domain.model.FeedHeader
 import com.ayan.keepup.domain.model.FeedUpload
 import com.ayan.keepup.domain.model.FriendCard
 import com.ayan.keepup.domain.model.GroupResult
+import com.ayan.keepup.domain.model.KudosPerson
+import com.ayan.keepup.domain.model.KudosRef
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,8 +31,31 @@ interface FeedRepository {
      */
     suspend fun publish(uid: String, name: String, cards: List<FeedCard>, changed: Set<String>): GroupResult<FeedHeader>
 
-    /** Sharing off, or Delete account: every card and the header. */
+    /** Sharing off, or Delete account: every card with its kudos, the counts and the header. */
     suspend fun deleteFeed(uid: String): GroupResult<Unit>
+
+    // ---- Kudos (S3) ----
+
+    /** [author]'s kudos counts, card ID → count, from the server (empty when nobody gave any). */
+    suspend fun kudosCounts(author: String): GroupResult<Map<String, Int>>
+
+    /** The kudos and the count one up, in one batch, signed [name] (the user's card name). */
+    suspend fun giveKudos(author: String, cardId: String, me: String, name: String): GroupResult<Unit>
+
+    /** The kudos gone and the count one down. */
+    suspend fun takeBackKudos(author: String, cardId: String, me: String): GroupResult<Unit>
+
+    /** Every kudos [me] gave, wherever it is (one collection-group query). */
+    suspend fun kudosGiven(me: String): GroupResult<List<KudosRef>>
+
+    /** Who gave kudos to [me]'s card [cardId], newest first; only those after [afterMillis] when given. */
+    suspend fun kudosOn(me: String, cardId: String, afterMillis: Long? = null): GroupResult<List<KudosPerson>>
+
+    /**
+     * The author's clean-up: every card in the counts that isn't in [keep] (it left the feed, also
+     * through a phone on 0.7.0) loses its kudos and its count. Returns how many cards were cleared.
+     */
+    suspend fun clearKudos(me: String, keep: Set<String>): GroupResult<Int>
 }
 
 /** What this phone keeps for the feed (Room): the studio's choices, uploads, and friends' cards. */
@@ -60,4 +85,13 @@ interface FeedLocalRepository {
 
     /** Every friend's card kept for anyone but [viewer] (null = for everyone: signed out). */
     suspend fun clearFriendsExcept(viewer: String?)
+
+    /** [owner]'s kudos counts as just read (S3): every kept card of theirs gets its count (0 when missing). */
+    suspend fun applyKudosCounts(viewer: String, owner: String, counts: Map<String, Int>)
+
+    /** The user gave ([given]) or took back kudos on a card: its count is [count] now. */
+    suspend fun setKudos(viewer: String, owner: String, cardId: String, given: Boolean, count: Int)
+
+    /** Every kudos the user has given, as the server lists them: the kept cards are marked to match. */
+    suspend fun markGiven(viewer: String, given: Set<KudosRef>)
 }

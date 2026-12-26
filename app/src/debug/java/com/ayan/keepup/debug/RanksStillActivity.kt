@@ -138,8 +138,11 @@ class RanksStillActivity : ComponentActivity() {
     /** Made-up shared sessions (Ana, Ben, Cleo, Dev), newest first; no clock times. */
     private fun sampleFeed(): List<FeedCardUi> {
         val today = LocalDate.now()
+        // S3: made-up kudos (Ana 3, Cleo given with one other, Ben none, Dev given alone).
+        val kudos = mapOf("c1" to (3 to false), "c2" to (2 to true), "c3" to (0 to false), "c4" to (1 to true))
         fun card(id: String, uid: String, name: String, daysAgo: Long, part: String, title: String, category: String, focus: String, pauses: Int, breaks: Int, blocks: List<Float>) =
-            FeedCardUi(id, uid, name, feedWhenLine(today.minusDays(daysAgo), part, today), title, category, focus, pauses, breaks, blocks)
+            FeedCardUi(id, uid, name, feedWhenLine(today.minusDays(daysAgo), part, today), title, category, focus, pauses, breaks, blocks,
+                kudosCount = kudos.getValue(id).first, kudosGiven = kudos.getValue(id).second)
         return listOf(
             card("c1", "p1", "Ana", 0, "Afternoon", "Chapter 7 revision", "Study", "2h 05m", 1, 10,
                 listOf(1f, 1f, 1f, 0.9f, 1f, 0f, 0.4f, 1f, 1f, 1f, 0.85f, 1f)),

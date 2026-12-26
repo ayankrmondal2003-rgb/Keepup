@@ -192,6 +192,20 @@ data class FriendFeedEntity(
     val rev: Long,
 )
 
+/**
+ * Kudos on a followed person's card as [viewerUid] last saw them (Tier 2 S3): how many people gave
+ * kudos and whether the viewer is one of them. Kept apart from [FriendCardEntity], which is replaced
+ * whenever the card changes.
+ */
+@Entity(tableName = "friend_kudos", primaryKeys = ["viewerUid", "ownerUid", "cardId"])
+data class FriendKudosEntity(
+    val viewerUid: String,
+    val ownerUid: String,
+    val cardId: String,
+    val count: Int,
+    val given: Boolean,
+)
+
 /** A followed person's card, kept for [viewerUid]; [blocks] = 12 whole percents, comma separated. */
 @Entity(tableName = "friend_cards", primaryKeys = ["viewerUid", "ownerUid", "cardId"])
 data class FriendCardEntity(

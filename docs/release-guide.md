@@ -163,6 +163,10 @@ Play lists the tasks it needs; do them in its order. Answers for Stoic:
     of the day, title, category, focus time, pauses, breaks, a focus chart) is **App activity → Other
     actions** (and **Other user-generated content** for the title, which the user can write). It's
     optional (off until the user turns it on) and seen only by the user's accepted followers.
+  - **From the kudos build (Tier 2 S3):** still no new data type: a kudos (the giver's user ID and name,
+    the session's author, the time) is **App activity → App interactions**, with the name and user ID
+    already declared. It's optional (only an accepted follower's tap), seen by name only by the
+    session's author (others see a count), and deleted with the session or the account.
   These answers were checked against Play's Data safety help and Firebase's data disclosure page on
   23 Dec 2026; Play changes the form's wording now and then, so match by meaning.
 - **App category:** Productivity. **Contact details:** the email above.

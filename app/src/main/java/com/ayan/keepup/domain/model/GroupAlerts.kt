@@ -4,7 +4,10 @@ package com.ayan.keepup.domain.model
  * The three kinds of notification the user can turn off (Part C step 16): each is an Android
  * notification channel and a switch in Settings → Notifications.
  */
-enum class AlertChannel { CHEERS, NUDGES, GROUP_UPDATES }
+enum class AlertChannel(
+    /** A study group's news (the 15-min check reads the groups for it); [KUDOS] comes from the feed. */
+    val group: Boolean = true,
+) { CHEERS, NUDGES, GROUP_UPDATES, KUDOS(group = false) }
 
 /** What a group alert is about. New members and reached goals share the "Group updates" channel. */
 enum class AlertKind(val channel: AlertChannel) {
@@ -12,6 +15,8 @@ enum class AlertKind(val channel: AlertChannel) {
     NUDGE(AlertChannel.NUDGES),
     JOINED(AlertChannel.GROUP_UPDATES),
     GOAL(AlertChannel.GROUP_UPDATES),
+    /** S3: kudos on a shared session; its "group" is the session (id = card ID, name = its title). */
+    KUDOS(AlertChannel.KUDOS),
 }
 
 /**
